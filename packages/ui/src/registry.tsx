@@ -1,8 +1,14 @@
 'use client';
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Controller, useFormState } from 'react-hook-form';
+import { Controller } from 'react-hook-form';
 import {
+    Accordion,
+    AccordionDetails,
+    AccordionSummary,
+    Avatar,
+    CardHeader,
+    alpha,
     Alert,
     Box,
     Button,
@@ -22,14 +28,17 @@ import {
     RadioGroup,
     Switch,
     TextField,
-    Paper,
-    Stack,
     Typography,
-    alpha,
 } from '@mui/material';
-import { compute, isInput, walk, type Component, type ComponentType, type Option } from '@portal/engine';
+import {
+    ExpandMore,
+    MailOutline,
+    PersonOutline,
+    TaskAltOutlined,
+    VerifiedUserOutlined,
+} from '@mui/icons-material';
+import { compute, fieldsRead, type Component, type ComponentType, type Option } from '@portal/engine';
 import { useScreen, type Values } from './context.tsx';
-import { SectionIcon, surface, type IconName } from './frame.tsx';
 
 /** What every renderer receives. Rules are already evaluated by ScreenRenderer. */
 export type RenderProps = {
@@ -183,7 +192,7 @@ function SelectField(props: RenderProps) {
                     fullWidth
                     slotProps={{
                         input: { readOnly },
-                        // Keep the label up while options reload, so it never overlaps the value.
+                        // Keep the label up while options reload, so it never covers the value.
                         inputLabel: field.value != null && field.value !== '' ? { shrink: true } : undefined,
                     }}
                 >
@@ -272,28 +281,22 @@ function ToggleField({
 function Summary({ node, values }: RenderProps) {
     const items = (node.items as { field: string; label: string }[] | undefined) ?? [];
     return (
-        <Box component="dl" sx={{ m: 0 }}>
+        <Box
+            component="dl"
+            sx={{
+                m: 0,
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 2fr' },
+                columnGap: 2,
+                '& dt, & dd': { m: 0, py: 1, borderBottom: 1, borderColor: 'divider' },
+            }}
+        >
             {items.map(({ field, label }) => (
-                <Box
-                    key={field}
-                    sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '1fr', sm: 'minmax(0,1fr) minmax(0,2fr)' },
-                        columnGap: 2,
-                        py: 1,
-                        borderBottom: 1,
-                        borderColor: 'divider',
-                        '&:last-of-type': { borderBottom: 0 },
-                    }}
-                >
-                    <Typography component="dt" variant="body2" color="text.secondary">
+                <Box key={field} sx={{ display: 'contents' }}>
+                    <Typography component="dt" color="text.secondary">
                         {label}
                     </Typography>
-                    <Typography
-                        component="dd"
-                        variant="body2"
-                        sx={{ m: 0, fontWeight: 500, overflowWrap: 'anywhere' }}
-                    >
+                    <Typography component="dd" sx={{ m: 0, fontWeight: 500 }}>
                         {display(values[field])}
                     </Typography>
                 </Box>
@@ -302,147 +305,54 @@ function Summary({ node, values }: RenderProps) {
     );
 }
 
-/** A key figure: small label, large value. Shows `empty` while a field in the text has no value. */
-function Stat({ node, values }: RenderProps) {
-    const text = str(node.text) ?? '';
-    const missing = [...text.matchAll(/\{\{\s*([\w$.-]+)\s*\}\}/g)].some((m) => {
-        const v = values[m[1]!];
-        return v === undefined || v === null || v === '';
-    });
-    return (
-        <Box sx={{ borderRadius: 1, p: 2, bgcolor: 'background.paper' }}>
-            <Typography color="text.secondary" variant="body2">
-                {node.label}
-            </Typography>
-            <Typography
-                component="p"
-                role="status"
-                sx={{
-                    fontSize: { xs: 27, sm: 32 },
-                    fontWeight: 750,
-                    letterSpacing: '-.04em',
-                    lineHeight: 1.15,
-                    overflowWrap: 'anywhere',
-                    fontVariantNumeric: 'tabular-nums',
-                }}
-            >
-                {missing ? (str(node.empty) ?? '—') : fill(text, values)}
-            </Typography>
-        </Box>
-    );
-}
+const icons = {
+    person: PersonOutline,
+    mail: MailOutline,
+    shield: VerifiedUserOutlined,
+    check: TaskAltOutlined,
+};
 
-/**
- * Section card: optional icon, title and subtitle; `collapsible` opens and closes it (inputs stay
- * mounted so values and validation keep working) and it opens by itself when an input inside has
- * an error. `highlight` = tinted card with a large title.
- */
+/** Card with optional icon; `collapsible` = accordion, `highlight` = tinted. Styling comes from the theme. */
 function Section({ node, children }: RenderProps) {
-    const id = useId();
-    const { control } = useScreen();
-    const inputs = useMemo(
-        () =>
-            walk(node.children ?? [])
-                .filter(isInput)
-                .map((c) => c.id),
-        [node],
+    const Icon = icons[node.icon as keyof typeof icons];
+    const header = node.label && (
+        <CardHeader
+            avatar={
+                Icon && (
+                    <Avatar variant="rounded">
+                        <Icon />
+                    </Avatar>
+                )
+            }
+            title={node.label}
+            sx={node.collapsible ? { p: 0 } : undefined}
+        />
     );
-    const { errors } = useFormState({ control, name: inputs.length ? inputs : ['$none'] });
-    const hasError = inputs.some((i) => errors[i]);
-    const [open, setOpen] = useState(node.collapsed !== true);
-    const shown = !node.collapsible || open || hasError;
-    const highlight = node.variant === 'highlight';
-    const icon = str(node.icon) as IconName | undefined;
-    const title = (
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography
-                component="span"
-                id={`${id}-title`}
-                sx={
-                    highlight
-                        ? {
-                              display: 'block',
-                              fontSize: { xs: 20, sm: 23 },
-                              fontWeight: 750,
-                              letterSpacing: '-.035em',
-                          }
-                        : { display: 'block', fontWeight: 650, fontSize: { xs: 15, sm: 17 } }
-                }
-            >
-                {node.label}
-            </Typography>
-            {str(node.subtitle) && (
-                <Typography component="span" display="block" color="text.secondary" variant="body2">
-                    {str(node.subtitle)}
-                </Typography>
-            )}
-        </Box>
+    const body = (
+        <Grid container spacing={2}>
+            {children}
+        </Grid>
     );
-    const header = node.collapsible ? (
-        <Button
-            type="button"
-            aria-expanded={shown}
-            aria-controls={`${id}-content`}
-            onClick={() => setOpen(!shown)}
-            sx={{
-                flex: 1,
-                minWidth: 0,
-                justifyContent: 'flex-start',
-                textAlign: 'left',
-                color: 'text.primary',
-                gap: 1.5,
-                p: 0,
-            }}
-        >
-            {icon && <SectionIcon name={icon} />}
-            {title}
-            <Box component="span" aria-hidden="true" sx={{ fontSize: 19, lineHeight: 1 }}>
-                {shown ? '⌃' : '⌄'}
-            </Box>
-        </Button>
-    ) : (
-        <>
-            {icon && !highlight && <SectionIcon name={icon} />}
-            {title}
-            {icon && highlight && <SectionIcon name={icon} />}
-        </>
-    );
+    if (node.collapsible)
+        return (
+            <Accordion defaultExpanded component="section">
+                <AccordionSummary expandIcon={<ExpandMore />}>{header}</AccordionSummary>
+                <AccordionDetails>{body}</AccordionDetails>
+            </Accordion>
+        );
     return (
-        <Paper
+        <Card
             component="section"
-            variant="outlined"
-            aria-labelledby={`${id}-title`}
-            sx={(theme) => ({
-                ...surface,
-                ...(highlight
-                    ? {
-                          overflow: 'hidden',
-                          borderColor: alpha(theme.palette.primary.main, 0.18),
-                          bgcolor: alpha(theme.palette.primary.main, 0.065),
-                      }
-                    : {}),
-            })}
+            aria-label={node.label}
+            sx={
+                node.variant === 'highlight'
+                    ? (t) => ({ bgcolor: alpha(t.palette.primary.main, 0.065) })
+                    : undefined
+            }
         >
-            {node.label && (
-                <Stack
-                    direction="row"
-                    alignItems="center"
-                    spacing={1.5}
-                    sx={{ px: highlight ? 2.5 : 2, pt: highlight ? 2.5 : 1.25, pb: 1.25 }}
-                >
-                    {header}
-                </Stack>
-            )}
-            <Box
-                id={`${id}-content`}
-                hidden={!shown}
-                sx={{ px: 2.5, pb: 2.25, pt: node.label ? 0.5 : 2.25, '&[hidden]': { display: 'none' } }}
-            >
-                <Grid container spacing={2}>
-                    {children}
-                </Grid>
-            </Box>
-        </Paper>
+            {header}
+            <CardContent sx={{ pt: node.label ? 0 : undefined }}>{body}</CardContent>
+        </Card>
     );
 }
 
@@ -460,7 +370,7 @@ function ProductList({ values }: RenderProps) {
                 <Grid key={p.id} size={{ xs: 12, sm: 6 }} component="li">
                     <Card
                         variant="outlined"
-                        sx={{ ...surface, height: '100%', display: 'flex', flexDirection: 'column' }}
+                        sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}
                     >
                         <CardContent sx={{ flexGrow: 1 }}>
                             <Typography variant="h6" component="h2">
@@ -516,7 +426,20 @@ export const registry: Readonly<Record<ComponentType, Renderer>> = {
     paragraph: (p) => <Text {...p} as="paragraph" />,
     alert: (p) => <Text {...p} as="alert" />,
     divider: () => <Divider />,
-    stat: (p) => <Stat {...p} />,
+    stat: ({ node, values }) => {
+        const text = str(node.text) ?? '';
+        const empty = fieldsRead(text).some((f) => values[f] == null || values[f] === '');
+        return (
+            <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
+                <Typography variant="body2" color="text.secondary">
+                    {node.label}
+                </Typography>
+                <Typography variant="h5" component="p" role="status">
+                    {empty ? (str(node.empty) ?? '—') : fill(text, values)}
+                </Typography>
+            </Box>
+        );
+    },
     'product-list': (p) => <ProductList {...p} />,
     summary: (p) => <Summary {...p} />,
     text: (p) => <InputField {...p} type="text" />,

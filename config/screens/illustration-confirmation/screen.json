@@ -103,7 +103,6 @@
       "id": "overview",
       "type": "section",
       "label": "Your illustration",
-      "subtitle": "Calculated on the previous screen",
       "icon": "shield",
       "variant": "highlight",
       "area": "aside",

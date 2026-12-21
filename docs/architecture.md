@@ -62,8 +62,10 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
 
 ## Look and feel
 
-One theme from the tenant brand (`brandTheme`: colours, radius, font) and one page frame for all
-screens, so every screen looks the same without styles in config:
+All styling is in one place, `packages/ui/src/ThemeRoot.tsx` (`brandTheme`): colours, font and
+text styles, radius, and MUI component overrides (cards, accordions, buttons, fields). Components
+use plain MUI parts (Card, CardHeader, Accordion, Stepper, icons) and carry almost no styles, so a
+new screen looks right with config only:
 
 - Portal band top and bottom (`PORTAL_NAME`), tenant header (brand · product, user, change
   product, switch tenant) and the menu from `menu.json`.

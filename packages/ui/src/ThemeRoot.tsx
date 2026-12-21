@@ -1,14 +1,15 @@
 'use client';
 import { useMemo, type ReactNode } from 'react';
-import { CssBaseline, ThemeProvider, createTheme } from '@mui/material';
+import { CssBaseline, ThemeProvider, alpha, createTheme } from '@mui/material';
 import type { Brand } from '@portal/engine';
 
 /**
- * Tenant brand (inherited down sub-tenants) → one MUI theme. Every colour, the corner radius and
- * the font come from the brand, with neutral defaults; screens never carry styles of their own.
+ * Tenant brand (inherited down sub-tenants) → one MUI theme. All styling lives here, as defaults
+ * and component overrides, so components and screens carry no styles of their own.
  */
 export function brandTheme(brand: Brand) {
     const primary = brand.primary ?? '#2453a6';
+    const tint = alpha(primary, 0.08);
     return createTheme({
         palette: {
             contrastThreshold: 4.5,
@@ -22,30 +23,21 @@ export function brandTheme(brand: Brand) {
         typography: {
             fontFamily:
                 brand.fontFamily ?? '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
-            // Enterprise text styles: bold, tight page titles; semi-bold card and section titles.
+            // Page title, card title, key figure.
             h4: {
                 fontSize: 'clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem)',
                 fontWeight: 750,
                 letterSpacing: '-.035em',
-                lineHeight: 1.2,
             },
             h6: { fontWeight: 650, fontSize: '1.0625rem' },
-            button: { fontWeight: 600 },
+            h5: { fontWeight: 750, letterSpacing: '-.04em', fontSize: '2rem' },
+            button: { fontWeight: 600, textTransform: 'none' },
         },
         components: {
             MuiCssBaseline: { styleOverrides: { a: { color: primary } } },
-            // Enterprise card surface: white paper, thin line, soft shadow (outlined cards and sections).
-            MuiPaper: {
-                styleOverrides: {
-                    outlined: ({ theme }) => ({
-                        borderColor: theme.palette.divider,
-                        boxShadow: theme.shadows[1],
-                    }),
-                },
-            },
             MuiButton: {
                 defaultProps: { disableElevation: true },
-                styleOverrides: { root: { textTransform: 'none', minHeight: 44, fontWeight: 600 } },
+                styleOverrides: { root: { minHeight: 44, paddingInline: 24 } },
             },
             MuiButtonBase: {
                 styleOverrides: {
@@ -54,6 +46,31 @@ export function brandTheme(brand: Brand) {
             },
             MuiTextField: { defaultProps: { size: 'small' } },
             MuiFormControl: { defaultProps: { size: 'small' } },
+            // Cards and sections: white paper, thin line, soft shadow.
+            MuiPaper: {
+                styleOverrides: {
+                    outlined: ({ theme }) => ({
+                        borderColor: theme.palette.divider,
+                        boxShadow: theme.shadows[1],
+                    }),
+                },
+            },
+            MuiCard: { defaultProps: { variant: 'outlined' } },
+            MuiCardHeader: {
+                defaultProps: { titleTypographyProps: { variant: 'h6' } },
+                styleOverrides: { root: { paddingBottom: 8 } },
+            },
+            MuiAccordion: {
+                defaultProps: { variant: 'outlined', disableGutters: true },
+                styleOverrides: {
+                    root: { borderRadius: brand.radius ?? 8, '&::before': { display: 'none' } },
+                },
+            },
+            // Icon square before a card title.
+            MuiAvatar: {
+                styleOverrides: { rounded: { width: 44, height: 40, backgroundColor: tint, color: primary } },
+            },
+            MuiContainer: { defaultProps: { maxWidth: 'lg' } },
         },
     });
 }

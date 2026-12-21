@@ -8,35 +8,6 @@
     "title": {
       "type": "string"
     },
-    "subtitle": {
-      "type": "string"
-    },
-    "progress": {
-      "type": "object",
-      "properties": {
-        "label": {
-          "default": "Progress",
-          "type": "string"
-        },
-        "steps": {
-          "minItems": 2,
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "current": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        }
-      },
-      "required": [
-        "steps",
-        "current"
-      ],
-      "additionalProperties": false
-    },
     "permission": {
       "type": "string"
     },
@@ -297,7 +268,7 @@
       "oneOf": [
         {
           "title": "section",
-          "description": "A titled card that groups components in a responsive grid. Top-level sections can sit in a side column (`area`).",
+          "description": "A titled card that groups components in a responsive grid.",
           "type": "object",
           "properties": {
             "id": {
@@ -335,40 +306,28 @@
                 "$ref": "#/$defs/Component"
               }
             },
-            "subtitle": {
-              "description": "Line under the title.",
-              "type": "string"
-            },
             "icon": {
-              "description": "Icon shown before the title.",
+              "description": "Icon before the title.",
               "enum": [
                 "person",
-                "people",
-                "agent",
-                "payment",
-                "shield",
                 "mail",
-                "document",
+                "shield",
                 "check"
               ]
             },
             "collapsible": {
-              "description": "The title opens and closes the card. It opens by itself when a field inside has an error.",
-              "type": "boolean"
-            },
-            "collapsed": {
-              "description": "With collapsible: starts closed.",
+              "description": "The title opens and closes the card.",
               "type": "boolean"
             },
             "variant": {
-              "description": "highlight: tinted card with a large title, e.g. the key figure of a form.",
+              "description": "highlight: tinted card for a key figure.",
               "enum": [
                 "plain",
                 "highlight"
               ]
             },
             "area": {
-              "description": "Top-level sections only. aside: the right-hand column on wide screens (below the form on phones).",
+              "description": "Top-level only. aside: side panel on the right (below the form on phones).",
               "enum": [
                 "main",
                 "aside"
@@ -645,7 +604,7 @@
               "type": "string"
             },
             "empty": {
-              "description": "Shown while a `{{field}}` in text has no value. Default \"—\".",
+              "description": "Shown while a `{{field}}` in text is empty.",
               "type": "string"
             }
           },

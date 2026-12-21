@@ -13,6 +13,10 @@ import {
     DialogTitle,
     Grid,
     Stack,
+    Step,
+    StepLabel,
+    Stepper,
+    Typography,
 } from '@mui/material';
 import {
     compute,
@@ -26,7 +30,6 @@ import {
     type Component,
     type Screen,
 } from '@portal/engine';
-import { ActionBar, ScreenHeader } from './frame.tsx';
 import { ScreenContext, useScreen, useValues, type ScreenContextValue, type Values } from './context.tsx';
 import { gridSize, registry } from './registry.tsx';
 
@@ -181,6 +184,10 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
         [api, screen.id, control, setValue, getValues, fixed, changed],
     );
 
+    // Top-level sections with `area: "aside"` form the side panel.
+    const aside = screen.components.filter((c) => c.area === 'aside');
+    const main = screen.components.filter((c) => c.area !== 'aside');
+
     return (
         <ScreenContext.Provider value={screenContext}>
             <Stack
@@ -190,12 +197,23 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 onSubmit={(e) => e.preventDefault()}
                 aria-busy={!!busy}
             >
-                <ScreenHeader
-                    title={screen.title}
-                    subtitle={screen.subtitle}
-                    code={screen.code}
-                    progress={screen.progress}
-                />
+                <Box>
+                    <Typography variant="h4" component="h1">
+                        {screen.title}
+                    </Typography>
+                    <Typography color="text.secondary">
+                        {screen.subtitle} <Typography variant="caption">{screen.code}</Typography>
+                    </Typography>
+                    {screen.progress && (
+                        <Stepper activeStep={screen.progress.current - 1} sx={{ mt: 3 }}>
+                            {screen.progress.steps.map((step) => (
+                                <Step key={step}>
+                                    <StepLabel>{step}</StepLabel>
+                                </Step>
+                            ))}
+                        </Stepper>
+                    )}
+                </Box>
                 {banner.length > 0 && (
                     <Alert severity="error" role="alert">
                         {banner.map((m) => (
@@ -206,7 +224,22 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 {computed.map((c) => (
                     <Computed key={c.id} node={c} />
                 ))}
-                <Body components={screen.components} />
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: 2,
+                        alignItems: 'start',
+                        gridTemplateColumns: { md: aside.length ? '2fr 1fr' : '1fr' },
+                    }}
+                >
+                    {[main, aside]
+                        .filter((nodes) => nodes.length)
+                        .map((nodes, i) => (
+                            <Grid key={i} container spacing={2}>
+                                <Nodes nodes={nodes} />
+                            </Grid>
+                        ))}
+                </Box>
                 <Actions actions={screen.actions} busy={busy} run={run} />
             </Stack>
             <Dialog
@@ -254,50 +287,33 @@ function Actions({
 }) {
     const reads = useMemo(() => fieldsRead(actions.map((a) => [a.visible, a.disabled])), [actions]);
     const values = useValues(reads);
-    const shown = actions.filter((a) => evaluate(a.visible, values, true));
-    if (!shown.length) return null;
-    return (
-        <ActionBar>
-            {shown.map((a) => (
-                <Button
-                    key={a.id}
-                    variant={a.variant}
-                    size="large"
-                    disabled={!!busy || evaluate(a.disabled, values)}
-                    onClick={() => run(a)}
-                    sx={{ minWidth: 120 }}
-                >
-                    {busy === a.id ? 'Please wait…' : a.label}
-                </Button>
-            ))}
-        </ActionBar>
-    );
-}
-
-/**
- * The screen body. Top-level sections with `area: "aside"` form a right-hand column on wide
- * screens (2 : 1); on phones they follow the form.
- */
-function Body({ components }: { components: readonly Component[] }) {
-    const aside = components.filter((c) => c.area === 'aside');
-    const main = aside.length ? components.filter((c) => c.area !== 'aside') : components;
-    const column = (nodes: readonly Component[]) => (
-        <Grid container spacing={1.5} sx={{ minWidth: 0, alignContent: 'start' }}>
-            <Nodes nodes={nodes} />
-        </Grid>
-    );
-    if (!aside.length) return column(main);
     return (
         <Box
             sx={{
-                display: 'grid',
-                gap: 2.5,
-                alignItems: 'start',
-                gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,2fr) minmax(0,1fr)' },
+                display: 'flex',
+                gap: 2,
+                flexWrap: 'wrap',
+                justifyContent: 'flex-end',
+                pt: 2,
+                borderTop: 1,
+                borderColor: 'divider',
+                '&:empty': { display: 'none' },
             }}
         >
-            {column(main)}
-            {column(aside)}
+            {actions
+                .filter((a) => evaluate(a.visible, values, true))
+                .map((a) => (
+                    <Button
+                        key={a.id}
+                        variant={a.variant}
+                        size="large"
+                        disabled={!!busy || evaluate(a.disabled, values)}
+                        onClick={() => run(a)}
+                        sx={{ minWidth: 120, minHeight: 44 }}
+                    >
+                        {busy === a.id ? 'Please wait…' : a.label}
+                    </Button>
+                ))}
         </Box>
     );
 }

@@ -81,29 +81,21 @@ export const catalogue = {
     // ---------------------------------------------------------------- layout
     section: {
         kind: 'layout',
-        description:
-            'A titled card that groups components in a responsive grid. Top-level sections can sit in a side column (`area`).',
+        description: 'A titled card that groups components in a responsive grid.',
         children: true,
         props: {
-            subtitle: { type: 'string', description: 'Line under the title.' },
             icon: {
-                type: '"person" | "people" | "agent" | "payment" | "shield" | "mail" | "document" | "check"',
-                description: 'Icon shown before the title.',
+                type: '"person" | "mail" | "shield" | "check"',
+                description: 'Icon before the title.',
             },
-            collapsible: {
-                type: 'boolean',
-                description:
-                    'The title opens and closes the card. It opens by itself when a field inside has an error.',
-            },
-            collapsed: { type: 'boolean', description: 'With collapsible: starts closed.' },
+            collapsible: { type: 'boolean', description: 'The title opens and closes the card.' },
             variant: {
                 type: '"plain" | "highlight"',
-                description: 'highlight: tinted card with a large title, e.g. the key figure of a form.',
+                description: 'highlight: tinted card for a key figure.',
             },
             area: {
                 type: '"main" | "aside"',
-                description:
-                    'Top-level sections only. aside: the right-hand column on wide screens (below the form on phones).',
+                description: 'Top-level only. aside: side panel on the right (below the form on phones).',
             },
         },
     },
@@ -137,10 +129,7 @@ export const catalogue = {
         description: 'A key figure: small `label` above a large value, e.g. the premium.',
         props: {
             text: { type: 'string', description: textTemplate, required: true },
-            empty: {
-                type: 'string',
-                description: 'Shown while a `{{field}}` in text has no value. Default "—".',
-            },
+            empty: { type: 'string', description: 'Shown while a `{{field}}` in text is empty.' },
         },
     },
     'product-list': {

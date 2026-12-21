@@ -25,7 +25,7 @@ export default async function TenantPage({ params }: Props) {
         <Shell
             portal={portalName}
             user={workspace.scope.role}
-            layout={screen.layout}
+            focused={screen.layout === 'focused'}
             brand={workspace.brand}
             tenant={tenant}
             menu={[]}

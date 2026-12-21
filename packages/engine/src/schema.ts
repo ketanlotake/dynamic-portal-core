@@ -227,13 +227,9 @@ export const MenuEntrySchema = z
 export type MenuEntry = z.infer<typeof MenuEntrySchema>;
 export const MenuFileSchema = z.array(MenuEntrySchema);
 
-/** Progress shown under a screen title: step labels and the current step (1-based). Display only. */
+/** Steps shown under the screen title and the current one (1-based). Display only. */
 export const ProgressSchema = z
-    .object({
-        label: z.string().default('Progress'),
-        steps: z.array(z.string()).min(2),
-        current: z.number().int().min(1),
-    })
+    .object({ steps: z.array(z.string()).min(2), current: z.number().int().min(1) })
     .strict();
 export type Progress = z.infer<typeof ProgressSchema>;
 
@@ -280,8 +276,6 @@ export const OverrideSchema = z
     .object({
         description: z.string(),
         title: z.string(),
-        subtitle: z.string(),
-        progress: ProgressSchema,
         permission: z.string(),
         available: RuleSchema,
         /** Changes properties of components by id. */
