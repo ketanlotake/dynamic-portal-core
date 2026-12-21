@@ -1,0 +1,8 @@
+{
+  "tenant": "gamma",
+  "products": [
+    {
+      "product": "health"
+    }
+  ]
+}

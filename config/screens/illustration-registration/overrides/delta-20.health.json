@@ -1,0 +1,15 @@
+{
+  "description": "Branch 20 does not offer dental cover (field and the effect that sets it).",
+  "remove": ["dental"],
+  "patch": {
+    "healthPlan": {
+      "on": {
+        "change": [
+          {
+            "clear": ["premium"]
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "description": "Beta agents enter their agent code.",
+  "add": [
+    {
+      "into": "contact",
+      "after": "email",
+      "component": {
+        "id": "agentCode",
+        "type": "text",
+        "label": "Agent code",
+        "required": true,
+        "width": "half",
+        "pattern": "^B\\d{4}$",
+        "patternMessage": "Format: B followed by 4 digits"
+      }
+    }
+  ]
+}

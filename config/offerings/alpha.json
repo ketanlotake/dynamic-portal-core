@@ -1,0 +1,14 @@
+{
+  "tenant": "alpha",
+  "description": "Alpha sells both products; health first.",
+  "products": [
+    {
+      "product": "health",
+      "name": "Medical Care",
+      "description": "Hospital and dental cover, Alpha's best seller."
+    },
+    {
+      "product": "life"
+    }
+  ]
+}

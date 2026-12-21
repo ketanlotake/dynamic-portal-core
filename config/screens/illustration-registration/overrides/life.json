@@ -1,0 +1,113 @@
+{
+  "description": "Life plan: sum assured, term, payment frequency, accident rider.",
+  "add": [
+    {
+      "into": "plan",
+      "component": {
+        "id": "sumAssured",
+        "type": "number",
+        "label": "Sum assured",
+        "required": true,
+        "prefix": "¥",
+        "min": 1000000,
+        "max": 100000000,
+        "width": "half",
+        "on": {
+          "change": [
+            {
+              "clear": ["premium"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "into": "plan",
+      "component": {
+        "id": "termYears",
+        "type": "select",
+        "label": "Term",
+        "required": true,
+        "keepLabel": true,
+        "width": "half",
+        "on": {
+          "change": [
+            {
+              "clear": ["premium"]
+            }
+          ]
+        },
+        "options": [
+          {
+            "value": "10",
+            "label": "10 years"
+          },
+          {
+            "value": "20",
+            "label": "20 years"
+          },
+          {
+            "value": "30",
+            "label": "30 years"
+          }
+        ]
+      }
+    },
+    {
+      "into": "plan",
+      "component": {
+        "id": "paymentFrequency",
+        "type": "select",
+        "label": "Payment frequency",
+        "required": true,
+        "keepLabel": true,
+        "width": "half",
+        "default": "monthly",
+        "optionsFrom": {
+          "lookup": "payment-frequencies"
+        },
+        "on": {
+          "change": [
+            {
+              "clear": ["premium"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "into": "plan",
+      "component": {
+        "id": "accidentRider",
+        "type": "switch",
+        "label": "Accident rider",
+        "width": "half",
+        "on": {
+          "change": [
+            {
+              "clear": ["premium"]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "validations": [
+    {
+      "rule": {
+        "any": [
+          {
+            "var": "age",
+            "lt": 60
+          },
+          {
+            "var": "sumAssured",
+            "lte": 30000000
+          }
+        ]
+      },
+      "field": "sumAssured",
+      "message": "From age 60 the sum assured is at most ¥30,000,000"
+    }
+  ]
+}

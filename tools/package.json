@@ -1,0 +1,11 @@
+{
+  "name": "@portal/tools",
+  "private": true,
+  "type": "module",
+  "description": "Repository tools: check-config, explain, generate, new-screen, new-tenant, new-product.",
+  "dependencies": {
+    "@portal/config-fs": "workspace:*",
+    "@portal/engine": "workspace:*",
+    "zod": "^4.1.0"
+  }
+}

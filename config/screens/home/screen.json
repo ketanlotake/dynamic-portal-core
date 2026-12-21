@@ -1,0 +1,36 @@
+{
+  "id": "home",
+  "code": "A101",
+  "title": "Home",
+  "description": "Landing screen of every product.",
+  "permission": "home:view",
+  "components": [
+    {
+      "id": "welcome",
+      "type": "alert",
+      "severity": "info",
+      "text": "Welcome to {{$tenant}}. You are working on {{$product}}."
+    },
+    {
+      "id": "intro",
+      "type": "paragraph",
+      "text": "Create an illustration to show a customer their cover and premium before they apply."
+    }
+  ],
+  "actions": [
+    {
+      "id": "start",
+      "label": "New illustration",
+      "visible": {
+        "var": "$role",
+        "ne": "viewer"
+      },
+      "fresh": true,
+      "next": [
+        {
+          "to": "illustration-registration"
+        }
+      ]
+    }
+  ]
+}

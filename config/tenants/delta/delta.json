@@ -1,0 +1,10 @@
+{
+  "id": "delta",
+  "description": "Main tenant with 32 branch sub-tenants.",
+  "brand": {
+    "name": "Delta Insurance",
+    "primary": "#00695c",
+    "radius": 10
+  },
+  "home": "product-selection"
+}

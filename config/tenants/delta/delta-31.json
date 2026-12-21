@@ -1,0 +1,8 @@
+{
+  "id": "delta-31",
+  "parent": "delta",
+  "brand": {
+    "name": "Delta Branch 31"
+  },
+  "description": "Branch with its own offering (config/offerings/delta-31.json)."
+}

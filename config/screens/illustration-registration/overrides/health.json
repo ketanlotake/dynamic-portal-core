@@ -1,0 +1,87 @@
+{
+  "description": "Health plan: plan from the backend, dental for Plus and Premium, hospital days.",
+  "add": [
+    {
+      "into": "plan",
+      "component": {
+        "id": "healthPlan",
+        "type": "select",
+        "label": "Plan",
+        "required": true,
+        "keepLabel": true,
+        "width": "half",
+        "optionsFrom": {
+          "lookup": "plans",
+          "params": {
+            "product": {
+              "var": "$product"
+            }
+          }
+        },
+        "on": {
+          "change": [
+            {
+              "clear": ["premium"]
+            },
+            {
+              "set": "dental",
+              "to": false,
+              "when": {
+                "var": "healthPlan",
+                "eq": "basic"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "into": "plan",
+      "component": {
+        "id": "hospitalDays",
+        "type": "radio",
+        "label": "Hospital days covered",
+        "required": true,
+        "keepLabel": true,
+        "width": "half",
+        "default": "60",
+        "on": {
+          "change": [
+            {
+              "clear": ["premium"]
+            }
+          ]
+        },
+        "options": [
+          {
+            "value": "60",
+            "label": "60 days"
+          },
+          {
+            "value": "120",
+            "label": "120 days"
+          }
+        ]
+      }
+    },
+    {
+      "into": "plan",
+      "component": {
+        "id": "dental",
+        "type": "checkbox",
+        "label": "Add dental cover",
+        "visible": {
+          "var": "healthPlan",
+          "in": ["plus", "premium"]
+        },
+        "on": {
+          "change": [
+            {
+              "clear": ["premium"]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

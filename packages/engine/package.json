@@ -1,0 +1,12 @@
+{
+  "name": "@portal/engine",
+  "private": true,
+  "type": "module",
+  "description": "Pure configuration engine: schemas, rules, expressions, overrides, resolution, validation. No React, no Node APIs.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

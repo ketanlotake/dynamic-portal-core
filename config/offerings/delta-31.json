@@ -1,0 +1,9 @@
+{
+  "tenant": "delta-31",
+  "description": "Branch 31 sells life only.",
+  "products": [
+    {
+      "product": "life"
+    }
+  ]
+}

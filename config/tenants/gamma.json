@@ -1,0 +1,10 @@
+{
+  "id": "gamma",
+  "description": "Main tenant.",
+  "brand": {
+    "name": "Gamma Mutual",
+    "primary": "#b45309",
+    "radius": 4
+  },
+  "home": "product-selection"
+}

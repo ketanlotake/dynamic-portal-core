@@ -1,0 +1,29 @@
+# Who reviews what. Replace the owner with the real team handle as teams are created
+# (e.g. @org/platform-team). Later lines win.
+
+*                                   @ketanlotake
+
+# Platform team: the engine and rendering. Changes here affect every screen and tenant.
+/packages/                          @ketanlotake
+/apps/web/                          @ketanlotake
+/tools/                             @ketanlotake
+/eslint.config.mjs                  @ketanlotake
+/.github/                           @ketanlotake
+
+# Feature teams: one line per screen folder (screen + all its overrides).
+/config/screens/home/                       @ketanlotake
+/config/screens/illustration-*/             @ketanlotake
+
+# Tenant onboarding team: tenants and their branding.
+/config/tenants/                    @ketanlotake
+
+# Sales: which tenant sells which product, names and sale dates.
+/config/offerings/                  @ketanlotake
+
+# Product owners: products and roles.
+/config/products/                   @ketanlotake
+/config/roles.json                  @ketanlotake
+/config/menu.json                   @ketanlotake
+
+# Backend team.
+/backend/                           @ketanlotake

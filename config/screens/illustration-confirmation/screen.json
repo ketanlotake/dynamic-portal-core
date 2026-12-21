@@ -1,0 +1,127 @@
+{
+  "id": "illustration-confirmation",
+  "code": "A103",
+  "title": "Illustration — Confirmation",
+  "description": "Everything entered, a confirmation tick and Submit.",
+  "permission": "illustration:create",
+  "needsInstance": true,
+  "components": [
+    {
+      "id": "insuredSummary",
+      "type": "section",
+      "label": "Insured person",
+      "children": [
+        {
+          "id": "insuredItems",
+          "type": "summary",
+          "items": [
+            {
+              "field": "firstName",
+              "label": "First name"
+            },
+            {
+              "field": "lastName",
+              "label": "Last name"
+            },
+            {
+              "field": "birthDate",
+              "label": "Date of birth"
+            },
+            {
+              "field": "age",
+              "label": "Age"
+            },
+            {
+              "field": "genderLabel",
+              "label": "Gender"
+            },
+            {
+              "field": "occupationLabel",
+              "label": "Occupation"
+            },
+            {
+              "field": "smoker",
+              "label": "Smoker"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contactSummary",
+      "type": "section",
+      "label": "Contact",
+      "children": [
+        {
+          "id": "contactItems",
+          "type": "summary",
+          "items": [
+            {
+              "field": "email",
+              "label": "Email"
+            },
+            {
+              "field": "postcode",
+              "label": "Postcode"
+            },
+            {
+              "field": "address",
+              "label": "Address"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planSummary",
+      "type": "section",
+      "label": "Plan",
+      "children": [
+        {
+          "id": "planItems",
+          "type": "summary",
+          "items": []
+        }
+      ]
+    },
+    {
+      "id": "premiumNote",
+      "type": "alert",
+      "severity": "info",
+      "text": "Monthly premium: ¥{{premium}}"
+    },
+    {
+      "id": "confirmed",
+      "type": "checkbox",
+      "label": "I have explained this illustration to the customer",
+      "required": true
+    }
+  ],
+  "actions": [
+    {
+      "id": "back",
+      "label": "Back",
+      "variant": "outlined",
+      "next": [
+        {
+          "to": "@back"
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "label": "Create illustration",
+      "validate": true,
+      "operation": "illustration.submit",
+      "confirm": {
+        "title": "Create the illustration?",
+        "text": "An illustration number will be issued and the data can no longer be changed."
+      },
+      "next": [
+        {
+          "to": "illustration-completion"
+        }
+      ]
+    }
+  ]
+}

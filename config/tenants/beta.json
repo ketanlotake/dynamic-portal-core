@@ -1,0 +1,10 @@
+{
+  "id": "beta",
+  "description": "Main tenant.",
+  "brand": {
+    "name": "Beta Assurance",
+    "primary": "#00796b",
+    "radius": 12
+  },
+  "home": "product-selection"
+}

@@ -1,0 +1,64 @@
+{
+  "id": "illustration-completion",
+  "code": "A104",
+  "title": "Illustration — Completion",
+  "description": "Illustration number issued by the backend.",
+  "permission": "illustration:create",
+  "needsInstance": true,
+  "components": [
+    {
+      "id": "done",
+      "type": "alert",
+      "severity": "success",
+      "text": "Illustration {{illustrationNumber}} was created for {{firstName}} {{lastName}}."
+    },
+    {
+      "id": "result",
+      "type": "section",
+      "label": "Result",
+      "children": [
+        {
+          "id": "resultItems",
+          "type": "summary",
+          "items": [
+            {
+              "field": "illustrationNumber",
+              "label": "Illustration number"
+            },
+            {
+              "field": "premium",
+              "label": "Monthly premium (¥)"
+            },
+            {
+              "field": "validUntil",
+              "label": "Valid until"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "home",
+      "label": "Home",
+      "variant": "outlined",
+      "fresh": true,
+      "next": [
+        {
+          "to": "home"
+        }
+      ]
+    },
+    {
+      "id": "another",
+      "label": "New illustration",
+      "fresh": true,
+      "next": [
+        {
+          "to": "illustration-registration"
+        }
+      ]
+    }
+  ]
+}
