@@ -1,95 +1,75 @@
-# Dynamic Portal Core
+# Dynamic Portal
 
-A small, fully dynamic, multi-tenant and multi-product portal. Screens, tenants, products, roles,
-rules and next-screen decisions are **JSON data**. The code only knows how to read, merge, check
-and draw that data, so adding a screen, tenant, sub-tenant or product needs no code change.
+A configuration-first, multi-tenant, multi-product insurance portal with a Spring Boot backend.
+Screens, components, behaviour, navigation, tenants, sub-tenants, products and roles are **JSON in
+`config/`**. The code is a small generic engine that reads, merges, checks and draws that JSON.
 
-Stack: Next.js 16 (App Router) · React 19 · MUI 7 · react-hook-form · zod 4.
+- **Multi-tenant**: 4 main tenants; `delta` has 32 branch sub-tenants that inherit everything and override only what differs.
+- **Multi-product**: life and health; product-specific parts of a screen live in an override file.
+- **Dynamic**: show/hide, required, disabled, computed values, change effects, backend lookups,
+  cross-field validations, confirm dialogs, and next-screen rules, all in JSON.
+- **No caching**: config is read fresh on every request (only the files that request needs).
+- **Built for 50 developers and AI**: one folder per screen, CODEOWNERS, lint-enforced layers,
+  `pnpm check:config` validating all 552 tenant × product × role views, generators, JSON Schemas,
+  and [AGENTS.md](AGENTS.md) for AI agents.
 
 ## Run
 
+Needs Node 22+, pnpm 10, Java 21, Maven 3.9. Works on Windows (Git Bash), macOS and Linux.
+
 ```bash
 pnpm install
-pnpm check:config   # validates every JSON file and resolves every screen for every tenant/product/role
-pnpm dev            # http://localhost:3000
+pnpm backend                 # terminal 1: Spring Boot on http://localhost:8080
+pnpm dev                     # terminal 2: portal on http://localhost:3000
 ```
 
-Pick a tenant + product + role on the start page. Works the same on Windows, macOS and Linux.
+Open http://localhost:3000, choose a tenant, product and role, then **New illustration**.
 
-## Folders
+| Command                                          | Does                                                                          |
+| ------------------------------------------------ | ----------------------------------------------------------------------------- |
+| `pnpm check`                                     | config check + lint + types (CI runs this)                                    |
+| `pnpm check:config`                              | validates all config, resolves every screen for every tenant × product × role |
+| `pnpm explain <tenant> <product> [screen]`       | what that tenant/product sees, without running the app                        |
+| `pnpm new:screen` / `new:tenant` / `new:product` | generators                                                                    |
+| `pnpm generate`                                  | JSON Schemas (`schema/`) and the component catalogue (`docs/catalogue.md`)    |
+| `pnpm build`                                     | check + production build                                                      |
+
+## Layout
 
 ```
-config/                      ← all business configuration (JSON)
-  tenants.json               tenants + sub-tenants (parent), brand, products
-  products.json              products and their home screen
-  roles.json                 roles → permissions
-  screens/<screen>.json      one file per screen: components, actions, rules
-  overrides/<screen>/<scope>.json   changes for one scope (file name = scope)
-src/core/                    pure logic, same in browser and server
-  schema.ts                  shapes of every JSON file
-  rules.ts                   the one rule format
-  scope.ts                   tenant chain, brand inheritance, override order
-  merge.ts                   applies an override (patch / add / remove / actions)
-  resolve.ts                 workspace, resolved screen, menu, next screen
-  fields.ts                  input types and validation
-  source.ts                  ConfigSource interface (files today, DB later)
-src/server/                  server-only: file source, instance store, session, handlers
-src/ui/                      component registry, generic renderer, shell, theme
-src/app/                     one page route + one action endpoint
-scripts/check-config.ts      configuration checker
+config/                         business configuration (JSON) — most changes happen here
+  roles.json
+  products/<product>.json
+  tenants/<tenant>.json, tenants/delta/<sub-tenant>.json
+  screens/<screen>/screen.json
+  screens/<screen>/overrides/<scope>.json      scope = product | tenant | tenant.product | sub-tenant[.product]
+packages/
+  engine/       pure TS: schema, rules, expressions, overrides, resolution, validation (no UI, no Node)
+  ui/           React: component registry, generic screen renderer, shell, theme
+  config-fs/    reads config/ from disk (Node)
+apps/web/       Next.js host: one page route, action / call / lookup endpoints, backend client
+backend/        Spring Boot: instances, operations, lookups
+tools/          check-config, explain, generate, generators
+schema/, docs/catalogue.md     generated
+docs/           architecture, decisions (ADRs)
 ```
 
-## Flow of one request
+## Screens built
 
-1. **URL** `/<tenant>/<product>/<screen>?i=<instance>` → the only page route.
-2. **Workspace**: role from the session + tenant chain (e.g. `beta → beta-01`) + product.
-   Unknown tenant, product not offered by the tenant, or unknown role → 404.
-3. **Resolve screen**: `screens/<screen>.json`, then overrides weakest first:
-   `<product>` → `<tenant>` → `<tenant>.<product>` → `<sub-tenant>` → `<sub-tenant>.<product>`.
-   `available` rule false → 404. Role lacks `permission` → 403.
-4. **Instance**: saved data of the application in progress (server side), if `?i=` is given.
-5. **Render**: `ScreenRenderer` draws the tree through the component registry. `visible`,
-   `required`, `disabled` rules re-evaluate as the user types.
-6. **Action** (button): browser validates, then posts to `/api/<tenant>/<product>/action`.
-7. **Server** repeats every check: access → validate visible fields → save visible values →
-   run the named `handler` (if any) → pick the first `next` entry whose `when` matches.
-8. Browser goes to the returned screen (`@back` = previous screen of this instance), or stays
-   and reloads when there is no next.
+**Illustration** (life and health): Registration → Confirmation → Completion, plus Home.
 
-No step list exists anywhere: the order of screens is only what the actions' `next` rules say.
+- Registration: insured person (age computed from date of birth, 18–75 check), occupation from a
+  backend lookup, postcode that fills the address from the backend, product plan
+  (life: sum assured, term, payment frequency, rider; health: plan from the backend, hospital days,
+  dental for Plus/Premium), **Calculate premium** (backend), **Clear** with confirmation,
+  **Next** blocked until a premium is calculated.
+- Confirmation: summary per product, required confirmation tick, **Create illustration** with a
+  confirmation dialog → backend issues the illustration number.
+- Completion: number, premium, validity; start a new illustration or go home.
 
-## Rules (one format everywhere)
+Tenant examples: beta asks for an agent code; gamma has no gender question and a Lite health plan;
+delta sells 10/20-year life terms only; branch delta-20 has no dental; delta-12 has its own colour;
+delta-31 sells life only.
 
-```json
-{ "var": "age", "gte": 60 }
-{ "var": "$product", "in": ["life"] }
-{ "all": [ { "var": "employed", "eq": true }, { "not": { "var": "$tenant", "eq": "beta" } } ] }
-```
-
-`var` reads a form value, saved data, or context: `$tenant`, `$tenants` (chain), `$product`, `$role`.
-Operators: `eq ne gt gte lt lte in has filled`, combined with `all`, `any`, `not`. `true`/`false` also work.
-
-Used by: component `visible` / `required` / `disabled`, action `visible`, action `next[].when`,
-screen `available`.
-
-## Overrides
-
-File name = scope. Keys: `title`, `permission`, `available`, `menu` (`null` hides),
-`patch` (id → properties), `add` (`into`, `after`, `component`), `remove` (ids),
-`actions` (id → changes, `remove: true`, or a new action). Unknown ids fail loudly.
-
-## How to add…
-
-- **Tenant / sub-tenant**: a row in `tenants.json` (`parent` for a sub-tenant; brand and products inherit).
-- **Product**: a row in `products.json`, then add it to tenants' `products`. Product-specific parts of
-  a screen go in `overrides/<screen>/<product>.json`.
-- **Screen**: `config/screens/<id>.json`, and point an action's `next` at it.
-- **Component type**: one renderer in `src/ui/registry.tsx` (+ one entry in `src/core/fields.ts` if it holds a value).
-- **Server logic**: one function in `src/server/handlers.ts`, named by an action's `handler`.
-
-Run `pnpm check:config` after any change.
-
-## Planned next (not built yet)
-
-Text keys and EN/JA messages · design tokens · Save & Exit / resume · child processes ·
-accessibility pass · Storybook from the registry · generated docs · persistent instance store · real sign-in.
+See [docs/architecture.md](docs/architecture.md) for the request flow and design, and
+[CONTRIBUTING.md](CONTRIBUTING.md) for how teams work in this repository.

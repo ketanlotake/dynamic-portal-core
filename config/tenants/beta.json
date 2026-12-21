@@ -1,0 +1,10 @@
+{
+  "id": "beta",
+  "description": "Main tenant offering life only; agents enter an agent code.",
+  "brand": {
+    "name": "Beta Assurance",
+    "primary": "#00796b",
+    "radius": 12
+  },
+  "products": ["life"]
+}

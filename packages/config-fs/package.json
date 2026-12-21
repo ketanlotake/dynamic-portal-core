@@ -1,0 +1,13 @@
+{
+  "name": "@portal/config-fs",
+  "private": true,
+  "type": "module",
+  "description": "ConfigSource that reads the config/ folder (Node only). Used by the portal server and the tools.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@portal/engine": "workspace:*",
+    "zod": "^4.1.0"
+  }
+}

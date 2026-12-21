@@ -1,0 +1,25 @@
+{
+  "description": "Show the agent code.",
+  "patch": {
+    "contactItems": {
+      "items": [
+        {
+          "field": "email",
+          "label": "Email"
+        },
+        {
+          "field": "postcode",
+          "label": "Postcode"
+        },
+        {
+          "field": "address",
+          "label": "Address"
+        },
+        {
+          "field": "agentCode",
+          "label": "Agent code"
+        }
+      ]
+    }
+  }
+}

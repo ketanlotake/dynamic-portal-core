@@ -1,0 +1,4 @@
+{
+  "description": "Gamma does not ask for gender.",
+  "remove": ["gender"]
+}

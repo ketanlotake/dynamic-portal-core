@@ -1,0 +1,17 @@
+{
+  "description": "Delta sells life terms of 10 and 20 years only.",
+  "patch": {
+    "termYears": {
+      "options": [
+        {
+          "value": "10",
+          "label": "10 years"
+        },
+        {
+          "value": "20",
+          "label": "20 years"
+        }
+      ]
+    }
+  }
+}

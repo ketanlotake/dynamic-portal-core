@@ -1,0 +1,19 @@
+server:
+  port: ${PORT:8080}
+spring:
+  application:
+    name: portal-backend
+  mvc:
+    problemdetails:
+      enabled: true
+portal:
+  # Shared key between the portal server (BFF) and this backend. Change outside local development.
+  api-key: ${BACKEND_API_KEY:local-dev-key}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+logging:
+  pattern:
+    level: '%5p [%X{correlationId:-}]'

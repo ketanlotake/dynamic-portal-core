@@ -1,0 +1,38 @@
+# portal-backend (sample)
+
+Spring Boot 3.5, Java 21. In-memory storage; for demonstration, not production data.
+
+```bash
+mvn spring-boot:run            # http://localhost:8080   (or: pnpm backend from the repo root)
+```
+
+Environment: `BACKEND_API_KEY` (default `local-dev-key`, must match the portal), `PORT` (8080).
+
+| Endpoint                         | Body / params                            | Returns                              |
+| -------------------------------- | ---------------------------------------- | ------------------------------------ |
+| `POST /api/v1/instances`         | `{ tenant, product }`                    | instance                             |
+| `GET /api/v1/instances/{id}`     |                                          | instance                             |
+| `PUT /api/v1/instances/{id}`     | `{ data, history, version }`             | instance (409 if `version` is stale) |
+| `POST /api/v1/operations/{name}` | `{ tenant, product, instanceId?, data }` | `{ values }`                         |
+| `GET /api/v1/lookups/{name}`     | `tenant`, `product`, declared params     | `{ options: [{ value, label }] }`    |
+| `GET /actuator/health`           |                                          | status                               |
+
+All `/api/**` calls need `X-Api-Key`. Errors are `application/problem+json`.
+
+## Packages
+
+```
+common/        API key + correlation id filters, problem+json errors
+instance/      Instance record, repository (in-memory), controller
+operation/     Operation interface, request, controller (dispatch by name)
+lookup/        Lookup interface, controller, sample lookups
+illustration/  premium pricing per product, illustration operations
+```
+
+## Add backend logic
+
+- **Operation**: a bean implementing `Operation` with a unique `name()`, e.g. `quote.save`.
+  Screens use it as an action's `"operation"` or an effect's `{ "call": … }`.
+- **Lookup**: a bean implementing `Lookup`; screens use `"optionsFrom": { "lookup": "<name>" }`.
+- **Product pricing**: a bean implementing `ProductPricing` for the product id.
+- **Storage**: replace `InMemoryInstanceRepository` with a JPA/JDBC `InstanceRepository`.

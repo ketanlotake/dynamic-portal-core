@@ -1,0 +1,25 @@
+{
+  "description": "Life plan summary.",
+  "patch": {
+    "planItems": {
+      "items": [
+        {
+          "field": "sumAssured",
+          "label": "Sum assured"
+        },
+        {
+          "field": "termYearsLabel",
+          "label": "Term"
+        },
+        {
+          "field": "paymentFrequencyLabel",
+          "label": "Payment frequency"
+        },
+        {
+          "field": "accidentRider",
+          "label": "Accident rider"
+        }
+      ]
+    }
+  }
+}

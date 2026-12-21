@@ -1,0 +1,12 @@
+{
+  "json.schemas": [
+    { "fileMatch": ["/config/screens/*/screen.json"], "url": "./schema/screen.schema.json" },
+    { "fileMatch": ["/config/screens/*/overrides/*.json"], "url": "./schema/override.schema.json" },
+    { "fileMatch": ["/config/tenants/**/*.json"], "url": "./schema/tenant.schema.json" },
+    { "fileMatch": ["/config/products/*.json"], "url": "./schema/product.schema.json" },
+    { "fileMatch": ["/config/roles.json"], "url": "./schema/roles.schema.json" }
+  ],
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "typescript.tsdk": "node_modules/typescript/lib"
+}

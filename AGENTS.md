@@ -1,0 +1,74 @@
+# AGENTS.md — working on this repository (AI agents and people)
+
+This portal is **configuration first**. Behaviour lives in JSON under `config/`; `packages/` and
+`apps/web/` are a small generic engine. Most tasks are: change JSON → `pnpm check:config` →
+`pnpm explain`. Changing code is the exception.
+
+## Learn the app (in this order)
+
+1. `README.md`, then `docs/architecture.md` (request flow, config model, backend).
+2. `docs/catalogue.md` — every component type and property you may use (generated, authoritative).
+3. `config/` — `roles.json`, `products/`, `tenants/`, `screens/<id>/screen.json` and `overrides/`.
+4. `pnpm explain <tenant> <product>` — screens, overrides applied and where each action goes.
+   Add a screen id to see its final resolved JSON. Add `--role viewer` to see another role.
+
+## Vocabulary
+
+| Term        | Meaning                                                                                      | Where                                        |
+| ----------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| tenant      | company using the portal; `parent` = sub-tenant inheriting brand and products                | `config/tenants/**/<id>.json`                |
+| product     | what is sold (life, health); has a home screen                                               | `config/products/<id>.json`                  |
+| role        | set of permissions                                                                           | `config/roles.json`                          |
+| screen      | components + actions + validations                                                           | `config/screens/<id>/screen.json`            |
+| override    | change for one scope; file name = scope                                                      | `config/screens/<id>/overrides/<scope>.json` |
+| scope order | common → product → tenant → tenant.product → sub-tenant → sub-tenant.product                 | later wins                                   |
+| rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product $role` | everywhere                                   |
+| expression  | computed value: `var add sub mul div round concat ageFrom if`                                | `default`, `value`, `set.to`, lookup params  |
+| effect      | on change: `set`, `clear`, `call` (backend operation)                                        | component `on.change`                        |
+| action      | button: `kind` submit/reset, `validate`, `confirm`, `operation`, `next`, `fresh`             | screen `actions`                             |
+| operation   | named backend logic (Spring bean)                                                            | `backend/.../Operation` beans                |
+| lookup      | named backend option list (Spring bean)                                                      | `backend/.../Lookup` beans                   |
+| instance    | data of one piece of work in progress (backend)                                              | `/api/v1/instances`                          |
+
+No fixed steps exist. Screen order = actions' `next` rules. `@back` = previous screen.
+
+## Decide where a change goes
+
+| The change applies to           | File                                                           |
+| ------------------------------- | -------------------------------------------------------------- |
+| everyone                        | `config/screens/<screen>/screen.json`                          |
+| one product                     | `overrides/<product>.json`                                     |
+| one tenant and its sub-tenants  | `overrides/<tenant>.json`                                      |
+| one tenant, one product         | `overrides/<tenant>.<product>.json`                            |
+| one sub-tenant                  | `overrides/<sub-tenant>.json` or `<sub-tenant>.<product>.json` |
+| a new tenant / product / screen | `pnpm new:tenant`, `pnpm new:product`, `pnpm new:screen`       |
+
+Prefer: edit an override → add an override → add a screen → code (only if config can't express it).
+
+## Change code only for a new capability
+
+| Need             | Change                                                                                                                                                |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| component type   | `packages/engine/src/catalogue.ts` + `packages/ui/src/registry.tsx` (+ `fields.ts` validator for inputs); TypeScript forces all; then `pnpm generate` |
+| rule operator    | `engine/src/schema.ts` (Condition) + `engine/src/rules.ts`                                                                                            |
+| expression       | `engine/src/schema.ts` (Expr) + `engine/src/expressions.ts`                                                                                           |
+| backend logic    | a Spring bean implementing `Operation`; refer to it by name                                                                                           |
+| option list      | a Spring bean implementing `Lookup`; refer to it with `optionsFrom`                                                                                   |
+| config from a DB | implement `ConfigSource` (`engine/src/source.ts`)                                                                                                     |
+| real sign-in     | replace `apps/web/src/server/session.ts` and the start page                                                                                           |
+
+## Rules (enforced where possible)
+
+- No tenant or product names in code (`check:config` fails).
+- Layers: engine imports only zod; ui never imports Node or config-fs (ESLint fails).
+- No caching of config or resolved screens (owner's decision, ADR 0002).
+- Unknown ids in overrides fail on purpose; never silence them.
+- Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.
+- Paths via `path.join`, LF endings; the team develops on Windows too.
+- No tests are added at this stage (owner's decision).
+
+## Before you finish
+
+1. `pnpm check` (config + lint + types). Backend: `mvn -f backend/pom.xml verify`.
+2. `pnpm explain <tenant> <product> <screen>` for each affected scope; compare with the request.
+3. Summarise: files changed, scopes affected, anything unclear.

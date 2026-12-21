@@ -1,0 +1,21 @@
+{
+  "description": "Health plan summary.",
+  "patch": {
+    "planItems": {
+      "items": [
+        {
+          "field": "healthPlanLabel",
+          "label": "Plan"
+        },
+        {
+          "field": "hospitalDaysLabel",
+          "label": "Hospital days"
+        },
+        {
+          "field": "dental",
+          "label": "Dental"
+        }
+      ]
+    }
+  }
+}

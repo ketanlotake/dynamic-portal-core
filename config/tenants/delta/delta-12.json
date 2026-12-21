@@ -1,0 +1,9 @@
+{
+  "id": "delta-12",
+  "parent": "delta",
+  "brand": {
+    "name": "Delta Branch 12",
+    "primary": "#7c3aed"
+  },
+  "description": "Branch with its own colour."
+}
