@@ -34,6 +34,15 @@ export function brandTheme(brand: Brand) {
         },
         components: {
             MuiCssBaseline: { styleOverrides: { a: { color: primary } } },
+            // Enterprise card surface: white paper, thin line, soft shadow (outlined cards and sections).
+            MuiPaper: {
+                styleOverrides: {
+                    outlined: ({ theme }) => ({
+                        borderColor: theme.palette.divider,
+                        boxShadow: theme.shadows[1],
+                    }),
+                },
+            },
             MuiButton: {
                 defaultProps: { disableElevation: true },
                 styleOverrides: { root: { textTransform: 'none', minHeight: 44, fontWeight: 600 } },
