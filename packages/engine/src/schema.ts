@@ -142,8 +142,15 @@ export const ComponentSchema: z.ZodType<Component> = z
     .lazy(() =>
         z
             .object({
-                id: z.string().regex(/^[A-Za-z][\w-]*$/, 'ids are letters, digits, _ or -'),
-                type: z.string().min(1),
+                /** Optional with `use`: then the shared section's id. */
+                id: z
+                    .string()
+                    .regex(/^[A-Za-z][\w-]*$/, 'ids are letters, digits, _ or -')
+                    .optional(),
+                /** Omitted when `use` names a shared section. */
+                type: z.string().min(1).optional(),
+                /** A shared section from config/sections/<use>.json; other keys here replace its own. */
+                use: z.string().optional(),
                 label: z.string().optional(),
                 visible: RuleSchema.optional(),
                 required: RuleSchema.optional(),
@@ -156,7 +163,9 @@ export const ComponentSchema: z.ZodType<Component> = z
                 optionsFrom: OptionsFromSchema.optional(),
                 children: z.array(ComponentSchema).optional(),
             })
-            .catchall(z.unknown()),
+            .catchall(z.unknown())
+            .refine((c) => !!c.type !== !!c.use, 'give either "type" or "use"')
+            .refine((c) => !!c.id || !!c.use, 'a component needs an "id"'),
     )
     .meta({ id: 'Component' }) as z.ZodType<Component>;
 
@@ -233,6 +242,18 @@ export const ProgressSchema = z
     .strict();
 export type Progress = z.infer<typeof ProgressSchema>;
 
+/**
+ * A flow: the steps of a multi-screen task, for the progress bar only. It does not decide the
+ * next screen; actions' `next` rules still do.
+ */
+export const FlowSchema = z
+    .object({
+        id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+        steps: z.array(z.object({ label: z.string(), screens: z.array(z.string()).min(1) }).strict()).min(2),
+    })
+    .strict();
+export type Flow = z.infer<typeof FlowSchema>;
+
 export const ScreenSchema = z
     .object({
         id: z.string().regex(/^[a-z][a-z0-9-]*$/),
@@ -249,6 +270,9 @@ export const ScreenSchema = z
          * as a multi-screen form.
          */
         layout: z.enum(['standard', 'focused']).default('standard'),
+        /** Flow this screen belongs to (config/flows/<flow>.json); its steps become the progress bar. */
+        flow: z.string().optional(),
+        /** Filled from `flow` when the screen is resolved; not written by hand. */
         progress: ProgressSchema.optional(),
         /**
          * product: opened at /<tenant>/<product>/<screen> (default).

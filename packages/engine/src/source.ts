@@ -1,4 +1,14 @@
-import type { MenuEntry, Offering, Override, Product, Role, Screen, Tenant } from './schema.ts';
+import type {
+    Component,
+    Flow,
+    MenuEntry,
+    Offering,
+    Override,
+    Product,
+    Role,
+    Screen,
+    Tenant,
+} from './schema.ts';
 
 /**
  * Where configuration comes from. Today: JSON files (packages/config-fs).
@@ -18,6 +28,11 @@ export interface ConfigSource {
     roles(): Promise<Role[]>;
     menu(): Promise<MenuEntry[]>;
     screenIds(): Promise<string[]>;
+    /** Shared section config/sections/<id>.json, used by screens with `{ "use": id }`. */
+    section(id: string): Promise<Component | undefined>;
+    sectionIds(): Promise<string[]>;
+    flow(id: string): Promise<Flow | undefined>;
+    flowIds(): Promise<string[]>;
     screen(id: string): Promise<Screen | undefined>;
     /** Scopes that have an override for this screen (e.g. ['product', 'tenant', 'tenant.product']). */
     overrideScopes(screenId: string): Promise<string[]>;

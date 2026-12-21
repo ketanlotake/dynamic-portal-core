@@ -4,12 +4,9 @@
   "title": "Completion",
   "subtitle": "The illustration has been created.",
   "layout": "focused",
-  "progress": {
-    "steps": ["Registration", "Confirmation", "Completion"],
-    "current": 3
-  },
   "description": "Illustration number issued by the backend.",
   "permission": "illustration:create",
+  "flow": "illustration",
   "needsInstance": true,
   "components": [
     {

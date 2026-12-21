@@ -1,0 +1,17 @@
+{
+  "id": "illustration",
+  "steps": [
+    {
+      "label": "Registration",
+      "screens": ["illustration-registration"]
+    },
+    {
+      "label": "Confirmation",
+      "screens": ["illustration-confirmation"]
+    },
+    {
+      "label": "Completion",
+      "screens": ["illustration-completion"]
+    }
+  ]
+}

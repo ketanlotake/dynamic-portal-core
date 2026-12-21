@@ -1,0 +1,1636 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/Component",
+  "$defs": {
+    "Component": {
+      "description": "A component. `type` picks one of the catalogue entries (docs/catalogue.md); `use` a shared section.",
+      "oneOf": [
+        {
+          "title": "use",
+          "description": "A shared section from config/sections/<use>.json; other keys here replace its own.",
+          "type": "object",
+          "properties": {
+            "use": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "use"
+          ],
+          "not": {
+            "required": [
+              "type"
+            ]
+          }
+        },
+        {
+          "title": "section",
+          "description": "A titled card that groups components in a responsive grid.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "section"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "children": {
+              "description": "Nested components.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Component"
+              }
+            },
+            "icon": {
+              "description": "Icon before the title.",
+              "enum": [
+                "person",
+                "mail",
+                "shield",
+                "check"
+              ]
+            },
+            "collapsible": {
+              "description": "The title opens and closes the card.",
+              "type": "boolean"
+            },
+            "variant": {
+              "description": "highlight: tinted card for a key figure.",
+              "enum": [
+                "plain",
+                "highlight"
+              ]
+            },
+            "area": {
+              "description": "Top-level only. aside: side panel on the right (below the form on phones).",
+              "enum": [
+                "main",
+                "aside"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "group",
+          "description": "An untitled grid row of components (no card).",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "group"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "children": {
+              "description": "Nested components.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Component"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "heading",
+          "description": "A heading showing `label`. `{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "heading"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "paragraph",
+          "description": "A paragraph of text.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "paragraph"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "text": {
+              "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "alert",
+          "description": "A coloured message box.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "alert"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "text": {
+              "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+              "type": "string"
+            },
+            "severity": {
+              "description": "Colour. Default info.",
+              "enum": [
+                "info",
+                "success",
+                "warning",
+                "error"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "divider",
+          "description": "A horizontal line.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "divider"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "stat",
+          "description": "A key figure: small `label` above a large value, e.g. the premium.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "stat"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "text": {
+              "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+              "type": "string"
+            },
+            "empty": {
+              "description": "Shown while a `{{field}}` in text is empty.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "product-list",
+          "description": "Cards of the products the tenant offers; choosing one opens that product. Only on tenant-level screens.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "product-list"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "summary",
+          "description": "Label / value list of data, e.g. on a confirmation screen. true/false show as Yes/No.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "summary"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "items": {
+              "description": "Data keys to show, in order.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "text",
+          "description": "Single-line text.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "text"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            },
+            "maxLength": {
+              "description": "Maximum number of characters.",
+              "type": "number"
+            },
+            "pattern": {
+              "description": "Regular expression the value must match.",
+              "type": "string"
+            },
+            "patternMessage": {
+              "description": "Error shown when `pattern` does not match.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "textarea",
+          "description": "Multi-line text.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "textarea"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            },
+            "maxLength": {
+              "description": "Maximum number of characters.",
+              "type": "number"
+            },
+            "pattern": {
+              "description": "Regular expression the value must match.",
+              "type": "string"
+            },
+            "patternMessage": {
+              "description": "Error shown when `pattern` does not match.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "email",
+          "description": "Email address, format checked.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "email"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "number",
+          "description": "Number.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "number"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            },
+            "min": {
+              "description": "Smallest allowed value.",
+              "type": "number"
+            },
+            "max": {
+              "description": "Largest allowed value.",
+              "type": "number"
+            },
+            "prefix": {
+              "description": "Shown before the value, e.g. a currency sign.",
+              "type": "string"
+            },
+            "suffix": {
+              "description": "Shown after the value, e.g. \"years\".",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "date",
+          "description": "Date (YYYY-MM-DD).",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "date"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "select",
+          "description": "Drop-down with one choice.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "select"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            },
+            "options": {
+              "description": "Fixed choices. Use this or optionsFrom.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "optionsFrom": {
+              "description": "Choices from a backend lookup: { \"lookup\": \"plans\", \"params\": { \"product\": { \"var\": \"$product\" } } }. Reloads when a parameter changes.",
+              "$ref": "#/$defs/OptionsFrom"
+            },
+            "keepLabel": {
+              "description": "Also save the chosen option label as \"<id>Label\", e.g. for a summary.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "radio",
+          "description": "Radio buttons with one choice (best for 2–4 options).",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "radio"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            },
+            "options": {
+              "description": "Fixed choices. Use this or optionsFrom.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "optionsFrom": {
+              "description": "Choices from a backend lookup: { \"lookup\": \"plans\", \"params\": { \"product\": { \"var\": \"$product\" } } }. Reloads when a parameter changes.",
+              "$ref": "#/$defs/OptionsFrom"
+            },
+            "keepLabel": {
+              "description": "Also save the chosen option label as \"<id>Label\", e.g. for a summary.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "checkbox",
+          "description": "Yes/no tick box. `required` means it must be ticked.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "checkbox"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "switch",
+          "description": "On/off switch for a setting. `required` means it must be on.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "switch"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "Read-only and skipped by validation when the rule is true.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Rule": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Rule"
+              }
+            }
+          },
+          "required": [
+            "all"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Rule"
+              }
+            }
+          },
+          "required": [
+            "any"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/Rule"
+            }
+          },
+          "required": [
+            "not"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "var": {
+              "type": "string",
+              "minLength": 1
+            },
+            "eq": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "ne": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "gt": {
+              "type": "number"
+            },
+            "gte": {
+              "type": "number"
+            },
+            "lt": {
+              "type": "number"
+            },
+            "lte": {
+              "type": "number"
+            },
+            "in": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "has": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "filled": {
+              "type": "boolean"
+            },
+            "matches": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "var"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Expression": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "var": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "var"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "add": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expression"
+              }
+            }
+          },
+          "required": [
+            "add"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "sub": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expression"
+              }
+            }
+          },
+          "required": [
+            "sub"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mul": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expression"
+              }
+            }
+          },
+          "required": [
+            "mul"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "div": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expression"
+              }
+            }
+          },
+          "required": [
+            "div"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "concat": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Expression"
+              }
+            }
+          },
+          "required": [
+            "concat"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "round": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "round"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ageFrom": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "ageFrom"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "if": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Rule"
+                },
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "$ref": "#/$defs/Expression"
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "if"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Events": {
+      "type": "object",
+      "properties": {
+        "change": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "set": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "$ref": "#/$defs/Expression"
+                  },
+                  "when": {
+                    "$ref": "#/$defs/Rule"
+                  }
+                },
+                "required": [
+                  "set",
+                  "to"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "clear": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "when": {
+                    "$ref": "#/$defs/Rule"
+                  }
+                },
+                "required": [
+                  "clear"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "call": {
+                    "type": "string"
+                  },
+                  "when": {
+                    "$ref": "#/$defs/Rule"
+                  }
+                },
+                "required": [
+                  "call"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Validation": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "$ref": "#/$defs/Rule"
+        },
+        "message": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "rule",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "OptionsFrom": {
+      "type": "object",
+      "properties": {
+        "lookup": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Expression"
+          }
+        }
+      },
+      "required": [
+        "lookup"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

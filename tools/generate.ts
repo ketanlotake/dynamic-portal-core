@@ -15,6 +15,8 @@ import {
     RolesFileSchema,
     ScreenSchema,
     TenantSchema,
+    ComponentSchema,
+    FlowSchema,
     catalogue,
     commonProps,
     inputProps,
@@ -72,34 +74,46 @@ function propSchema(prop: PropSpec): Json {
 /** One strict JSON Schema branch per component type, so editors suggest only valid properties. */
 function componentSchema(): Json {
     return {
-        description: 'A component. `type` picks one of the catalogue entries (docs/catalogue.md).',
-        oneOf: Object.entries(catalogue).map(([type, spec]: [string, ComponentSpec]) => {
-            const props: Record<string, PropSpec> = {
-                ...commonProps,
-                ...(spec.kind === 'input' ? inputProps : {}),
-                ...(spec.children
-                    ? { children: { type: 'component[]', description: 'Nested components.' } }
-                    : {}),
-                ...spec.props,
-            };
-            return {
-                title: type,
-                description: spec.description,
+        description:
+            'A component. `type` picks one of the catalogue entries (docs/catalogue.md); `use` a shared section.',
+        oneOf: [
+            {
+                title: 'use',
+                description:
+                    'A shared section from config/sections/<use>.json; other keys here replace its own.',
                 type: 'object',
-                properties: {
-                    ...Object.fromEntries(Object.entries(props).map(([k, p]) => [k, propSchema(p)])),
-                    type: { const: type },
-                },
-                required: [
-                    'id',
-                    'type',
-                    ...Object.entries(spec.props)
-                        .filter(([, p]) => p.required)
-                        .map(([k]) => k),
-                ],
-                additionalProperties: false,
-            };
-        }),
+                properties: { use: { type: 'string' } },
+                required: ['use'],
+                not: { required: ['type'] },
+            },
+            ...Object.entries(catalogue).map(([type, spec]: [string, ComponentSpec]) => {
+                const props: Record<string, PropSpec> = {
+                    ...commonProps,
+                    ...(spec.kind === 'input' ? inputProps : {}),
+                    ...(spec.children
+                        ? { children: { type: 'component[]', description: 'Nested components.' } }
+                        : {}),
+                    ...spec.props,
+                };
+                return {
+                    title: type,
+                    description: spec.description,
+                    type: 'object',
+                    properties: {
+                        ...Object.fromEntries(Object.entries(props).map(([k, p]) => [k, propSchema(p)])),
+                        type: { const: type },
+                    },
+                    required: [
+                        'id',
+                        'type',
+                        ...Object.entries(spec.props)
+                            .filter(([, p]) => p.required)
+                            .map(([k]) => k),
+                    ],
+                    additionalProperties: false,
+                };
+            }),
+        ],
     };
 }
 
@@ -122,6 +136,8 @@ const files: Record<string, z.ZodType> = {
     'offering.schema.json': OfferingSchema,
     'menu.schema.json': MenuFileSchema,
     'roles.schema.json': RolesFileSchema,
+    'section.schema.json': ComponentSchema,
+    'flow.schema.json': FlowSchema,
 };
 for (const [name, schema] of Object.entries(files))
     await writeFile(path.join(out, name), JSON.stringify(toJson(schema), null, 2) + '\n');

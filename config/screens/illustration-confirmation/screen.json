@@ -4,12 +4,9 @@
   "title": "Confirmation",
   "subtitle": "Check the details with the customer before creating the illustration.",
   "layout": "focused",
-  "progress": {
-    "steps": ["Registration", "Confirmation", "Completion"],
-    "current": 2
-  },
   "description": "Everything entered, a confirmation tick and Submit.",
   "permission": "illustration:create",
+  "flow": "illustration",
   "needsInstance": true,
   "components": [
     {
@@ -100,21 +97,7 @@
       "required": true
     },
     {
-      "id": "overview",
-      "type": "section",
-      "label": "Your illustration",
-      "icon": "shield",
-      "variant": "highlight",
-      "area": "aside",
-      "children": [
-        {
-          "id": "premiumResult",
-          "type": "stat",
-          "label": "Monthly premium",
-          "text": "¥{{premium}}",
-          "empty": "Not calculated"
-        }
-      ]
+      "use": "premium-panel"
     }
   ],
   "actions": [
