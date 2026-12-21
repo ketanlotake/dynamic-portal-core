@@ -1,13 +1,7 @@
 {
   "id": "illustration-confirmation",
   "code": "A103",
-  "title": "Confirmation",
-  "subtitle": "Check the details with the customer before creating the illustration.",
-  "layout": "focused",
-  "progress": {
-    "steps": ["Registration", "Confirmation", "Completion"],
-    "current": 2
-  },
+  "title": "Illustration — Confirmation",
   "description": "Everything entered, a confirmation tick and Submit.",
   "permission": "illustration:create",
   "needsInstance": true,
@@ -16,7 +10,6 @@
       "id": "insuredSummary",
       "type": "section",
       "label": "Insured person",
-      "icon": "person",
       "children": [
         {
           "id": "insuredItems",
@@ -58,7 +51,6 @@
       "id": "contactSummary",
       "type": "section",
       "label": "Contact",
-      "icon": "mail",
       "children": [
         {
           "id": "contactItems",
@@ -84,7 +76,6 @@
       "id": "planSummary",
       "type": "section",
       "label": "Plan",
-      "icon": "shield",
       "children": [
         {
           "id": "planItems",
@@ -102,18 +93,14 @@
     {
       "id": "overview",
       "type": "section",
-      "label": "Your illustration",
-      "subtitle": "Calculated on the previous screen",
-      "icon": "shield",
-      "variant": "highlight",
+      "label": "Premium",
       "area": "aside",
       "children": [
         {
-          "id": "premiumResult",
-          "type": "stat",
-          "label": "Monthly premium",
-          "text": "¥{{premium}}",
-          "empty": "Not calculated"
+          "id": "premiumNote",
+          "type": "alert",
+          "severity": "info",
+          "text": "Monthly premium: ¥{{premium}}"
         }
       ]
     }

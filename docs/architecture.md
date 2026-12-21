@@ -60,18 +60,6 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
 - **Override**: `patch` (id → properties), `add` (`into`, `after`), `remove`, `actions`, `validations`.
   Unknown ids fail the check, so a renamed component never silently breaks a tenant.
 
-## Look and feel
-
-One theme from the tenant brand (`brandTheme`: colours, radius, font) and one page frame for all
-screens, so every screen looks the same without styles in config:
-
-- Portal band top and bottom (`PORTAL_NAME`), tenant header (brand · product, user, change
-  product, switch tenant) and the menu from `menu.json`.
-- `layout: "focused"` screens (a task such as the illustration) get a slim header without the menu.
-- Screen header: large `title`, `subtitle`, business `code`, optional `progress` steps.
-- Sections: icon, collapsible, `variant: "highlight"` and `area: "aside"` for a right-hand column;
-  `stat` shows a key figure. Buttons sit in an action bar under the form.
-
 ## Backend
 
 | Endpoint                         | Purpose                                                    |

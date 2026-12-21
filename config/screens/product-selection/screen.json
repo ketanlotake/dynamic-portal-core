@@ -2,11 +2,15 @@
   "id": "product-selection",
   "code": "A100",
   "title": "Select a product",
-  "subtitle": "Choose the product you want to work on.",
   "level": "tenant",
   "description": "First screen after sign-in: the products this tenant offers. Choosing one opens that product's home.",
   "permission": "home:view",
   "components": [
+    {
+      "id": "intro",
+      "type": "paragraph",
+      "text": "Choose the product you want to work on."
+    },
     {
       "id": "products",
       "type": "product-list"

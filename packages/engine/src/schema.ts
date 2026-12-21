@@ -227,16 +227,6 @@ export const MenuEntrySchema = z
 export type MenuEntry = z.infer<typeof MenuEntrySchema>;
 export const MenuFileSchema = z.array(MenuEntrySchema);
 
-/** Progress shown under a screen title: step labels and the current step (1-based). Display only. */
-export const ProgressSchema = z
-    .object({
-        label: z.string().default('Progress'),
-        steps: z.array(z.string()).min(2),
-        current: z.number().int().min(1),
-    })
-    .strict();
-export type Progress = z.infer<typeof ProgressSchema>;
-
 export const ScreenSchema = z
     .object({
         id: z.string().regex(/^[a-z][a-z0-9-]*$/),
@@ -246,14 +236,6 @@ export const ScreenSchema = z
             .regex(/^[A-Z]\d{3}$/)
             .optional(),
         title: z.string(),
-        /** Line under the title, shown to users. */
-        subtitle: z.string().optional(),
-        /**
-         * standard: header with the menu. focused: slim header without the menu, for a task such
-         * as a multi-screen form.
-         */
-        layout: z.enum(['standard', 'focused']).default('standard'),
-        progress: ProgressSchema.optional(),
         /**
          * product: opened at /<tenant>/<product>/<screen> (default).
          * tenant: opened at /<tenant>, before a product is chosen (e.g. product selection).
@@ -280,8 +262,6 @@ export const OverrideSchema = z
     .object({
         description: z.string(),
         title: z.string(),
-        subtitle: z.string(),
-        progress: ProgressSchema,
         permission: z.string(),
         available: RuleSchema,
         /** Changes properties of components by id. */

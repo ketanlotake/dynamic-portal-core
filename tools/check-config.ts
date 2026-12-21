@@ -122,13 +122,8 @@ function checkScreen(screen: Screen, where: string) {
             .filter(isInput)
             .map((c) => c.id),
     );
-    if (screen.progress && screen.progress.current > screen.progress.steps.length)
-        add(`${where}: progress.current is past the last step`);
-    const topLevel = new Set(screen.components);
     for (const c of walk(screen.components)) {
         for (const p of checkComponent(c)) add(`${where}: ${p}`);
-        if (c.area !== undefined && !topLevel.has(c))
-            add(`${where}: "${c.id}" area only works on top-level sections`);
         for (const e of c.on?.change ?? []) {
             if ('set' in e && !inputIds.has(e.set)) add(`${where}: "${c.id}" sets unknown input "${e.set}"`);
             // `clear` may also name data set by the backend (e.g. a calculated result), so it is not checked.

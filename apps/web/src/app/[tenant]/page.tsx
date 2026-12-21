@@ -1,7 +1,7 @@
 import { forbidden, notFound, redirect } from 'next/navigation';
 import { contextOf } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
-import { openScreen, portalName } from '@/server/access.ts';
+import { openScreen } from '@/server/access.ts';
 
 type Props = { params: Promise<{ tenant: string }> };
 
@@ -22,15 +22,7 @@ export default async function TenantPage({ params }: Props) {
         $products: workspace.offered.map(({ id, name, description }) => ({ id, name, description })),
     };
     return (
-        <Shell
-            portal={portalName}
-            user={workspace.scope.role}
-            layout={screen.layout}
-            brand={workspace.brand}
-            tenant={tenant}
-            menu={[]}
-            current={screen.id}
-        >
+        <Shell brand={workspace.brand} tenant={tenant} menu={[]} current={screen.id}>
             <ScreenRenderer
                 screen={screen}
                 api={`/api/${tenant}`}

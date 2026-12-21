@@ -32,16 +32,11 @@ Every component in a screen or override uses one of these types. `pnpm check:con
 
 ### `section`
 
-A titled card that groups components in a responsive grid. Top-level sections can sit in a side column (`area`). Takes `children`.
+A titled card that groups components in a responsive grid. Takes `children`.
 
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `subtitle` | `string` |  | Line under the title. |
-| `icon` | `"person" \| "people" \| "agent" \| "payment" \| "shield" \| "mail" \| "document" \| "check"` |  | Icon shown before the title. |
-| `collapsible` | `boolean` |  | The title opens and closes the card. It opens by itself when a field inside has an error. |
-| `collapsed` | `boolean` |  | With collapsible: starts closed. |
-| `variant` | `"plain" \| "highlight"` |  | highlight: tinted card with a large title, e.g. the key figure of a form. |
-| `area` | `"main" \| "aside"` |  | Top-level sections only. aside: the right-hand column on wide screens (below the form on phones). |
+| `area` | `"main" \| "aside"` |  | Top-level sections only. aside: side panel on the right on wide screens (below the form on phones). |
 
 ### `group`
 
@@ -73,15 +68,6 @@ A coloured message box.
 ### `divider`
 
 A horizontal line.
-
-### `stat`
-
-A key figure: small `label` above a large value, e.g. the premium.
-
-| Property | Type | Required | Meaning |
-| --- | --- | --- | --- |
-| `text` | `string` | yes | `{{field}}` is replaced by a value: form data, saved data, or $tenant / $product. |
-| `empty` | `string` |  | Shown while a `{{field}}` in text has no value. Default "—". |
 
 ### `product-list`
 

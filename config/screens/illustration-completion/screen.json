@@ -1,13 +1,7 @@
 {
   "id": "illustration-completion",
   "code": "A104",
-  "title": "Completion",
-  "subtitle": "The illustration has been created.",
-  "layout": "focused",
-  "progress": {
-    "steps": ["Registration", "Confirmation", "Completion"],
-    "current": 3
-  },
+  "title": "Illustration — Completion",
   "description": "Illustration number issued by the backend.",
   "permission": "illustration:create",
   "needsInstance": true,
@@ -41,8 +35,7 @@
             }
           ]
         }
-      ],
-      "icon": "check"
+      ]
     }
   ],
   "actions": [
