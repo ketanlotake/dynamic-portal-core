@@ -44,3 +44,25 @@ export function evaluate(rule: Rule | undefined, input: Input, fallback = false)
         return false;
     return true;
 }
+
+/**
+ * Field ids a rule, expression or text reads: every `{ "var": id }`, every `{{id}}` in text and
+ * every `field` of a list item. Context values ($tenant…) are left out; they never change on a
+ * screen. Lets the renderer re-draw a component only when a value it reads changes.
+ */
+export function fieldsRead(...items: unknown[]): string[] {
+    const found = new Set<string>();
+    const visit = (item: unknown): void => {
+        if (typeof item === 'string') {
+            for (const m of item.matchAll(/\{\{\s*([\w$.-]+)\s*\}\}/g)) found.add(m[1]!);
+        } else if (Array.isArray(item)) item.forEach(visit);
+        else if (item && typeof item === 'object') {
+            const o = item as Record<string, unknown>;
+            if (typeof o.var === 'string') found.add(o.var);
+            if (typeof o.field === 'string') found.add(o.field);
+            Object.values(o).forEach(visit);
+        }
+    };
+    items.forEach(visit);
+    return [...found].filter((id) => !id.startsWith('$'));
+}

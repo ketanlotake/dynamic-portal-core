@@ -209,9 +209,23 @@ const ActionChangeSchema = z
 
 // ----------------------------------------------------------------------------------------- screen
 
-export const MenuSchema = z
-    .object({ label: z.string(), order: z.number().default(100), group: z.string().optional() })
-    .strict();
+/**
+ * One menu entry: config/menu.json. The menu is built from this file alone (no screen is read).
+ * `when` sees $tenant $tenants $product $role $permissions; pnpm check:config fails when an entry
+ * is shown where its screen is not available or not allowed for the role.
+ */
+export const MenuEntrySchema = z
+    .object({
+        screen: z.string(),
+        label: z.string(),
+        order: z.number().default(100),
+        group: z.string().optional(),
+        when: RuleSchema.default(true),
+    })
+    .strict()
+    .meta({ id: 'MenuEntry' });
+export type MenuEntry = z.infer<typeof MenuEntrySchema>;
+export const MenuFileSchema = z.array(MenuEntrySchema);
 
 export const ScreenSchema = z
     .object({
@@ -233,7 +247,6 @@ export const ScreenSchema = z
         permission: z.string(),
         /** Whether the screen exists for this tenant / product / role. */
         available: RuleSchema.default(true),
-        menu: MenuSchema.optional(),
         /** Needs data from earlier screens: opened only with an instance. */
         needsInstance: z.boolean().default(false),
         components: z.array(ComponentSchema),
@@ -251,8 +264,6 @@ export const OverrideSchema = z
         title: z.string(),
         permission: z.string(),
         available: RuleSchema,
-        /** null removes the menu entry. */
-        menu: MenuSchema.nullable(),
         /** Changes properties of components by id. */
         patch: z.record(z.string(), z.record(z.string(), z.unknown())),
         /** Adds components inside `into` (or at the root), after `after` (or at the end). */
@@ -299,11 +310,39 @@ export const TenantSchema = z
         brand: BrandSchema.default({}),
         /** Tenant-level screen opened at /<tenant>. Omitted on a sub-tenant = same as its parent. */
         home: z.string().optional(),
-        /** Product ids. Omitted on a sub-tenant = same as its parent. */
-        products: z.array(z.string()).optional(),
     })
     .strict();
 export type Tenant = z.infer<typeof TenantSchema>;
+
+const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dates are YYYY-MM-DD');
+
+/**
+ * What one tenant sells: config/offerings/<tenant>.json. A sub-tenant without its own file sells
+ * what its nearest parent sells; with its own file it replaces that list.
+ */
+export const OfferingSchema = z
+    .object({
+        tenant: z.string().regex(/^[a-z][a-z0-9-]*$/),
+        description: z.string().optional(),
+        /** In display order (A100 shows them in this order). */
+        products: z
+            .array(
+                z
+                    .object({
+                        product: z.string(),
+                        /** Tenant's own name / description for the product; default = the product's. */
+                        name: z.string().optional(),
+                        description: z.string().optional(),
+                        /** Sold from / until this date (inclusive). Outside it the product is not offered. */
+                        from: IsoDate.optional(),
+                        until: IsoDate.optional(),
+                    })
+                    .strict(),
+            )
+            .min(1),
+    })
+    .strict();
+export type Offering = z.infer<typeof OfferingSchema>;
 
 export const ProductSchema = z
     .object({

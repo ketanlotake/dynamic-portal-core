@@ -8,7 +8,7 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 
 1. `README.md`, then `docs/architecture.md` (request flow, config model, backend).
 2. `docs/catalogue.md` — every component type and property you may use (generated, authoritative).
-3. `config/` — `roles.json`, `products/`, `tenants/`, `screens/<id>/screen.json` and `overrides/`.
+3. `config/` — `roles.json`, `menu.json`, `products/`, `tenants/`, `offerings/`, `screens/<id>/screen.json` and `overrides/`.
 4. `pnpm explain <tenant> <product>` — screens, overrides applied and where each action goes.
    Add a screen id to see its final resolved JSON. Add `--role viewer` to see another role.
 
@@ -16,7 +16,8 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 
 | Term        | Meaning                                                                                      | Where                                        |
 | ----------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| tenant      | company using the portal; `parent` = sub-tenant inheriting brand and products                | `config/tenants/**/<id>.json`                |
+| tenant      | company using the portal; `parent` = sub-tenant inheriting brand and home                    | `config/tenants/**/<id>.json`                |
+| offering    | products a tenant sells: order, local name, `from`/`until`; sub-tenants inherit the parent's | `config/offerings/<tenant>.json`             |
 | product     | what is sold (life, health); has a home screen                                               | `config/products/<id>.json`                  |
 | role        | set of permissions                                                                           | `config/roles.json`                          |
 | screen      | components + actions + validations; `code` (e.g. A102) is the business screen number         | `config/screens/<id>/screen.json`            |
@@ -43,6 +44,8 @@ No fixed steps exist. Screen order = actions' `next` rules. `@back` = previous s
 | one tenant and its sub-tenants  | `overrides/<tenant>.json`                                      |
 | one tenant, one product         | `overrides/<tenant>.<product>.json`                            |
 | one sub-tenant                  | `overrides/<sub-tenant>.json` or `<sub-tenant>.<product>.json` |
+| which products a tenant sells   | `config/offerings/<tenant>.json` (own file for a sub-tenant)   |
+| the menu                        | `config/menu.json` (`when` rule; `$permissions` available)     |
 | a new tenant / product / screen | `pnpm new:tenant`, `pnpm new:product`, `pnpm new:screen`       |
 
 Prefer: edit an override → add an override → add a screen → code (only if config can't express it).

@@ -92,7 +92,6 @@ export function applyOverride(screen: Screen, override: Override, source: string
         title: override.title ?? screen.title,
         permission: override.permission ?? screen.permission,
         available: override.available ?? screen.available,
-        menu: override.menu === null ? undefined : (override.menu ?? screen.menu),
         components,
         actions,
         validations: [...screen.validations, ...(override.validations ?? [])],

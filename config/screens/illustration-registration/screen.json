@@ -4,10 +4,6 @@
   "title": "Illustration — Registration",
   "description": "Insured person, contact and product plan; calculates the premium. Plan fields come from product overrides.",
   "permission": "illustration:create",
-  "menu": {
-    "label": "New illustration",
-    "order": 20
-  },
   "components": [
     {
       "id": "insured",

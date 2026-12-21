@@ -1,0 +1,14 @@
+{
+  "tenant": "delta",
+  "description": "Shared by all delta branches unless a branch has its own file.",
+  "products": [
+    {
+      "product": "life"
+    },
+    {
+      "product": "health",
+      "from": "2026-01-01",
+      "until": "2027-12-31"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Button, Card, CardContent, Container, Stack, TextField, Typography } from '@mui/material';
-import { tenantChain } from '@portal/engine';
+import { readChain } from '@portal/engine';
 import { ThemeRoot } from '@portal/ui';
 import { config } from '@/server/access.ts';
 import { ROLE_COOKIE } from '@/server/session.ts';
@@ -13,8 +13,8 @@ async function start(form: FormData) {
     'use server';
     const tenant = String(form.get('tenant') ?? '');
     const role = String(form.get('role') ?? '');
-    const [tenants, roles] = await Promise.all([config.tenants(), config.roles()]);
-    if (!tenantChain(tenants, tenant).length || !roles.some((r) => r.id === role)) redirect('/');
+    const [chain, roles] = await Promise.all([readChain(config, tenant), config.roles()]);
+    if (!chain.length || !roles.some((r) => r.id === role)) redirect('/');
     (await cookies()).set(ROLE_COOKIE, role, { httpOnly: true, sameSite: 'lax', path: '/' });
     redirect(`/${tenant}`);
 }

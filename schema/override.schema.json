@@ -14,32 +14,6 @@
     "available": {
       "$ref": "#/$defs/Rule"
     },
-    "menu": {
-      "anyOf": [
-        {
-          "type": "object",
-          "properties": {
-            "label": {
-              "type": "string"
-            },
-            "order": {
-              "default": 100,
-              "type": "number"
-            },
-            "group": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "label"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
     "patch": {
       "type": "object",
       "propertyNames": {

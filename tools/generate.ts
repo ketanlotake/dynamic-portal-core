@@ -8,6 +8,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import {
+    MenuFileSchema,
+    OfferingSchema,
     OverrideSchema,
     ProductSchema,
     RolesFileSchema,
@@ -117,6 +119,8 @@ const files: Record<string, z.ZodType> = {
     'override.schema.json': OverrideSchema,
     'tenant.schema.json': TenantSchema,
     'product.schema.json': ProductSchema,
+    'offering.schema.json': OfferingSchema,
+    'menu.schema.json': MenuFileSchema,
     'roles.schema.json': RolesFileSchema,
 };
 for (const [name, schema] of Object.entries(files))

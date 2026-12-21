@@ -40,12 +40,6 @@
     },
     "home": {
       "type": "string"
-    },
-    "products": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
     }
   },
   "required": [

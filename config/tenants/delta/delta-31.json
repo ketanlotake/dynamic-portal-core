@@ -4,6 +4,5 @@
   "brand": {
     "name": "Delta Branch 31"
   },
-  "products": ["life"],
-  "description": "Branch selling life only."
+  "description": "Branch with its own offering (config/offerings/delta-31.json)."
 }

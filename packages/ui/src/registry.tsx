@@ -30,6 +30,8 @@ import { useScreen, type Values } from './context.tsx';
 /** What every renderer receives. Rules are already evaluated by ScreenRenderer. */
 export type RenderProps = {
     node: Component;
+    /** Fixed values + the live values of the fields this component reads. */
+    values: Values;
     required: boolean;
     disabled: boolean;
     /** Computed (`value`) fields are read-only. */
@@ -62,8 +64,8 @@ export function display(value: unknown): string {
 }
 
 /** Fixed `options`, or options from a backend lookup that reloads when its parameters change. */
-function useOptions(node: Component): { options: Option[]; loading: boolean } {
-    const { api, screenId, values } = useScreen();
+function useOptions(node: Component, values: Values): { options: Option[]; loading: boolean } {
+    const { api, screenId } = useScreen();
     const params = node.optionsFrom
         ? Object.fromEntries(
               Object.entries(node.optionsFrom.params ?? {}).map(([k, e]) => [
@@ -90,8 +92,8 @@ function useOptions(node: Component): { options: Option[]; loading: boolean } {
 }
 
 /** For `keepLabel`: keeps "<id>Label" in step with the value, also for defaults and saved values. */
-function useKeptLabel(node: Component, options: Option[]) {
-    const { values, setValue } = useScreen();
+function useKeptLabel(node: Component, options: Option[], values: Values) {
+    const { setValue } = useScreen();
     const label = node.keepLabel
         ? (options.find((o) => o.value === values[node.id])?.label ?? null)
         : undefined;
@@ -152,10 +154,10 @@ function InputField({
 }
 
 function SelectField(props: RenderProps) {
-    const { node, required, disabled, readOnly, error } = props;
+    const { node, values, required, disabled, readOnly, error } = props;
     const { control, changed } = useScreen();
-    const { options, loading } = useOptions(node);
-    useKeptLabel(node, options);
+    const { options, loading } = useOptions(node, values);
+    useKeptLabel(node, options, values);
     return (
         <Controller
             name={node.id}
@@ -188,10 +190,10 @@ function SelectField(props: RenderProps) {
     );
 }
 
-function RadioField({ node, required, disabled, error }: RenderProps) {
+function RadioField({ node, values, required, disabled, error }: RenderProps) {
     const { control, changed } = useScreen();
-    const { options } = useOptions(node);
-    useKeptLabel(node, options);
+    const { options } = useOptions(node, values);
+    useKeptLabel(node, options, values);
     return (
         <Controller
             name={node.id}
@@ -259,8 +261,7 @@ function ToggleField({
     );
 }
 
-function Summary({ node }: RenderProps) {
-    const { values } = useScreen();
+function Summary({ node, values }: RenderProps) {
     const items = (node.items as { field: string; label: string }[] | undefined) ?? [];
     return (
         <Box
@@ -290,8 +291,7 @@ function Summary({ node }: RenderProps) {
 type ProductCard = { id: string; name: string; description?: string };
 
 /** Products offered by the tenant (context value `$products`); each card opens /<tenant>/<product>. */
-function ProductList() {
-    const { values } = useScreen();
+function ProductList({ values }: RenderProps) {
     const products = (values.$products as ProductCard[] | undefined) ?? [];
     const tenant = String(values.$tenant ?? '');
     if (products.length === 0)
@@ -327,8 +327,7 @@ function ProductList() {
     );
 }
 
-function Text({ node, as }: RenderProps & { as: 'heading' | 'paragraph' | 'alert' }) {
-    const { values } = useScreen();
+function Text({ node, values, as }: RenderProps & { as: 'heading' | 'paragraph' | 'alert' }) {
     if (as === 'heading')
         return (
             <Typography variant="h6" component="h2">
@@ -372,7 +371,7 @@ export const registry: Readonly<Record<ComponentType, Renderer>> = {
     paragraph: (p) => <Text {...p} as="paragraph" />,
     alert: (p) => <Text {...p} as="alert" />,
     divider: () => <Divider />,
-    'product-list': () => <ProductList />,
+    'product-list': (p) => <ProductList {...p} />,
     summary: (p) => <Summary {...p} />,
     text: (p) => <InputField {...p} type="text" />,
     textarea: (p) => <InputField {...p} type="text" extra={{ multiline: true, minRows: 3 }} />,

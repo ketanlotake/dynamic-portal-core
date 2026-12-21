@@ -1,14 +1,25 @@
 import { applyOverride } from './merge.ts';
 import { evaluate } from './rules.ts';
-import type { Action, Brand, Product, Screen } from './schema.ts';
-import { contextOf, inherit, overrideScopes, tenantChain, type Scope } from './scope.ts';
+import type { Action, Brand, MenuEntry, Offering, Product, Screen, Tenant } from './schema.ts';
+import {
+    contextOf,
+    inherit,
+    offered,
+    offeringFor,
+    overrideScopes,
+    today,
+    type OfferedProduct,
+    type Scope,
+} from './scope.ts';
 import type { ConfigSource } from './source.ts';
 
 export type Workspace = Readonly<{
     scope: Scope;
     brand: Brand;
     /** The chosen product; undefined on tenant-level screens. */
-    product?: Product;
+    product?: OfferedProduct;
+    /** Products the tenant sells today, in offering order (the product selection screen lists them). */
+    offered: readonly OfferedProduct[];
     /** Tenant-level home screen (e.g. product selection). */
     home?: string;
     permissions: readonly string[];
@@ -16,8 +27,9 @@ export type Workspace = Readonly<{
 
 /**
  * (tenant, product?, role) → workspace, or undefined when any is unknown or the tenant does not
- * offer the product. Without a product it is a tenant-level workspace (before a product is chosen).
- * The only place tenant/product access is decided.
+ * sell the product today. Without a product it is a tenant-level workspace (before a product is
+ * chosen). The only place tenant/product access is decided. Reads only this tenant's chain, its
+ * offering files, the products it sells and roles.json, each once.
  */
 export async function openWorkspace(
     source: ConfigSource,
@@ -25,34 +37,41 @@ export async function openWorkspace(
     productId: string | undefined,
     roleId: string,
 ): Promise<Workspace | undefined> {
-    const [tenants, products, roles] = await Promise.all([
-        source.tenants(),
-        source.products(),
-        source.roles(),
-    ]);
-    const chain = tenantChain(tenants, tenantId);
+    const [chain, roles] = await Promise.all([readChain(source, tenantId), source.roles()]);
     const role = roles.find((r) => r.id === roleId);
     if (chain.length === 0 || !role) return undefined;
-    const { brand, home, products: offered } = inherit(chain);
-    let product: Product | undefined;
-    if (productId !== undefined) {
-        product = products.find((p) => p.id === productId);
-        if (!product || !offered.includes(product.id)) return undefined;
-    }
+    const offerings = (await Promise.all(chain.map((t) => source.offering(t.id)))).filter(
+        (o): o is Offering => !!o,
+    );
+    const ids = offeringFor(chain, offerings)?.products.map((p) => p.product) ?? [];
+    const products = (await Promise.all(ids.map((id) => source.product(id)))).filter(
+        (p): p is Product => !!p,
+    );
+    const selling = offered(chain, offerings, products, today());
+    const product = productId === undefined ? undefined : selling.find((p) => p.id === productId);
+    if (productId !== undefined && !product) return undefined;
+    const { brand, home } = inherit(chain);
     return {
         scope: { tenant: tenantId, product: product?.id, role: roleId, tenants: chain.map((t) => t.id) },
         brand: { name: tenantId, ...brand },
         product,
+        offered: selling,
         home,
         permissions: role.permissions,
     };
 }
 
-/** Products a tenant offers, in its configured order (for the product selection screen). */
-export async function offeredProducts(source: ConfigSource, tenantId: string): Promise<Product[]> {
-    const [tenants, products] = await Promise.all([source.tenants(), source.products()]);
-    const ids = inherit(tenantChain(tenants, tenantId)).products;
-    return ids.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p);
+/** Root-first tenant chain, reading one tenant file per level. Empty when unknown. */
+export async function readChain(source: ConfigSource, tenantId: string): Promise<Tenant[]> {
+    const chain: Tenant[] = [];
+    for (let id: string | undefined = tenantId; id;) {
+        const tenant = await source.tenant(id);
+        if (!tenant) return [];
+        if (chain.some((t) => t.id === tenant.id)) throw new Error(`Tenant parent loop at "${tenant.id}"`);
+        chain.unshift(tenant);
+        id = tenant.parent;
+    }
+    return chain;
 }
 
 export type Resolved = { screen: Screen; applied: string[] };
@@ -80,14 +99,25 @@ export async function resolveScreen(
 
 export type MenuItem = Readonly<{ id: string; label: string; order: number; group?: string }>;
 
-/** Menu = every available screen with a `menu` entry that the role may open. */
+/**
+ * Menu = the entries of config/menu.json whose `when` matches this workspace. One file read; no
+ * screen is resolved (check:config proves each shown entry opens for that scope and role).
+ */
 export async function buildMenu(source: ConfigSource, workspace: Workspace): Promise<MenuItem[]> {
-    const ids = await source.screenIds();
-    const resolved = await Promise.all(ids.map((id) => resolveScreen(source, workspace.scope, id)));
-    return resolved
-        .map((r) => r?.screen)
-        .filter((s): s is Screen => !!s?.menu && workspace.permissions.includes(s.permission))
-        .map((s) => ({ id: s.id, label: s.menu!.label, order: s.menu!.order, group: s.menu!.group }))
+    const entries = await source.menu();
+    return menuFor(entries, workspace.scope, workspace.permissions);
+}
+
+/** Pure part of buildMenu, shared with check:config. */
+export function menuFor(
+    entries: readonly MenuEntry[],
+    scope: Scope,
+    permissions: readonly string[],
+): MenuItem[] {
+    const context = { ...contextOf(scope), $permissions: permissions };
+    return entries
+        .filter((e) => evaluate(e.when, context, true))
+        .map((e) => ({ id: e.screen, label: e.label, order: e.order, group: e.group }))
         .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
 }
 

@@ -10,11 +10,12 @@ import {
     componentIds,
     inherit,
     isInput,
-    openWorkspace,
     resolveScreen,
     tenantChain,
     walk,
     type Screen,
+    offered,
+    menuFor,
 } from '@portal/engine';
 import { repo, source } from './lib.ts';
 
@@ -30,12 +31,15 @@ async function safely<T>(what: string, run: () => Promise<T>): Promise<T | undef
     }
 }
 
-const [tenants = [], products = [], roles = [], screenIds = []] = await Promise.all([
-    safely('tenants', () => source.tenants()),
-    safely('products', () => source.products()),
-    safely('roles.json', () => source.roles()),
-    safely('screens', () => source.screenIds()),
-]);
+const [tenants = [], products = [], offerings = [], roles = [], menu = [], screenIds = []] =
+    await Promise.all([
+        safely('tenants', () => source.tenants()),
+        safely('products', () => source.products()),
+        safely('offerings', () => source.offerings()),
+        safely('roles.json', () => source.roles()),
+        safely('menu.json', () => source.menu()),
+        safely('screens', () => source.screenIds()),
+    ]);
 
 // ---------------------------------------------------------------- tenants, products, roles
 const tenantIds = new Set(tenants.map((t) => t.id));
@@ -44,9 +48,26 @@ if (tenantIds.size !== tenants.length) add('tenants: duplicate id');
 if (productIds.size !== products.length) add('products: duplicate id');
 for (const t of tenants) {
     if (t.parent && !tenantIds.has(t.parent)) add(`tenants/${t.id}: parent "${t.parent}" not found`);
-    for (const p of t.products ?? [])
-        if (!productIds.has(p)) add(`tenants/${t.id}: product "${p}" not found`);
-    if (!t.parent && !t.products?.length) add(`tenants/${t.id}: a main tenant needs products`);
+    // Requests read one tenant by id, so every file must be where source.tenant(id) looks.
+    if (!(await safely(`tenants/${t.id}`, () => source.tenant(t.id))))
+        add(
+            `tenants/${t.id}: put it in tenants/<id>.json, tenants/<id>/<id>.json or its main tenant's folder`,
+        );
+    if (!t.parent && !offerings.some((o) => o.tenant === t.id))
+        add(`tenants/${t.id}: a main tenant needs config/offerings/${t.id}.json`);
+}
+for (const e of menu) if (!screenIds.includes(e.screen)) add(`menu.json: unknown screen "${e.screen}"`);
+// ---------------------------------------------------------------- offerings
+for (const o of offerings) {
+    const where = `offerings/${o.tenant}`;
+    if (!tenantIds.has(o.tenant)) add(`${where}: tenant "${o.tenant}" not found`);
+    const listed = o.products.map((p) => p.product);
+    for (const p of o.products) {
+        if (!productIds.has(p.product)) add(`${where}: product "${p.product}" not found`);
+        if (p.from && p.until && p.from > p.until) add(`${where}: ${p.product} "from" is after "until"`);
+    }
+    for (const dup of new Set(listed.filter((p, i) => listed.indexOf(p) !== i)))
+        add(`${where}: product "${dup}" listed twice`);
 }
 // Screen files (unresolved) for level, code and home checks.
 const baseScreens = new Map<string, Screen>();
@@ -127,20 +148,30 @@ for (const tenant of tenants) {
     const chain = await safely(`tenants/${tenant.id}`, async () => tenantChain(tenants, tenant.id));
     if (!chain) continue;
     if (!inherit(chain).home) add(`tenants/${tenant.id}: no home screen (set "home" on it or its parent)`);
-    for (const product of [undefined, ...inherit(chain).products]) {
+    // Every listed product, whatever its sale dates, so a product that starts selling later is checked too.
+    for (const product of [undefined, ...offered(chain, offerings, products).map((p) => p.id)]) {
         for (const role of roles) {
-            const workspace = await openWorkspace(source, tenant.id, product, role.id);
-            if (!workspace) continue;
+            // Built here rather than by which hides products outside their sale dates.
+            const scope = { tenant: tenant.id, product, role: role.id, tenants: chain.map((t) => t.id) };
+            const opened = new Map<string, Screen>();
             for (const id of screenIds) {
                 const resolved = await safely(`${id} (${tenant.id}/${product})`, () =>
-                    resolveScreen(source, workspace.scope, id),
+                    resolveScreen(source, scope, id),
                 );
                 if (!resolved) continue;
+                if (role.permissions.includes(resolved.screen.permission)) opened.set(id, resolved.screen);
                 views++;
                 checkScreen(resolved.screen, `${id} (${tenant.id}/${product ?? '-'}/${role.id})`);
                 if (product && walk(resolved.screen.components).some((c) => c.type === 'product-list'))
                     add(`${id}: product-list is only for tenant-level screens`);
             }
+            // The menu is built without reading screens, so prove every shown entry opens here.
+            if (product)
+                for (const item of menuFor(menu, scope, role.permissions))
+                    if (!opened.has(item.id))
+                        add(
+                            `menu.json: "${item.label}" is shown for ${tenant.id}/${product}/${role.id} but screen "${item.id}" does not open there; narrow its "when"`,
+                        );
         }
     }
 }

@@ -23,10 +23,11 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 ## Request flow
 
 0. **Tenant level** `/<tenant>`: the tenant's `home` screen (A100 product selection, `level: "tenant"`),
-   whose `product-list` shows only the products the tenant offers. Choosing one opens `/<tenant>/<product>`.
+   whose `product-list` shows the products the tenant sells today (`config/offerings/`, in that
+   order, with the tenant's own names). Choosing one opens `/<tenant>/<product>`.
 1. **URL** `/<tenant>/<product>/<screen>?i=<instance>` → the product page route.
 2. **Workspace** (`engine/resolve.ts#openWorkspace`): role from the session, tenant chain
-   (`delta → delta-20`), inherited brand and products. Product not offered → 404.
+   (`delta → delta-20`), inherited brand, and the offering (own file or nearest parent's). Product not sold today → 404.
 3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json`, then the overrides that exist for this
    scope, weakest first: `product → tenant → tenant.product → sub-tenant → sub-tenant.product`.
    `available` false → 404. Role without `permission` → 403.
@@ -47,7 +48,11 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
 
 ## Configuration model
 
-- **Screen**: components (tree), actions, cross-field validations, permission, availability, menu.
+- **Screen**: components (tree), actions, cross-field validations, permission, availability.
+- **Offering** (`config/offerings/<tenant>.json`): products a tenant sells, in order, with its own
+  names and optional `from`/`until` sale dates. A sub-tenant without a file uses its parent's.
+- **Menu** (`config/menu.json`): entries `{screen, label, order, group, when}`; `when` can read
+  `$permissions`. `check:config` fails when an entry shows where its screen does not open.
 - **Component**: `type` from the catalogue (`docs/catalogue.md`), plus rules, expressions, effects.
 - **Rule** (one format everywhere): `{ "var": "age", "gte": 18, "lte": 75 }`, `all` / `any` / `not`.
   `var` reads data or context: `$tenant`, `$tenants`, `$product`, `$role`.
@@ -71,10 +76,15 @@ screen like a validation message.
 
 Caching is deliberately not used (decision 0002). Instead:
 
-- A screen request reads only its own files: one `screen.json`, one directory listing, and only the
-  override files that exist for the scope, all in parallel.
+- Each request reads only the files it needs, each once: the tenant's chain (one file per level),
+  its offering files, the products it sells, `roles.json`, `menu.json`, then the screen: one
+  `screen.json`, one directory listing and only the override files that exist for the scope. The
+  lists of all tenants/products are read only by the start page and the tools.
 - Validation and rules are pure functions over small trees; resolving a screen takes well under a millisecond.
-- The menu reads all screens in parallel; at 50 screens this is 50 small JSON reads.
+- The menu is one file (`menu.json`); no screen is read or resolved to build it, so it costs the
+  same at 5 or 500 screens.
+- In the browser, typing re-draws only the components that read the changed field (their rules,
+  expressions and `{{texts}}` are scanned once per screen with `fieldsRead`), not the whole form.
 - The browser bundle contains the engine and the registry only, not any configuration.
 - If config moves to a database, `ConfigSource` is the only thing that changes.
 

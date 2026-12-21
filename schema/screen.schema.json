@@ -31,25 +31,6 @@
       "default": true,
       "$ref": "#/$defs/Rule"
     },
-    "menu": {
-      "type": "object",
-      "properties": {
-        "label": {
-          "type": "string"
-        },
-        "order": {
-          "default": 100,
-          "type": "number"
-        },
-        "group": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "label"
-      ],
-      "additionalProperties": false
-    },
     "needsInstance": {
       "default": false,
       "type": "boolean"

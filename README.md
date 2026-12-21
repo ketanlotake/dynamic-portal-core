@@ -57,7 +57,7 @@ docs/           architecture, decisions (ADRs)
 
 ## Screens built
 
-**A100 Select a product** (tenant level, lists only the products that tenant offers) →
+**A100 Select a product** (tenant level, lists the products that tenant sells, from `config/offerings/`) →
 **A101 Home** → **Illustration** (life and health): **A102 Registration** → **A103 Confirmation** →
 **A104 Completion**. The header shows only the selected product, with _Change product_ back to A100.
 

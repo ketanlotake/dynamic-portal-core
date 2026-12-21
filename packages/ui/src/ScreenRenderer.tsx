@@ -1,7 +1,7 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm, useFormState } from 'react-hook-form';
 import {
     Alert,
     Box,
@@ -18,6 +18,7 @@ import {
 import {
     compute,
     evaluate,
+    fieldsRead,
     isInput,
     isValid,
     validateScreen,
@@ -26,7 +27,7 @@ import {
     type Component,
     type Screen,
 } from '@portal/engine';
-import { ScreenContext, type ScreenContextValue, type Values } from './context.tsx';
+import { ScreenContext, useScreen, useValues, type ScreenContextValue, type Values } from './context.tsx';
 import { gridSize, registry } from './registry.tsx';
 
 export type ScreenRendererProps = {
@@ -53,6 +54,9 @@ type ActionResponse = {
 /**
  * Draws any screen from its resolved definition and runs its behaviour: rules, computed values,
  * change effects, lookups, validation and actions. It knows no tenant, product or screen.
+ *
+ * Typing never re-draws the whole form: each component subscribes only to the fields its rules,
+ * expressions and texts read (fieldsRead), and the form itself watches nothing.
  */
 export function ScreenRenderer({ screen, api, base, context, saved, instance }: ScreenRendererProps) {
     const router = useRouter();
@@ -67,25 +71,14 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
         return values;
     }, [inputs, saved, context]);
 
-    const { control, getValues, setValue, setError, clearErrors, reset, formState } = useForm<Values>({
+    const { control, getValues, setValue, setError, clearErrors, reset } = useForm<Values>({
         defaultValues: initial,
     });
-    const typed = useWatch({ control });
-    const values = useMemo(() => ({ ...context, ...saved, ...typed }), [context, saved, typed]);
+    const fixed = useMemo(() => ({ ...context, ...saved }), [context, saved]);
+    const computed = useMemo(() => inputs.filter((c) => c.value !== undefined), [inputs]);
     const [busy, setBusy] = useState<string>();
     const [banner, setBanner] = useState<string[]>([]);
     const [confirming, setConfirming] = useState<Action>();
-    const current = useRef(values);
-    current.current = values;
-
-    // Computed fields follow their inputs.
-    useEffect(() => {
-        for (const c of inputs) {
-            if (c.value === undefined) continue;
-            const next = compute(c.value, values);
-            if (next !== values[c.id] && !(next == null && values[c.id] == null)) setValue(c.id, next);
-        }
-    }, [inputs, values, setValue]);
 
     const post = useCallback(
         async (
@@ -109,7 +102,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
     const changed = useCallback(
         async (node: Component) => {
             for (const effect of node.on?.change ?? []) {
-                const input = { ...current.current, ...getValues() };
+                const input = { ...fixed, ...getValues() };
                 if (!evaluate(effect.when, input, true)) continue;
                 if ('set' in effect) setValue(effect.set, compute(effect.to, input));
                 else if ('clear' in effect) for (const id of effect.clear) setValue(id, null);
@@ -127,7 +120,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 }
             }
         },
-        [getValues, setValue, post, screen.id, instance],
+        [fixed, getValues, setValue, post, screen.id, instance],
     );
 
     function showErrors(fields: Record<string, string>, form: string[]) {
@@ -183,21 +176,10 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
         }
     }
 
-    const errors = Object.fromEntries(
-        Object.entries(formState.errors).map(([k, v]) => [
-            k,
-            typeof v?.message === 'string' ? v.message : 'Invalid',
-        ]),
+    const screenContext: ScreenContextValue = useMemo(
+        () => ({ api, screenId: screen.id, control, setValue, getValues, fixed, changed }),
+        [api, screen.id, control, setValue, getValues, fixed, changed],
     );
-    const screenContext: ScreenContextValue = {
-        api,
-        screenId: screen.id,
-        control,
-        setValue,
-        values,
-        changed,
-    };
-    const actions = screen.actions.filter((a) => evaluate(a.visible, values, true));
 
     return (
         <ScreenContext.Provider value={screenContext}>
@@ -225,23 +207,13 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                         ))}
                     </Alert>
                 )}
+                {computed.map((c) => (
+                    <Computed key={c.id} node={c} />
+                ))}
                 <Grid container spacing={3}>
-                    <Nodes nodes={screen.components} values={values} errors={errors} />
+                    <Nodes nodes={screen.components} />
                 </Grid>
-                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                    {actions.map((a) => (
-                        <Button
-                            key={a.id}
-                            variant={a.variant}
-                            size="large"
-                            disabled={!!busy || evaluate(a.disabled, values)}
-                            onClick={() => run(a)}
-                            sx={{ minWidth: 120, minHeight: 44 }}
-                        >
-                            {busy === a.id ? 'Please wait…' : a.label}
-                        </Button>
-                    ))}
-                </Box>
+                <Actions actions={screen.actions} busy={busy} run={run} />
             </Stack>
             <Dialog
                 open={!!confirming}
@@ -263,36 +235,91 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
     );
 }
 
-function Nodes({
-    nodes,
-    values,
-    errors,
-}: {
-    nodes: readonly Component[];
-    values: Values;
-    errors: Record<string, string>;
-}): ReactNode {
-    return nodes
-        .filter((node) => evaluate(node.visible, values, true))
-        .map((node) => {
-            const render = registry[node.type as keyof typeof registry];
-            return (
-                <Grid key={node.id} id={`c-${node.id}`} size={gridSize(node)}>
-                    {render ? (
-                        render({
-                            node,
-                            required: isInput(node) && evaluate(node.required, values),
-                            disabled: evaluate(node.disabled, values),
-                            readOnly: node.value !== undefined,
-                            error: errors[node.id],
-                            children: node.children ? (
-                                <Nodes nodes={node.children} values={values} errors={errors} />
-                            ) : null,
-                        })
-                    ) : (
-                        <Alert severity="warning">Unknown component type “{node.type}”</Alert>
-                    )}
-                </Grid>
-            );
-        });
+/** Keeps one computed (`value`) field equal to its expression. Draws nothing. */
+function Computed({ node }: { node: Component }) {
+    const { setValue, getValues } = useScreen();
+    const reads = useMemo(() => fieldsRead(node.value), [node]);
+    const values = useValues(reads);
+    useEffect(() => {
+        const next = compute(node.value, values);
+        const now = getValues(node.id);
+        if (next !== now && !(next == null && now == null)) setValue(node.id, next);
+    }, [node, values, getValues, setValue]);
+    return null;
 }
+
+/** Action buttons; re-drawn only when a field their `visible`/`disabled` rules read changes. */
+function Actions({
+    actions,
+    busy,
+    run,
+}: {
+    actions: readonly Action[];
+    busy?: string;
+    run: (action: Action) => void;
+}) {
+    const reads = useMemo(() => fieldsRead(actions.map((a) => [a.visible, a.disabled])), [actions]);
+    const values = useValues(reads);
+    return (
+        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            {actions
+                .filter((a) => evaluate(a.visible, values, true))
+                .map((a) => (
+                    <Button
+                        key={a.id}
+                        variant={a.variant}
+                        size="large"
+                        disabled={!!busy || evaluate(a.disabled, values)}
+                        onClick={() => run(a)}
+                        sx={{ minWidth: 120, minHeight: 44 }}
+                    >
+                        {busy === a.id ? 'Please wait…' : a.label}
+                    </Button>
+                ))}
+        </Box>
+    );
+}
+
+function Nodes({ nodes }: { nodes: readonly Component[] }) {
+    return nodes.map((node) => <Node key={node.id} node={node} />);
+}
+
+/** What one component reads, besides its own input (which its Controller watches). */
+function readsOf(node: Component): string[] {
+    // Children, effects, validations and the starting default are not drawn from live values.
+    const own = { ...node, children: undefined, on: undefined, validations: undefined, default: undefined };
+    const reads = fieldsRead(own);
+    if (node.keepLabel) reads.push(node.id, `${node.id}Label`);
+    return reads;
+}
+
+/**
+ * One component. Memoised on its definition, so it re-draws only when a field it reads or its
+ * own error changes, never because a sibling changed.
+ */
+const Node = memo(function Node({ node }: { node: Component }) {
+    const { control } = useScreen();
+    const reads = useMemo(() => readsOf(node), [node]);
+    const values = useValues(reads);
+    const { errors } = useFormState({ control, name: node.id });
+    const message = errors[node.id]?.message;
+    if (!evaluate(node.visible, values, true)) return null;
+    const render = registry[node.type as keyof typeof registry];
+    return (
+        <Grid id={`c-${node.id}`} size={gridSize(node)}>
+            {render ? (
+                render({
+                    node,
+                    values,
+                    required: isInput(node) && evaluate(node.required, values),
+                    disabled: evaluate(node.disabled, values),
+                    readOnly: node.value !== undefined,
+                    error: errors[node.id] ? (typeof message === 'string' ? message : 'Invalid') : undefined,
+                    children: node.children ? <Nodes nodes={node.children} /> : null,
+                })
+            ) : (
+                <Alert severity="warning">Unknown component type “{node.type}”</Alert>
+            )}
+        </Grid>
+    );
+});

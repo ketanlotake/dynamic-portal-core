@@ -1,11 +1,10 @@
 {
   "id": "alpha",
-  "description": "Main tenant offering life and health.",
+  "description": "Main tenant.",
   "brand": {
     "name": "Alpha Insurance",
     "primary": "#1f4e79",
     "radius": 8
   },
-  "home": "product-selection",
-  "products": ["life", "health"]
+  "home": "product-selection"
 }

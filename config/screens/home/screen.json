@@ -4,10 +4,6 @@
   "title": "Home",
   "description": "Landing screen of every product.",
   "permission": "home:view",
-  "menu": {
-    "label": "Home",
-    "order": 10
-  },
   "components": [
     {
       "id": "welcome",

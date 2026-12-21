@@ -1,0 +1,9 @@
+[
+  { "screen": "home", "label": "Home", "order": 10 },
+  {
+    "screen": "illustration-registration",
+    "label": "New illustration",
+    "order": 20,
+    "when": { "var": "$permissions", "has": "illustration:create" }
+  }
+]

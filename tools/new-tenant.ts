@@ -1,6 +1,7 @@
 /**
  * pnpm new:tenant <id> "<Name>" [--parent <tenant>] [--products a,b] [--primary #rrggbb]
- * Creates config/tenants/<id>.json (sub-tenants go in their parent's folder).
+ * Creates config/tenants/<id>.json (sub-tenants go in their parent's folder) and, with --products,
+ * config/offerings/<id>.json. A sub-tenant without --products sells what its parent sells.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -22,13 +23,18 @@ const tenant = {
     id,
     ...(parent ? { parent: parent.id } : {}),
     brand: { name, ...(options.primary ? { primary: options.primary } : {}) },
-    ...(list?.length ? { products: list } : {}),
 };
 const dir = parent
     ? path.join(configRoot, 'tenants', parent.parent ?? parent.id)
     : path.join(configRoot, 'tenants');
 await mkdir(dir, { recursive: true });
-await writeFile(path.join(dir, `${id}.json`), JSON.stringify(tenant, null, 2) + '\n');
-console.log(
-    `Created ${path.relative(path.join(configRoot, '..'), path.join(dir, `${id}.json`)).replaceAll('\\', '/')}. Run pnpm check:config.`,
-);
+const files = [path.join(dir, `${id}.json`)];
+await writeFile(files[0]!, JSON.stringify(tenant, null, 2) + '\n');
+if (list?.length) {
+    const offering = { tenant: id, products: list.map((product) => ({ product })) };
+    files.push(path.join(configRoot, 'offerings', `${id}.json`));
+    await mkdir(path.dirname(files[1]!), { recursive: true });
+    await writeFile(files[1]!, JSON.stringify(offering, null, 2) + '\n');
+}
+const shown = files.map((f) => path.relative(path.join(configRoot, '..'), f).replaceAll('\\', '/'));
+console.log(`Created ${shown.join(' and ')}. Run pnpm check:config.`);
