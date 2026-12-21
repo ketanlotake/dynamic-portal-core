@@ -22,7 +22,15 @@ export default async function TenantPage({ params }: Props) {
         $products: workspace.offered.map(({ id, name, description }) => ({ id, name, description })),
     };
     return (
-        <Shell portal={portalName} brand={workspace.brand} tenant={tenant} menu={[]} current={screen.id}>
+        <Shell
+            portal={portalName}
+            user={workspace.scope.role}
+            layout={screen.layout}
+            brand={workspace.brand}
+            tenant={tenant}
+            menu={[]}
+            current={screen.id}
+        >
             <ScreenRenderer
                 screen={screen}
                 api={`/api/${tenant}`}

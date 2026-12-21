@@ -9,7 +9,7 @@ export const config = fileConfigSource(
     process.env.PORTAL_CONFIG_DIR ?? path.join(process.cwd(), '..', '..', 'config'),
 );
 
-/** Portal name in the top and bottom bands. */
+/** Portal name in the top and bottom bands of every page. */
 export const portalName = process.env.PORTAL_NAME ?? 'Insurance.';
 
 export type Opened =

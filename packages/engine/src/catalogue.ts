@@ -81,13 +81,29 @@ export const catalogue = {
     // ---------------------------------------------------------------- layout
     section: {
         kind: 'layout',
-        description: 'A titled card that groups components in a responsive grid.',
+        description:
+            'A titled card that groups components in a responsive grid. Top-level sections can sit in a side column (`area`).',
         children: true,
         props: {
+            subtitle: { type: 'string', description: 'Line under the title.' },
+            icon: {
+                type: '"person" | "people" | "agent" | "payment" | "shield" | "mail" | "document" | "check"',
+                description: 'Icon shown before the title.',
+            },
+            collapsible: {
+                type: 'boolean',
+                description:
+                    'The title opens and closes the card. It opens by itself when a field inside has an error.',
+            },
+            collapsed: { type: 'boolean', description: 'With collapsible: starts closed.' },
+            variant: {
+                type: '"plain" | "highlight"',
+                description: 'highlight: tinted card with a large title, e.g. the key figure of a form.',
+            },
             area: {
                 type: '"main" | "aside"',
                 description:
-                    'Top-level sections only. aside: side panel on the right on wide screens (below the form on phones).',
+                    'Top-level sections only. aside: the right-hand column on wide screens (below the form on phones).',
             },
         },
     },
@@ -116,6 +132,17 @@ export const catalogue = {
         },
     },
     divider: { kind: 'display', description: 'A horizontal line.', props: {} },
+    stat: {
+        kind: 'display',
+        description: 'A key figure: small `label` above a large value, e.g. the premium.',
+        props: {
+            text: { type: 'string', description: textTemplate, required: true },
+            empty: {
+                type: 'string',
+                description: 'Shown while a `{{field}}` in text has no value. Default "—".',
+            },
+        },
+    },
     'product-list': {
         kind: 'display',
         description:

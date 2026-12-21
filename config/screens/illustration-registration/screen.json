@@ -1,18 +1,22 @@
 {
   "id": "illustration-registration",
   "code": "A102",
-  "title": "Illustration — Registration",
-  "description": "Insured person, contact and product plan; calculates the premium. Plan fields come from product overrides.",
-  "permission": "illustration:create",
+  "title": "Illustration Registration",
+  "subtitle": "Enter the information needed to create an insurance illustration.",
+  "layout": "focused",
   "progress": {
     "steps": ["Registration", "Confirmation", "Completion"],
     "current": 1
   },
+  "description": "Insured person, contact and product plan; calculates the premium. Plan fields come from product overrides.",
+  "permission": "illustration:create",
   "components": [
     {
       "id": "insured",
       "type": "section",
       "label": "Insured person",
+      "icon": "person",
+      "collapsible": true,
       "children": [
         {
           "id": "firstName",
@@ -120,6 +124,8 @@
       "id": "contact",
       "type": "section",
       "label": "Contact",
+      "icon": "mail",
+      "collapsible": true,
       "children": [
         {
           "id": "email",
@@ -161,34 +167,25 @@
       "id": "plan",
       "type": "section",
       "label": "Plan",
+      "icon": "shield",
+      "collapsible": false,
       "children": []
     },
     {
       "id": "overview",
       "type": "section",
-      "label": "Premium",
+      "label": "Your illustration",
+      "subtitle": "Premium for the plan entered",
+      "icon": "shield",
+      "variant": "highlight",
       "area": "aside",
       "children": [
         {
-          "id": "premiumHint",
-          "type": "paragraph",
-          "text": "Calculate the premium to see it here.",
-          "visible": {
-            "not": {
-              "var": "premium",
-              "filled": true
-            }
-          }
-        },
-        {
           "id": "premiumResult",
-          "type": "alert",
-          "severity": "success",
-          "text": "Monthly premium: ¥{{premium}}",
-          "visible": {
-            "var": "premium",
-            "filled": true
-          }
+          "type": "stat",
+          "label": "Monthly premium",
+          "text": "¥{{premium}}",
+          "empty": "Not calculated"
         }
       ]
     }
@@ -208,7 +205,7 @@
       "id": "clear",
       "label": "Clear",
       "kind": "reset",
-      "variant": "text",
+      "variant": "outlined",
       "confirm": {
         "title": "Clear the form?",
         "text": "Everything you entered on this screen will be removed."
@@ -223,7 +220,7 @@
     },
     {
       "id": "next",
-      "label": "Next",
+      "label": "Next: Confirmation →",
       "validate": true,
       "next": [
         {

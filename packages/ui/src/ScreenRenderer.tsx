@@ -13,7 +13,6 @@ import {
     DialogTitle,
     Grid,
     Stack,
-    Typography,
 } from '@mui/material';
 import {
     compute,
@@ -25,9 +24,9 @@ import {
     walk,
     type Action,
     type Component,
-    type Progress,
     type Screen,
 } from '@portal/engine';
+import { ActionBar, ScreenHeader } from './frame.tsx';
 import { ScreenContext, useScreen, useValues, type ScreenContextValue, type Values } from './context.tsx';
 import { gridSize, registry } from './registry.tsx';
 
@@ -191,17 +190,12 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 onSubmit={(e) => e.preventDefault()}
                 aria-busy={!!busy}
             >
-                <Box>
-                    <Typography variant="h4" component="h1">
-                        {screen.title}
-                    </Typography>
-                    {screen.code && (
-                        <Typography variant="caption" color="text.secondary">
-                            {screen.code}
-                        </Typography>
-                    )}
-                    {screen.progress && <Steps progress={screen.progress} />}
-                </Box>
+                <ScreenHeader
+                    title={screen.title}
+                    subtitle={screen.subtitle}
+                    code={screen.code}
+                    progress={screen.progress}
+                />
                 {banner.length > 0 && (
                     <Alert severity="error" role="alert">
                         {banner.map((m) => (
@@ -260,101 +254,35 @@ function Actions({
 }) {
     const reads = useMemo(() => fieldsRead(actions.map((a) => [a.visible, a.disabled])), [actions]);
     const values = useValues(reads);
+    const shown = actions.filter((a) => evaluate(a.visible, values, true));
+    if (!shown.length) return null;
     return (
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {actions
-                .filter((a) => evaluate(a.visible, values, true))
-                .map((a) => (
-                    <Button
-                        key={a.id}
-                        variant={a.variant}
-                        size="large"
-                        disabled={!!busy || evaluate(a.disabled, values)}
-                        onClick={() => run(a)}
-                        sx={{ minWidth: 120, minHeight: 44 }}
-                    >
-                        {busy === a.id ? 'Please wait…' : a.label}
-                    </Button>
-                ))}
-        </Box>
+        <ActionBar>
+            {shown.map((a) => (
+                <Button
+                    key={a.id}
+                    variant={a.variant}
+                    size="large"
+                    disabled={!!busy || evaluate(a.disabled, values)}
+                    onClick={() => run(a)}
+                    sx={{ minWidth: 120 }}
+                >
+                    {busy === a.id ? 'Please wait…' : a.label}
+                </Button>
+            ))}
+        </ActionBar>
     );
 }
 
-/** Numbered steps joined by lines; done steps show a tick. Display only. */
-function Steps({ progress: { steps, current } }: { progress: Progress }) {
-    return (
-        <Box
-            component="ol"
-            aria-label="Progress"
-            sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'flex', alignItems: 'center', gap: 2 }}
-        >
-            {steps.map((step, i) => {
-                const done = i + 1 < current;
-                const now = i + 1 === current;
-                return (
-                    <Box
-                        component="li"
-                        key={step}
-                        aria-current={now ? 'step' : undefined}
-                        sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 1.25,
-                            minWidth: 0,
-                            flex: i < steps.length - 1 ? 1 : '0 1 auto',
-                        }}
-                    >
-                        <Box
-                            component="span"
-                            aria-hidden="true"
-                            sx={{
-                                display: 'grid',
-                                placeItems: 'center',
-                                width: 32,
-                                height: 32,
-                                flexShrink: 0,
-                                borderRadius: '50%',
-                                fontWeight: 600,
-                                bgcolor: done || now ? 'primary.main' : 'action.disabledBackground',
-                                color: done || now ? 'primary.contrastText' : 'text.secondary',
-                            }}
-                        >
-                            {done ? '✓' : i + 1}
-                        </Box>
-                        <Typography
-                            component="span"
-                            sx={{
-                                fontSize: { xs: 11, sm: 14 },
-                                color: now ? 'primary.main' : 'text.secondary',
-                                fontWeight: now ? 650 : 400,
-                            }}
-                        >
-                            {step}
-                        </Typography>
-                        {i < steps.length - 1 && (
-                            <Box
-                                aria-hidden="true"
-                                sx={{
-                                    height: '1px',
-                                    flex: 1,
-                                    minWidth: 4,
-                                    bgcolor: done ? 'primary.main' : 'divider',
-                                }}
-                            />
-                        )}
-                    </Box>
-                );
-            })}
-        </Box>
-    );
-}
-
-/** Top-level sections with `area: "aside"` form a side panel on the right (2 : 1); phones stack it below. */
+/**
+ * The screen body. Top-level sections with `area: "aside"` form a right-hand column on wide
+ * screens (2 : 1); on phones they follow the form.
+ */
 function Body({ components }: { components: readonly Component[] }) {
     const aside = components.filter((c) => c.area === 'aside');
-    const main = components.filter((c) => c.area !== 'aside');
+    const main = aside.length ? components.filter((c) => c.area !== 'aside') : components;
     const column = (nodes: readonly Component[]) => (
-        <Grid container spacing={3} sx={{ alignContent: 'start' }}>
+        <Grid container spacing={1.5} sx={{ minWidth: 0, alignContent: 'start' }}>
             <Nodes nodes={nodes} />
         </Grid>
     );
@@ -363,7 +291,7 @@ function Body({ components }: { components: readonly Component[] }) {
         <Box
             sx={{
                 display: 'grid',
-                gap: 3,
+                gap: 2.5,
                 alignItems: 'start',
                 gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,2fr) minmax(0,1fr)' },
             }}

@@ -33,6 +33,8 @@ export default async function ScreenPage({ params, searchParams }: Props) {
     return (
         <Shell
             portal={portalName}
+            user={workspace.scope.role}
+            layout={screen.layout}
             brand={workspace.brand}
             tenant={tenant}
             product={workspace.product}
