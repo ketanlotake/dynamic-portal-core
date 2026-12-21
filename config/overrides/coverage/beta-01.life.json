@@ -1,0 +1,5 @@
+{
+  "patch": {
+    "sumAssured": { "max": 500000, "help": "Branch 01 limit: 500,000" }
+  }
+}

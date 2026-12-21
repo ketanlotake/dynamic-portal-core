@@ -1,0 +1,14 @@
+{
+  "id": "done",
+  "title": "Submitted",
+  "permission": "application:create",
+  "needsInstance": true,
+  "components": [
+    {
+      "id": "result",
+      "type": "alert",
+      "severity": "success",
+      "text": "Thank you {{firstName}}. Your application was submitted. Reference: {{reference}}"
+    }
+  ]
+}

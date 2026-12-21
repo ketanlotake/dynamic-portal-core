@@ -1,0 +1,4 @@
+[
+  { "id": "life", "name": "Life", "home": "home" },
+  { "id": "health", "name": "Health", "home": "home" }
+]

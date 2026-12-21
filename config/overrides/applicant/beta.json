@@ -1,0 +1,17 @@
+{
+  "add": [
+    {
+      "into": "personal",
+      "after": "email",
+      "component": {
+        "id": "agentCode",
+        "type": "text",
+        "label": "Agent code",
+        "required": true,
+        "width": "half",
+        "pattern": "^B[0-9]{4}$",
+        "patternMessage": "Format: B followed by 4 digits"
+      }
+    }
+  ]
+}

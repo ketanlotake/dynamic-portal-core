@@ -1,0 +1,23 @@
+{
+  "add": [
+    {
+      "after": "applicantSummary",
+      "component": {
+        "id": "coverSummary",
+        "type": "section",
+        "label": "Life cover",
+        "children": [
+          {
+            "id": "coverItems",
+            "type": "summary",
+            "items": [
+              { "field": "sumAssured", "label": "Sum assured" },
+              { "field": "smoker", "label": "Smoker" },
+              { "field": "premium", "label": "Monthly premium" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "review",
+  "title": "Review",
+  "permission": "application:create",
+  "needsInstance": true,
+  "components": [
+    {
+      "id": "applicantSummary",
+      "type": "section",
+      "label": "Applicant",
+      "children": [
+        {
+          "id": "applicantItems",
+          "type": "summary",
+          "items": [
+            { "field": "firstName", "label": "First name" },
+            { "field": "lastName", "label": "Last name" },
+            { "field": "age", "label": "Age" },
+            { "field": "email", "label": "Email" },
+            { "field": "employer", "label": "Employer" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confirm",
+      "type": "checkbox",
+      "label": "I confirm the details are correct",
+      "required": true
+    }
+  ],
+  "actions": [
+    { "id": "back", "label": "Back", "variant": "outlined", "next": [{ "to": "@back" }] },
+    { "id": "submit", "label": "Submit", "validate": true, "handler": "submit", "next": [{ "to": "done" }] }
+  ]
+}

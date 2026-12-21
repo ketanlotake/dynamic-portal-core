@@ -1,0 +1,29 @@
+{
+  "add": [
+    {
+      "into": "plan",
+      "component": {
+        "id": "healthPlan",
+        "type": "select",
+        "label": "Plan",
+        "required": true,
+        "width": "half",
+        "options": [
+          { "value": "basic", "label": "Basic" },
+          { "value": "plus", "label": "Plus" },
+          { "value": "premium", "label": "Premium" }
+        ]
+      }
+    },
+    {
+      "into": "plan",
+      "component": {
+        "id": "dental",
+        "type": "checkbox",
+        "label": "Add dental cover",
+        "width": "half",
+        "visible": { "var": "healthPlan", "in": ["plus", "premium"] }
+      }
+    }
+  ]
+}

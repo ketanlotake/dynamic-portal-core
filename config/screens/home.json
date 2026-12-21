@@ -1,0 +1,22 @@
+{
+  "id": "home",
+  "title": "Home",
+  "permission": "home:view",
+  "menu": { "label": "Home", "order": 10 },
+  "components": [
+    {
+      "id": "welcome",
+      "type": "alert",
+      "severity": "info",
+      "text": "Welcome. You are working for tenant {{$tenant}} on product {{$product}}."
+    }
+  ],
+  "actions": [
+    {
+      "id": "start",
+      "label": "Start new application",
+      "visible": { "var": "$role", "eq": "agent" },
+      "next": [{ "to": "applicant" }]
+    }
+  ]
+}

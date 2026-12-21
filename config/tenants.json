@@ -1,0 +1,17 @@
+[
+  {
+    "id": "alpha",
+    "brand": { "name": "Alpha Insurance", "primary": "#1f4e79", "radius": 8 },
+    "products": ["life", "health"]
+  },
+  {
+    "id": "beta",
+    "brand": { "name": "Beta Assurance", "primary": "#00796b", "radius": 12 },
+    "products": ["life"]
+  },
+  {
+    "id": "beta-01",
+    "parent": "beta",
+    "brand": { "name": "Beta Branch 01", "primary": "#7c3aed" }
+  }
+]

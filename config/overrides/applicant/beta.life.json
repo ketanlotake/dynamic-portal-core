@@ -1,0 +1,10 @@
+{
+  "actions": {
+    "next": {
+      "next": [
+        { "when": { "var": "age", "gte": 50 }, "to": "medical" },
+        { "to": "coverage" }
+      ]
+    }
+  }
+}

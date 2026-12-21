@@ -1,0 +1,22 @@
+{
+  "add": [
+    {
+      "after": "applicantSummary",
+      "component": {
+        "id": "coverSummary",
+        "type": "section",
+        "label": "Health cover",
+        "children": [
+          {
+            "id": "coverItems",
+            "type": "summary",
+            "items": [
+              { "field": "healthPlan", "label": "Plan" },
+              { "field": "dental", "label": "Dental" }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

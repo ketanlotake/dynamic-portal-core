@@ -1,0 +1,37 @@
+{
+  "id": "medical",
+  "title": "Medical questions",
+  "permission": "application:create",
+  "needsInstance": true,
+  "components": [
+    {
+      "id": "health",
+      "type": "section",
+      "label": "Health",
+      "children": [
+        {
+          "id": "hasConditions",
+          "type": "radio",
+          "label": "Any existing medical conditions?",
+          "required": true,
+          "options": [
+            { "value": "yes", "label": "Yes" },
+            { "value": "no", "label": "No" }
+          ]
+        },
+        {
+          "id": "conditions",
+          "type": "textarea",
+          "label": "Please describe",
+          "visible": { "var": "hasConditions", "eq": "yes" },
+          "required": true,
+          "maxLength": 500
+        }
+      ]
+    }
+  ],
+  "actions": [
+    { "id": "back", "label": "Back", "variant": "outlined", "next": [{ "to": "@back" }] },
+    { "id": "next", "label": "Next", "validate": true, "next": [{ "to": "coverage" }] }
+  ]
+}

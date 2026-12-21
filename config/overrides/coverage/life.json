@@ -1,0 +1,30 @@
+{
+  "add": [
+    {
+      "into": "plan",
+      "component": {
+        "id": "sumAssured",
+        "type": "number",
+        "label": "Sum assured",
+        "required": true,
+        "min": 10000,
+        "max": 1000000,
+        "width": "half"
+      }
+    },
+    { "into": "plan", "component": { "id": "smoker", "type": "checkbox", "label": "Smoker", "width": "half" } },
+    {
+      "into": "plan",
+      "component": {
+        "id": "premiumInfo",
+        "type": "alert",
+        "severity": "success",
+        "text": "Estimated monthly premium: {{premium}}",
+        "visible": { "var": "premium", "filled": true }
+      }
+    }
+  ],
+  "actions": {
+    "quote": { "label": "Calculate premium", "variant": "outlined", "validate": true, "handler": "quote" }
+  }
+}

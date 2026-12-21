@@ -1,0 +1,18 @@
+{
+  "id": "coverage",
+  "title": "Coverage",
+  "permission": "application:create",
+  "needsInstance": true,
+  "components": [
+    {
+      "id": "plan",
+      "type": "section",
+      "label": "Your cover",
+      "children": []
+    }
+  ],
+  "actions": [
+    { "id": "back", "label": "Back", "variant": "outlined", "next": [{ "to": "@back" }] },
+    { "id": "next", "label": "Next", "validate": true, "next": [{ "to": "review" }] }
+  ]
+}
