@@ -12,7 +12,11 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "check:config": "node --experimental-strip-types scripts/check-config.ts"
+    "check:config": "node --experimental-strip-types scripts/check-config.ts",
+    "explain": "node --experimental-strip-types scripts/explain.ts",
+    "trace": "node --experimental-strip-types scripts/trace.ts",
+    "generate": "node --experimental-strip-types scripts/generate.ts",
+    "verify": "pnpm generate && pnpm check:config && pnpm trace && pnpm typecheck"
   },
   "dependencies": {
     "@emotion/cache": "^11.14.0",

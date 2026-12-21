@@ -1,6 +1,10 @@
 {
   "id": "medical",
   "title": "Medical questions",
+  "description": "Medical questions, only reached by older applicants (see the applicant Next rule).",
+  "stories": [
+    "US-003"
+  ],
   "permission": "application:create",
   "needsInstance": true,
   "components": [
@@ -15,15 +19,24 @@
           "label": "Any existing medical conditions?",
           "required": true,
           "options": [
-            { "value": "yes", "label": "Yes" },
-            { "value": "no", "label": "No" }
+            {
+              "value": "yes",
+              "label": "Yes"
+            },
+            {
+              "value": "no",
+              "label": "No"
+            }
           ]
         },
         {
           "id": "conditions",
           "type": "textarea",
           "label": "Please describe",
-          "visible": { "var": "hasConditions", "eq": "yes" },
+          "visible": {
+            "var": "hasConditions",
+            "eq": "yes"
+          },
           "required": true,
           "maxLength": 500
         }
@@ -31,7 +44,25 @@
     }
   ],
   "actions": [
-    { "id": "back", "label": "Back", "variant": "outlined", "next": [{ "to": "@back" }] },
-    { "id": "next", "label": "Next", "validate": true, "next": [{ "to": "coverage" }] }
+    {
+      "id": "back",
+      "label": "Back",
+      "variant": "outlined",
+      "next": [
+        {
+          "to": "@back"
+        }
+      ]
+    },
+    {
+      "id": "next",
+      "label": "Next",
+      "validate": true,
+      "next": [
+        {
+          "to": "coverage"
+        }
+      ]
+    }
   ]
 }

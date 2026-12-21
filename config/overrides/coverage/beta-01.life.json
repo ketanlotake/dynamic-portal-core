@@ -1,5 +1,12 @@
 {
+  "description": "Branch 01 has a lower sum assured limit.",
+  "stories": [
+    "US-004"
+  ],
   "patch": {
-    "sumAssured": { "max": 500000, "help": "Branch 01 limit: 500,000" }
+    "sumAssured": {
+      "max": 500000,
+      "help": "Branch 01 limit: 500,000"
+    }
   }
 }

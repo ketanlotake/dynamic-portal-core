@@ -18,6 +18,7 @@ import {
     TextField,
     Typography,
 } from '@mui/material';
+import type { ComponentType } from '@/core/catalogue.ts';
 import type { Component } from '@/core/schema.ts';
 
 /** What every renderer receives. `values` = context + saved data + what the user typed. */
@@ -78,10 +79,10 @@ function inputField(type: string, extra: Record<string, unknown> = {}): Renderer
 }
 
 /**
- * Component type → React renderer. Add a new building block by adding one entry here
- * (and, if it holds a value, one entry in src/core/fields.ts). Screens never import React code.
+ * Component type → React renderer, one per catalogue entry (src/core/catalogue.ts); TypeScript
+ * fails if one is missing. Screens never import React code.
  */
-export const registry: Readonly<Record<string, Renderer>> = {
+export const registry: Readonly<Record<ComponentType, Renderer>> = {
     section: ({ node, children }) => (
         <Card variant="outlined">
             <CardContent>

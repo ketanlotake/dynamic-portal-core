@@ -1,6 +1,10 @@
 {
   "id": "review",
   "title": "Review",
+  "description": "Everything entered so far, a confirmation tick and Submit.",
+  "stories": [
+    "US-005"
+  ],
   "permission": "application:create",
   "needsInstance": true,
   "components": [
@@ -13,11 +17,26 @@
           "id": "applicantItems",
           "type": "summary",
           "items": [
-            { "field": "firstName", "label": "First name" },
-            { "field": "lastName", "label": "Last name" },
-            { "field": "age", "label": "Age" },
-            { "field": "email", "label": "Email" },
-            { "field": "employer", "label": "Employer" }
+            {
+              "field": "firstName",
+              "label": "First name"
+            },
+            {
+              "field": "lastName",
+              "label": "Last name"
+            },
+            {
+              "field": "age",
+              "label": "Age"
+            },
+            {
+              "field": "email",
+              "label": "Email"
+            },
+            {
+              "field": "employer",
+              "label": "Employer"
+            }
           ]
         }
       ]
@@ -30,7 +49,29 @@
     }
   ],
   "actions": [
-    { "id": "back", "label": "Back", "variant": "outlined", "next": [{ "to": "@back" }] },
-    { "id": "submit", "label": "Submit", "validate": true, "handler": "submit", "next": [{ "to": "done" }] }
+    {
+      "id": "back",
+      "label": "Back",
+      "variant": "outlined",
+      "next": [
+        {
+          "to": "@back"
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "label": "Submit",
+      "validate": true,
+      "handler": "submit",
+      "next": [
+        {
+          "to": "done"
+        }
+      ],
+      "stories": [
+        "US-005"
+      ]
+    }
   ]
 }

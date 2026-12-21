@@ -1,8 +1,15 @@
 {
   "id": "home",
   "title": "Home",
+  "description": "Landing screen of every product: welcome text and the way into a new application.",
+  "stories": [
+    "US-001"
+  ],
   "permission": "home:view",
-  "menu": { "label": "Home", "order": 10 },
+  "menu": {
+    "label": "Home",
+    "order": 10
+  },
   "components": [
     {
       "id": "welcome",
@@ -15,8 +22,18 @@
     {
       "id": "start",
       "label": "Start new application",
-      "visible": { "var": "$role", "eq": "agent" },
-      "next": [{ "to": "applicant" }]
+      "visible": {
+        "var": "$role",
+        "eq": "agent"
+      },
+      "next": [
+        {
+          "to": "applicant"
+        }
+      ],
+      "stories": [
+        "US-001"
+      ]
     }
   ]
 }

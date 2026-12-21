@@ -1,11 +1,8 @@
 import { evaluate, type RuleInput } from './rules.ts';
+import { catalogue, isComponentType, type InputType } from './catalogue.ts';
 import type { Component } from './schema.ts';
 
-/**
- * Component types that hold a value, and how that value is checked. A type not listed here is
- * layout or display only (section, heading, text, summary…). Adding an input type = one entry
- * here + one renderer in src/ui/registry.tsx.
- */
+/** How the value of each input type (see catalogue.ts) is checked. TypeScript requires one per input. */
 type FieldType = {
     empty: (value: unknown) => boolean;
     check?: (value: unknown, component: Component) => string | undefined;
@@ -21,7 +18,7 @@ const textCheck = (value: unknown, c: Component) => {
     return undefined;
 };
 
-export const fieldTypes: Readonly<Record<string, FieldType>> = {
+export const fieldTypes: Readonly<Record<InputType, FieldType>> = {
     text: { empty: isBlank, check: textCheck },
     textarea: { empty: isBlank, check: textCheck },
     email: {
@@ -56,7 +53,7 @@ export const fieldTypes: Readonly<Record<string, FieldType>> = {
     checkbox: { empty: (v) => v !== true },
 };
 
-export const isField = (c: Component) => c.type in fieldTypes;
+export const isField = (c: Component) => isComponentType(c.type) && catalogue[c.type].kind === 'input';
 
 /** Visible input components of a screen for the given values (a hidden parent hides its children). */
 export function visibleFields(nodes: readonly Component[], input: RuleInput): Component[] {
@@ -76,7 +73,7 @@ export function validate(
     const errors: Record<string, string> = {};
     for (const field of visibleFields(nodes, input)) {
         if (evaluate(field.disabled, input)) continue;
-        const type = fieldTypes[field.type]!;
+        const type = fieldTypes[field.type as InputType];
         const value = data[field.id];
         if (type.empty(value)) {
             if (evaluate(field.required, input)) errors[field.id] = 'Required';

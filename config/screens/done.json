@@ -1,6 +1,10 @@
 {
   "id": "done",
   "title": "Submitted",
+  "description": "Result after submit: the reference number from the submit handler.",
+  "stories": [
+    "US-005"
+  ],
   "permission": "application:create",
   "needsInstance": true,
   "components": [

@@ -1,4 +1,8 @@
 {
+  "description": "Life cover summary on review.",
+  "stories": [
+    "US-005"
+  ],
   "add": [
     {
       "after": "applicantSummary",
@@ -11,9 +15,18 @@
             "id": "coverItems",
             "type": "summary",
             "items": [
-              { "field": "sumAssured", "label": "Sum assured" },
-              { "field": "smoker", "label": "Smoker" },
-              { "field": "premium", "label": "Monthly premium" }
+              {
+                "field": "sumAssured",
+                "label": "Sum assured"
+              },
+              {
+                "field": "smoker",
+                "label": "Smoker"
+              },
+              {
+                "field": "premium",
+                "label": "Monthly premium"
+              }
             ]
           }
         ]

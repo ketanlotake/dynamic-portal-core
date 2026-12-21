@@ -1,18 +1,53 @@
 {
   "id": "applicant",
   "title": "Applicant",
+  "description": "First step of an application: who the applicant is and where they work.",
+  "stories": [
+    "US-002"
+  ],
   "permission": "application:create",
-  "menu": { "label": "New application", "order": 20 },
+  "menu": {
+    "label": "New application",
+    "order": 20
+  },
   "components": [
     {
       "id": "personal",
       "type": "section",
       "label": "Personal details",
       "children": [
-        { "id": "firstName", "type": "text", "label": "First name", "required": true, "width": "half", "maxLength": 50 },
-        { "id": "lastName", "type": "text", "label": "Last name", "required": true, "width": "half", "maxLength": 50 },
-        { "id": "age", "type": "number", "label": "Age", "required": true, "min": 18, "max": 99, "width": "third" },
-        { "id": "email", "type": "email", "label": "Email", "required": true, "width": "half" }
+        {
+          "id": "firstName",
+          "type": "text",
+          "label": "First name",
+          "required": true,
+          "width": "half",
+          "maxLength": 50
+        },
+        {
+          "id": "lastName",
+          "type": "text",
+          "label": "Last name",
+          "required": true,
+          "width": "half",
+          "maxLength": 50
+        },
+        {
+          "id": "age",
+          "type": "number",
+          "label": "Age",
+          "required": true,
+          "min": 18,
+          "max": 99,
+          "width": "third"
+        },
+        {
+          "id": "email",
+          "type": "email",
+          "label": "Email",
+          "required": true,
+          "width": "half"
+        }
       ]
     },
     {
@@ -20,13 +55,23 @@
       "type": "section",
       "label": "Work",
       "children": [
-        { "id": "employed", "type": "checkbox", "label": "Currently employed" },
+        {
+          "id": "employed",
+          "type": "checkbox",
+          "label": "Currently employed"
+        },
         {
           "id": "employer",
           "type": "text",
           "label": "Employer",
-          "visible": { "var": "employed", "eq": true },
-          "required": true
+          "visible": {
+            "var": "employed",
+            "eq": true
+          },
+          "required": true,
+          "stories": [
+            "US-002"
+          ]
         }
       ]
     }
@@ -37,8 +82,20 @@
       "label": "Next",
       "validate": true,
       "next": [
-        { "when": { "var": "age", "gte": 60 }, "to": "medical" },
-        { "to": "coverage" }
+        {
+          "when": {
+            "var": "age",
+            "gte": 60
+          },
+          "to": "medical"
+        },
+        {
+          "to": "coverage"
+        }
+      ],
+      "stories": [
+        "US-002",
+        "US-003"
       ]
     }
   ]

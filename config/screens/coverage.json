@@ -1,6 +1,10 @@
 {
   "id": "coverage",
   "title": "Coverage",
+  "description": "Cover choice. The common file is an empty section; each product override fills it.",
+  "stories": [
+    "US-004"
+  ],
   "permission": "application:create",
   "needsInstance": true,
   "components": [
@@ -12,7 +16,25 @@
     }
   ],
   "actions": [
-    { "id": "back", "label": "Back", "variant": "outlined", "next": [{ "to": "@back" }] },
-    { "id": "next", "label": "Next", "validate": true, "next": [{ "to": "review" }] }
+    {
+      "id": "back",
+      "label": "Back",
+      "variant": "outlined",
+      "next": [
+        {
+          "to": "@back"
+        }
+      ]
+    },
+    {
+      "id": "next",
+      "label": "Next",
+      "validate": true,
+      "next": [
+        {
+          "to": "review"
+        }
+      ]
+    }
   ]
 }

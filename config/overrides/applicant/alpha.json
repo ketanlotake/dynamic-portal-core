@@ -1,5 +1,11 @@
 {
+  "description": "Alpha wording for the employer field.",
+  "stories": [
+    "US-007"
+  ],
   "patch": {
-    "employer": { "label": "Company name" }
+    "employer": {
+      "label": "Company name"
+    }
   }
 }

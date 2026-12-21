@@ -113,7 +113,7 @@ function Nodes(props: {
     return nodes
         .filter((node) => evaluate(node.visible, values, true))
         .map((node) => {
-            const render = registry[node.type];
+            const render = registry[node.type as keyof typeof registry];
             const children = node.children ? <Nodes {...props} nodes={node.children} /> : null;
             return (
                 <Grid key={node.id} id={`field-${node.id}`} size={gridSize(node)}>

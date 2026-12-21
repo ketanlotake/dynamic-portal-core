@@ -1,4 +1,8 @@
 {
+  "description": "Health cover: plan and optional dental.",
+  "stories": [
+    "US-004"
+  ],
   "add": [
     {
       "into": "plan",
@@ -9,9 +13,18 @@
         "required": true,
         "width": "half",
         "options": [
-          { "value": "basic", "label": "Basic" },
-          { "value": "plus", "label": "Plus" },
-          { "value": "premium", "label": "Premium" }
+          {
+            "value": "basic",
+            "label": "Basic"
+          },
+          {
+            "value": "plus",
+            "label": "Plus"
+          },
+          {
+            "value": "premium",
+            "label": "Premium"
+          }
         ]
       }
     },
@@ -22,7 +35,13 @@
         "type": "checkbox",
         "label": "Add dental cover",
         "width": "half",
-        "visible": { "var": "healthPlan", "in": ["plus", "premium"] }
+        "visible": {
+          "var": "healthPlan",
+          "in": [
+            "plus",
+            "premium"
+          ]
+        }
       }
     }
   ]

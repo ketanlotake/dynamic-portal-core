@@ -5,6 +5,9 @@ import { z } from 'zod';
  * when a definition is read from files today or from a database / config server later.
  */
 
+/** Requirement ids (requirements/stories/US-xxx.md) that a piece of config implements. */
+export const StoriesSchema = z.array(z.string().regex(/^US-\d{3,}$/, 'story ids look like US-001'));
+
 // ---------------------------------------------------------------- rules
 
 /** A value read by a rule: a form field (`age`) or a context value (`$tenant`, `$product`, `$tenants`, `$role`). */
@@ -96,6 +99,8 @@ export const ActionSchema = z
         next: NextSchema.default([]),
         variant: z.enum(['contained', 'outlined', 'text']).default('contained'),
         visible: RuleSchema.optional(),
+        stories: StoriesSchema.optional(),
+        description: z.string().optional(),
     })
     .strict();
 export type Action = z.infer<typeof ActionSchema>;
@@ -109,6 +114,8 @@ const ActionPatchSchema = z
         next: NextSchema,
         variant: z.enum(['contained', 'outlined', 'text']),
         visible: RuleSchema,
+        stories: StoriesSchema,
+        description: z.string(),
         remove: z.boolean(),
     })
     .partial()
@@ -120,6 +127,9 @@ export const ScreenSchema = z
     .object({
         id: z.string().regex(/^[a-z][a-z0-9-]*$/),
         title: z.string(),
+        /** What the screen is for, in one or two sentences. For people and AI; not shown. */
+        description: z.string().optional(),
+        stories: StoriesSchema.optional(),
         /** Permission needed to open the screen and run its actions. */
         permission: z.string(),
         /** Whether the screen exists for this tenant/product. */
@@ -140,6 +150,9 @@ export type Screen = z.infer<typeof ScreenSchema>;
  */
 export const OverrideSchema = z
     .object({
+        /** Why this scope differs. For people and AI; not shown. */
+        description: z.string().optional(),
+        stories: StoriesSchema.optional(),
         title: z.string().optional(),
         permission: z.string().optional(),
         available: RuleSchema.optional(),
@@ -186,6 +199,7 @@ export const TenantSchema = z
     .object({
         id: z.string().regex(/^[a-z][a-z0-9-]*$/),
         parent: z.string().optional(),
+        description: z.string().optional(),
         brand: BrandSchema.default({}),
         /** Product ids. Omitted on a sub-tenant = same as parent. */
         products: z.array(z.string()).optional(),
@@ -197,6 +211,7 @@ export const ProductSchema = z
     .object({
         id: z.string().regex(/^[a-z][a-z0-9-]*$/),
         name: z.string(),
+        description: z.string().optional(),
         /** Screen opened when the product is chosen. */
         home: z.string(),
     })

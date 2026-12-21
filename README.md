@@ -4,14 +4,19 @@ A small, fully dynamic, multi-tenant and multi-product portal. Screens, tenants,
 rules and next-screen decisions are **JSON data**. The code only knows how to read, merge, check
 and draw that data, so adding a screen, tenant, sub-tenant or product needs no code change.
 
+It is built so an **AI agent can understand and change it**: requirements, config and app form one
+traceable chain (see [AGENTS.md](AGENTS.md) and [requirements/](requirements/README.md)).
+
 Stack: Next.js 16 (App Router) · React 19 · MUI 7 · react-hook-form · zod 4.
 
 ## Run
 
 ```bash
 pnpm install
-pnpm check:config   # validates every JSON file and resolves every screen for every tenant/product/role
+pnpm verify         # generate schemas/catalogue → check config → trace stories → typecheck
 pnpm dev            # http://localhost:3000
+pnpm explain beta-01 life            # what tenant beta-01 sees for life: screens, overrides, flow
+pnpm explain beta-01 life applicant  # final JSON of one screen after all overrides
 ```
 
 Pick a tenant + product + role on the start page. Works the same on Windows, macOS and Linux.
@@ -19,6 +24,8 @@ Pick a tenant + product + role on the start page. Works the same on Windows, mac
 ## Folders
 
 ```
+AGENTS.md                    ← start here (people and AI agents)
+requirements/                ← stories (US-xxx), template, generated traceability
 config/                      ← all business configuration (JSON)
   tenants.json               tenants + sub-tenants (parent), brand, products
   products.json              products and their home screen
@@ -36,7 +43,11 @@ src/core/                    pure logic, same in browser and server
 src/server/                  server-only: file source, instance store, session, handlers
 src/ui/                      component registry, generic renderer, shell, theme
 src/app/                     one page route + one action endpoint
-scripts/check-config.ts      configuration checker
+  catalogue.ts               every component type and property (data)
+scripts/                     check-config, explain, trace, generate
+schema/                      generated JSON Schemas (VS Code autocomplete)
+docs/catalogue.md            generated component catalogue
+.claude/skills/              AI skills: write-story, implement-story
 ```
 
 ## Flow of one request
@@ -84,12 +95,13 @@ File name = scope. Keys: `title`, `permission`, `available`, `menu` (`null` hide
 - **Product**: a row in `products.json`, then add it to tenants' `products`. Product-specific parts of
   a screen go in `overrides/<screen>/<product>.json`.
 - **Screen**: `config/screens/<id>.json`, and point an action's `next` at it.
-- **Component type**: one renderer in `src/ui/registry.tsx` (+ one entry in `src/core/fields.ts` if it holds a value).
+- **Component type**: one entry in `src/core/catalogue.ts`, one renderer in `src/ui/registry.tsx`
+  (+ one validator in `src/core/fields.ts` if it holds a value); TypeScript enforces all three. Then `pnpm generate`.
 - **Server logic**: one function in `src/server/handlers.ts`, named by an action's `handler`.
 
-Run `pnpm check:config` after any change.
+Run `pnpm verify` after any change.
 
 ## Planned next (not built yet)
 
 Text keys and EN/JA messages · design tokens · Save & Exit / resume · child processes ·
-accessibility pass · Storybook from the registry · generated docs · persistent instance store · real sign-in.
+accessibility pass · Storybook from the registry · persistent instance store · real sign-in.

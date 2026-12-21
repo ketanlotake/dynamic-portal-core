@@ -1,5 +1,11 @@
 {
+  "description": "Branch 01 welcome text.",
+  "stories": [
+    "US-007"
+  ],
   "patch": {
-    "welcome": { "text": "Welcome to Beta Branch 01 ({{$product}}). Branch rules apply." }
+    "welcome": {
+      "text": "Welcome to Beta Branch 01 ({{$product}}). Branch rules apply."
+    }
   }
 }

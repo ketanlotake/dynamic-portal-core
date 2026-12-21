@@ -1,4 +1,8 @@
 {
+  "description": "Life cover: sum assured, smoker and a premium estimate.",
+  "stories": [
+    "US-004"
+  ],
   "add": [
     {
       "into": "plan",
@@ -12,7 +16,15 @@
         "width": "half"
       }
     },
-    { "into": "plan", "component": { "id": "smoker", "type": "checkbox", "label": "Smoker", "width": "half" } },
+    {
+      "into": "plan",
+      "component": {
+        "id": "smoker",
+        "type": "checkbox",
+        "label": "Smoker",
+        "width": "half"
+      }
+    },
     {
       "into": "plan",
       "component": {
@@ -20,11 +32,19 @@
         "type": "alert",
         "severity": "success",
         "text": "Estimated monthly premium: {{premium}}",
-        "visible": { "var": "premium", "filled": true }
+        "visible": {
+          "var": "premium",
+          "filled": true
+        }
       }
     }
   ],
   "actions": {
-    "quote": { "label": "Calculate premium", "variant": "outlined", "validate": true, "handler": "quote" }
+    "quote": {
+      "label": "Calculate premium",
+      "variant": "outlined",
+      "validate": true,
+      "handler": "quote"
+    }
   }
 }

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "parent": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "brand": {
+        "default": {},
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "primary": {
+            "type": "string"
+          },
+          "secondary": {
+            "type": "string"
+          },
+          "radius": {
+            "type": "number"
+          },
+          "logoText": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "products": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "additionalProperties": false
+  }
+}

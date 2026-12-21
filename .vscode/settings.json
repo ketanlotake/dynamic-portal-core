@@ -1,0 +1,9 @@
+{
+  "json.schemas": [
+    { "fileMatch": ["/config/screens/*.json"], "url": "./schema/screen.schema.json" },
+    { "fileMatch": ["/config/overrides/*/*.json"], "url": "./schema/override.schema.json" },
+    { "fileMatch": ["/config/tenants.json"], "url": "./schema/tenants.schema.json" },
+    { "fileMatch": ["/config/products.json"], "url": "./schema/products.schema.json" },
+    { "fileMatch": ["/config/roles.json"], "url": "./schema/roles.schema.json" }
+  ]
+}

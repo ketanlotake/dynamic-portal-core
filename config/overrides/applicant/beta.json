@@ -1,4 +1,8 @@
 {
+  "description": "Beta (and its sub-tenants) need an agent code.",
+  "stories": [
+    "US-006"
+  ],
   "add": [
     {
       "into": "personal",

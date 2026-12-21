@@ -1,4 +1,8 @@
 {
+  "description": "Health cover summary on review.",
+  "stories": [
+    "US-005"
+  ],
   "add": [
     {
       "after": "applicantSummary",
@@ -11,8 +15,14 @@
             "id": "coverItems",
             "type": "summary",
             "items": [
-              { "field": "healthPlan", "label": "Plan" },
-              { "field": "dental", "label": "Dental" }
+              {
+                "field": "healthPlan",
+                "label": "Plan"
+              },
+              {
+                "field": "dental",
+                "label": "Dental"
+              }
             ]
           }
         ]
