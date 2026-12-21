@@ -4,6 +4,10 @@
   "title": "Illustration — Completion",
   "description": "Illustration number issued by the backend.",
   "permission": "illustration:create",
+  "progress": {
+    "steps": ["Registration", "Confirmation", "Completion"],
+    "current": 3
+  },
   "needsInstance": true,
   "components": [
     {

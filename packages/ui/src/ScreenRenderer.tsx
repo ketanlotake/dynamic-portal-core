@@ -25,6 +25,7 @@ import {
     walk,
     type Action,
     type Component,
+    type Progress,
     type Screen,
 } from '@portal/engine';
 import { ScreenContext, useScreen, useValues, type ScreenContextValue, type Values } from './context.tsx';
@@ -199,6 +200,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                             {screen.code}
                         </Typography>
                     )}
+                    {screen.progress && <Steps progress={screen.progress} />}
                 </Box>
                 {banner.length > 0 && (
                     <Alert severity="error" role="alert">
@@ -274,6 +276,75 @@ function Actions({
                         {busy === a.id ? 'Please wait…' : a.label}
                     </Button>
                 ))}
+        </Box>
+    );
+}
+
+/** Numbered steps joined by lines; done steps show a tick. Display only. */
+function Steps({ progress: { steps, current } }: { progress: Progress }) {
+    return (
+        <Box
+            component="ol"
+            aria-label="Progress"
+            sx={{ listStyle: 'none', p: 0, m: 0, mt: 2, display: 'flex', alignItems: 'center', gap: 2 }}
+        >
+            {steps.map((step, i) => {
+                const done = i + 1 < current;
+                const now = i + 1 === current;
+                return (
+                    <Box
+                        component="li"
+                        key={step}
+                        aria-current={now ? 'step' : undefined}
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 1.25,
+                            minWidth: 0,
+                            flex: i < steps.length - 1 ? 1 : '0 1 auto',
+                        }}
+                    >
+                        <Box
+                            component="span"
+                            aria-hidden="true"
+                            sx={{
+                                display: 'grid',
+                                placeItems: 'center',
+                                width: 32,
+                                height: 32,
+                                flexShrink: 0,
+                                borderRadius: '50%',
+                                fontWeight: 600,
+                                bgcolor: done || now ? 'primary.main' : 'action.disabledBackground',
+                                color: done || now ? 'primary.contrastText' : 'text.secondary',
+                            }}
+                        >
+                            {done ? '✓' : i + 1}
+                        </Box>
+                        <Typography
+                            component="span"
+                            sx={{
+                                fontSize: { xs: 11, sm: 14 },
+                                color: now ? 'primary.main' : 'text.secondary',
+                                fontWeight: now ? 650 : 400,
+                            }}
+                        >
+                            {step}
+                        </Typography>
+                        {i < steps.length - 1 && (
+                            <Box
+                                aria-hidden="true"
+                                sx={{
+                                    height: '1px',
+                                    flex: 1,
+                                    minWidth: 4,
+                                    bgcolor: done ? 'primary.main' : 'divider',
+                                }}
+                            />
+                        )}
+                    </Box>
+                );
+            })}
         </Box>
     );
 }

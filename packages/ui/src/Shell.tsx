@@ -7,9 +7,11 @@ import { ThemeRoot } from './ThemeRoot.tsx';
 
 /**
  * Page frame: tenant brand, menu built from screen definitions and the selected product only.
- * "Change product" returns to the tenant's product selection screen.
+ * "Change product" returns to the tenant's product selection screen. A band in the brand colour
+ * with the portal name runs along the top and bottom of every page.
  */
 export function Shell({
+    portal,
     brand,
     tenant,
     product,
@@ -17,6 +19,8 @@ export function Shell({
     current,
     children,
 }: {
+    /** Portal name shown in the top and bottom bands. */
+    portal: string;
     brand: Brand;
     tenant: string;
     /** Selected product; undefined on tenant-level screens. */
@@ -27,7 +31,13 @@ export function Shell({
 }) {
     return (
         <ThemeRoot brand={brand}>
-            <AppBar position="static" elevation={0}>
+            <Band text={portal} top />
+            <AppBar
+                position="static"
+                elevation={0}
+                color="inherit"
+                sx={{ bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}
+            >
                 <Toolbar sx={{ gap: 1, flexWrap: 'wrap' }}>
                     <Typography variant="h6" component="div" sx={{ mr: 1 }}>
                         {brand.logoText ?? brand.name ?? tenant}
@@ -71,9 +81,23 @@ export function Shell({
                     </Box>
                 </Toolbar>
             </AppBar>
-            <Container component="main" maxWidth="md" sx={{ py: 4 }}>
+            <Container component="main" maxWidth="md" sx={{ py: 4, minHeight: '70dvh' }}>
                 {children}
             </Container>
+            <Band text={portal} />
         </ThemeRoot>
+    );
+}
+
+function Band({ text, top = false }: { text: string; top?: boolean }) {
+    return (
+        <Box
+            component={top ? 'header' : 'footer'}
+            sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', px: 3, py: 2 }}
+        >
+            <Typography variant={top ? 'h6' : 'body2'} sx={{ fontWeight: top ? 750 : 400 }}>
+                {text}
+            </Typography>
+        </Box>
     );
 }

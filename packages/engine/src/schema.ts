@@ -227,6 +227,12 @@ export const MenuEntrySchema = z
 export type MenuEntry = z.infer<typeof MenuEntrySchema>;
 export const MenuFileSchema = z.array(MenuEntrySchema);
 
+/** Steps shown under the screen title, with the current one (1-based). Display only. */
+export const ProgressSchema = z
+    .object({ steps: z.array(z.string()).min(2), current: z.number().int().min(1) })
+    .strict();
+export type Progress = z.infer<typeof ProgressSchema>;
+
 export const ScreenSchema = z
     .object({
         id: z.string().regex(/^[a-z][a-z0-9-]*$/),
@@ -247,6 +253,7 @@ export const ScreenSchema = z
         permission: z.string(),
         /** Whether the screen exists for this tenant / product / role. */
         available: RuleSchema.default(true),
+        progress: ProgressSchema.optional(),
         /** Needs data from earlier screens: opened only with an instance. */
         needsInstance: z.boolean().default(false),
         components: z.array(ComponentSchema),

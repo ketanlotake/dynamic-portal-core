@@ -4,6 +4,10 @@
   "title": "Illustration — Confirmation",
   "description": "Everything entered, a confirmation tick and Submit.",
   "permission": "illustration:create",
+  "progress": {
+    "steps": ["Registration", "Confirmation", "Completion"],
+    "current": 2
+  },
   "needsInstance": true,
   "components": [
     {
