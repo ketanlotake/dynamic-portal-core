@@ -1,7 +1,13 @@
 {
   "id": "illustration-confirmation",
   "code": "A103",
-  "title": "Illustration — Confirmation",
+  "title": "Confirmation",
+  "subtitle": "Check the details with the customer before creating the illustration.",
+  "layout": "focused",
+  "progress": {
+    "steps": ["Registration", "Confirmation", "Completion"],
+    "current": 2
+  },
   "description": "Everything entered, a confirmation tick and Submit.",
   "permission": "illustration:create",
   "needsInstance": true,
@@ -10,6 +16,7 @@
       "id": "insuredSummary",
       "type": "section",
       "label": "Insured person",
+      "icon": "person",
       "children": [
         {
           "id": "insuredItems",
@@ -51,6 +58,7 @@
       "id": "contactSummary",
       "type": "section",
       "label": "Contact",
+      "icon": "mail",
       "children": [
         {
           "id": "contactItems",
@@ -76,6 +84,7 @@
       "id": "planSummary",
       "type": "section",
       "label": "Plan",
+      "icon": "shield",
       "children": [
         {
           "id": "planItems",
@@ -85,16 +94,28 @@
       ]
     },
     {
-      "id": "premiumNote",
-      "type": "alert",
-      "severity": "info",
-      "text": "Monthly premium: ¥{{premium}}"
-    },
-    {
       "id": "confirmed",
       "type": "checkbox",
       "label": "I have explained this illustration to the customer",
       "required": true
+    },
+    {
+      "id": "overview",
+      "type": "section",
+      "label": "Your illustration",
+      "subtitle": "Calculated on the previous screen",
+      "icon": "shield",
+      "variant": "highlight",
+      "area": "aside",
+      "children": [
+        {
+          "id": "premiumResult",
+          "type": "stat",
+          "label": "Monthly premium",
+          "text": "¥{{premium}}",
+          "empty": "Not calculated"
+        }
+      ]
     }
   ],
   "actions": [

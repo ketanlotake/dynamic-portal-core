@@ -8,6 +8,35 @@
     "title": {
       "type": "string"
     },
+    "subtitle": {
+      "type": "string"
+    },
+    "progress": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "default": "Progress",
+          "type": "string"
+        },
+        "steps": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "current": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "steps",
+        "current"
+      ],
+      "additionalProperties": false
+    },
     "permission": {
       "type": "string"
     },
@@ -268,7 +297,7 @@
       "oneOf": [
         {
           "title": "section",
-          "description": "A titled card that groups components in a responsive grid.",
+          "description": "A titled card that groups components in a responsive grid. Top-level sections can sit in a side column (`area`).",
           "type": "object",
           "properties": {
             "id": {
@@ -305,6 +334,45 @@
               "items": {
                 "$ref": "#/$defs/Component"
               }
+            },
+            "subtitle": {
+              "description": "Line under the title.",
+              "type": "string"
+            },
+            "icon": {
+              "description": "Icon shown before the title.",
+              "enum": [
+                "person",
+                "people",
+                "agent",
+                "payment",
+                "shield",
+                "mail",
+                "document",
+                "check"
+              ]
+            },
+            "collapsible": {
+              "description": "The title opens and closes the card. It opens by itself when a field inside has an error.",
+              "type": "boolean"
+            },
+            "collapsed": {
+              "description": "With collapsible: starts closed.",
+              "type": "boolean"
+            },
+            "variant": {
+              "description": "highlight: tinted card with a large title, e.g. the key figure of a form.",
+              "enum": [
+                "plain",
+                "highlight"
+              ]
+            },
+            "area": {
+              "description": "Top-level sections only. aside: the right-hand column on wide screens (below the form on phones).",
+              "enum": [
+                "main",
+                "aside"
+              ]
             }
           },
           "required": [
@@ -536,6 +604,55 @@
           "required": [
             "id",
             "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "stat",
+          "description": "A key figure: small `label` above a large value, e.g. the premium.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "stat"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "text": {
+              "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+              "type": "string"
+            },
+            "empty": {
+              "description": "Shown while a `{{field}}` in text has no value. Default \"—\".",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "text"
           ],
           "additionalProperties": false
         },

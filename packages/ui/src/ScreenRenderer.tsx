@@ -13,7 +13,6 @@ import {
     DialogTitle,
     Grid,
     Stack,
-    Typography,
 } from '@mui/material';
 import {
     compute,
@@ -27,6 +26,7 @@ import {
     type Component,
     type Screen,
 } from '@portal/engine';
+import { ActionBar, ScreenHeader } from './frame.tsx';
 import { ScreenContext, useScreen, useValues, type ScreenContextValue, type Values } from './context.tsx';
 import { gridSize, registry } from './registry.tsx';
 
@@ -190,16 +190,12 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 onSubmit={(e) => e.preventDefault()}
                 aria-busy={!!busy}
             >
-                <Box>
-                    <Typography variant="h4" component="h1">
-                        {screen.title}
-                    </Typography>
-                    {screen.code && (
-                        <Typography variant="caption" color="text.secondary">
-                            {screen.code}
-                        </Typography>
-                    )}
-                </Box>
+                <ScreenHeader
+                    title={screen.title}
+                    subtitle={screen.subtitle}
+                    code={screen.code}
+                    progress={screen.progress}
+                />
                 {banner.length > 0 && (
                     <Alert severity="error" role="alert">
                         {banner.map((m) => (
@@ -210,9 +206,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 {computed.map((c) => (
                     <Computed key={c.id} node={c} />
                 ))}
-                <Grid container spacing={3}>
-                    <Nodes nodes={screen.components} />
-                </Grid>
+                <Body components={screen.components} />
                 <Actions actions={screen.actions} busy={busy} run={run} />
             </Stack>
             <Dialog
@@ -260,22 +254,50 @@ function Actions({
 }) {
     const reads = useMemo(() => fieldsRead(actions.map((a) => [a.visible, a.disabled])), [actions]);
     const values = useValues(reads);
+    const shown = actions.filter((a) => evaluate(a.visible, values, true));
+    if (!shown.length) return null;
     return (
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            {actions
-                .filter((a) => evaluate(a.visible, values, true))
-                .map((a) => (
-                    <Button
-                        key={a.id}
-                        variant={a.variant}
-                        size="large"
-                        disabled={!!busy || evaluate(a.disabled, values)}
-                        onClick={() => run(a)}
-                        sx={{ minWidth: 120, minHeight: 44 }}
-                    >
-                        {busy === a.id ? 'Please wait…' : a.label}
-                    </Button>
-                ))}
+        <ActionBar>
+            {shown.map((a) => (
+                <Button
+                    key={a.id}
+                    variant={a.variant}
+                    size="large"
+                    disabled={!!busy || evaluate(a.disabled, values)}
+                    onClick={() => run(a)}
+                    sx={{ minWidth: 120 }}
+                >
+                    {busy === a.id ? 'Please wait…' : a.label}
+                </Button>
+            ))}
+        </ActionBar>
+    );
+}
+
+/**
+ * The screen body. Top-level sections with `area: "aside"` form a right-hand column on wide
+ * screens (2 : 1); on phones they follow the form.
+ */
+function Body({ components }: { components: readonly Component[] }) {
+    const aside = components.filter((c) => c.area === 'aside');
+    const main = aside.length ? components.filter((c) => c.area !== 'aside') : components;
+    const column = (nodes: readonly Component[]) => (
+        <Grid container spacing={1.5} sx={{ minWidth: 0, alignContent: 'start' }}>
+            <Nodes nodes={nodes} />
+        </Grid>
+    );
+    if (!aside.length) return column(main);
+    return (
+        <Box
+            sx={{
+                display: 'grid',
+                gap: 2.5,
+                alignItems: 'start',
+                gridTemplateColumns: { xs: 'minmax(0,1fr)', md: 'minmax(0,2fr) minmax(0,1fr)' },
+            }}
+        >
+            {column(main)}
+            {column(aside)}
         </Box>
     );
 }
