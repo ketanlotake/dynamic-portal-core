@@ -22,6 +22,15 @@ export function brandTheme(brand: Brand) {
         typography: {
             fontFamily:
                 brand.fontFamily ?? '-apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif',
+            // Enterprise text styles: bold, tight page titles; semi-bold card and section titles.
+            h4: {
+                fontSize: 'clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem)',
+                fontWeight: 750,
+                letterSpacing: '-.035em',
+                lineHeight: 1.2,
+            },
+            h6: { fontWeight: 650, fontSize: '1.0625rem' },
+            button: { fontWeight: 600 },
         },
         components: {
             MuiCssBaseline: { styleOverrides: { a: { color: primary } } },
