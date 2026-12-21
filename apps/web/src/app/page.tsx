@@ -1,33 +1,26 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { Button, Card, CardContent, Container, Stack, TextField, Typography } from '@mui/material';
-import { inherit, tenantChain } from '@portal/engine';
+import { tenantChain } from '@portal/engine';
 import { ThemeRoot } from '@portal/ui';
 import { config } from '@/server/access.ts';
 import { ROLE_COOKIE } from '@/server/session.ts';
 
 export const dynamic = 'force-dynamic';
 
-/** Demo start: choose tenant, product and role. A real sign-in replaces this page and session.ts. */
+/** Demo start: choose tenant and role. A real sign-in replaces this page and session.ts. */
 async function start(form: FormData) {
     'use server';
     const tenant = String(form.get('tenant') ?? '');
-    const product = String(form.get('product') ?? '');
     const role = String(form.get('role') ?? '');
     const [tenants, roles] = await Promise.all([config.tenants(), config.roles()]);
-    const chain = tenantChain(tenants, tenant);
-    if (!chain.length || !roles.some((r) => r.id === role)) redirect('/');
-    const offered = inherit(chain).products;
+    if (!tenantChain(tenants, tenant).length || !roles.some((r) => r.id === role)) redirect('/');
     (await cookies()).set(ROLE_COOKIE, role, { httpOnly: true, sameSite: 'lax', path: '/' });
-    redirect(`/${tenant}/${offered.includes(product) ? product : offered[0]}`);
+    redirect(`/${tenant}`);
 }
 
 export default async function StartPage() {
-    const [tenants, products, roles] = await Promise.all([
-        config.tenants(),
-        config.products(),
-        config.roles(),
-    ]);
+    const [tenants, roles] = await Promise.all([config.tenants(), config.roles()]);
     const main = tenants.filter((t) => !t.parent);
     const native = { select: { native: true } } as const;
     return (
@@ -64,20 +57,6 @@ export default async function StartPage() {
                                         </option>
                                     );
                                 })}
-                            </TextField>
-                            <TextField
-                                name="product"
-                                label="Product"
-                                select
-                                defaultValue={products[0]?.id}
-                                slotProps={native}
-                                helperText="If the tenant does not offer it, its first product opens."
-                            >
-                                {products.map((p) => (
-                                    <option key={p.id} value={p.id}>
-                                        {p.name}
-                                    </option>
-                                ))}
                             </TextField>
                             <TextField
                                 name="role"

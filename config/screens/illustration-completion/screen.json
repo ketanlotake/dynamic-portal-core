@@ -1,5 +1,6 @@
 {
   "id": "illustration-completion",
+  "code": "A104",
   "title": "Illustration — Completion",
   "description": "Illustration number issued by the backend.",
   "permission": "illustration:create",

@@ -22,7 +22,9 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 
 ## Request flow
 
-1. **URL** `/<tenant>/<product>/<screen>?i=<instance>` → the one page route.
+0. **Tenant level** `/<tenant>`: the tenant's `home` screen (A100 product selection, `level: "tenant"`),
+   whose `product-list` shows only the products the tenant offers. Choosing one opens `/<tenant>/<product>`.
+1. **URL** `/<tenant>/<product>/<screen>?i=<instance>` → the product page route.
 2. **Workspace** (`engine/resolve.ts#openWorkspace`): role from the session, tenant chain
    (`delta → delta-20`), inherited brand and products. Product not offered → 404.
 3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json`, then the overrides that exist for this

@@ -208,9 +208,16 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 onSubmit={(e) => e.preventDefault()}
                 aria-busy={!!busy}
             >
-                <Typography variant="h4" component="h1">
-                    {screen.title}
-                </Typography>
+                <Box>
+                    <Typography variant="h4" component="h1">
+                        {screen.title}
+                    </Typography>
+                    {screen.code && (
+                        <Typography variant="caption" color="text.secondary">
+                            {screen.code}
+                        </Typography>
+                    )}
+                </Box>
                 {banner.length > 0 && (
                     <Alert severity="error" role="alert">
                         {banner.map((m) => (

@@ -7,20 +7,22 @@ import type { ConfigSource } from './source.ts';
 export type Workspace = Readonly<{
     scope: Scope;
     brand: Brand;
-    product: Product;
-    /** Products this tenant offers (for the product switcher). */
-    products: Product[];
+    /** The chosen product; undefined on tenant-level screens. */
+    product?: Product;
+    /** Tenant-level home screen (e.g. product selection). */
+    home?: string;
     permissions: readonly string[];
 }>;
 
 /**
- * (tenant, product, role) → workspace, or undefined when any is unknown or the tenant does not
- * offer the product. The only place tenant/product access is decided.
+ * (tenant, product?, role) → workspace, or undefined when any is unknown or the tenant does not
+ * offer the product. Without a product it is a tenant-level workspace (before a product is chosen).
+ * The only place tenant/product access is decided.
  */
 export async function openWorkspace(
     source: ConfigSource,
     tenantId: string,
-    productId: string,
+    productId: string | undefined,
     roleId: string,
 ): Promise<Workspace | undefined> {
     const [tenants, products, roles] = await Promise.all([
@@ -29,18 +31,28 @@ export async function openWorkspace(
         source.roles(),
     ]);
     const chain = tenantChain(tenants, tenantId);
-    if (chain.length === 0) return undefined;
-    const { brand, products: offered } = inherit(chain);
-    const product = products.find((p) => p.id === productId);
     const role = roles.find((r) => r.id === roleId);
-    if (!product || !offered.includes(product.id) || !role) return undefined;
+    if (chain.length === 0 || !role) return undefined;
+    const { brand, home, products: offered } = inherit(chain);
+    let product: Product | undefined;
+    if (productId !== undefined) {
+        product = products.find((p) => p.id === productId);
+        if (!product || !offered.includes(product.id)) return undefined;
+    }
     return {
-        scope: { tenant: tenantId, product: productId, role: roleId, tenants: chain.map((t) => t.id) },
+        scope: { tenant: tenantId, product: product?.id, role: roleId, tenants: chain.map((t) => t.id) },
         brand: { name: tenantId, ...brand },
         product,
-        products: products.filter((p) => offered.includes(p.id)),
+        home,
         permissions: role.permissions,
     };
+}
+
+/** Products a tenant offers, in its configured order (for the product selection screen). */
+export async function offeredProducts(source: ConfigSource, tenantId: string): Promise<Product[]> {
+    const [tenants, products] = await Promise.all([source.tenants(), source.products()]);
+    const ids = inherit(tenantChain(tenants, tenantId)).products;
+    return ids.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p);
 }
 
 export type Resolved = { screen: Screen; applied: string[] };
@@ -55,7 +67,8 @@ export async function resolveScreen(
     screenId: string,
 ): Promise<Resolved | undefined> {
     const [base, existing] = await Promise.all([source.screen(screenId), source.overrideScopes(screenId)]);
-    if (!base) return undefined;
+    // A screen opens only at its own level: tenant screens without a product, product screens with one.
+    if (!base || (base.level === 'tenant') !== !scope.product) return undefined;
     const applied = overrideScopes(scope).filter((s) => existing.includes(s));
     const overrides = await Promise.all(applied.map((s) => source.override(screenId, s)));
     let screen = base;

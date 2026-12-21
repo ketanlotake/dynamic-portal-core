@@ -48,8 +48,34 @@ for (const t of tenants) {
         if (!productIds.has(p)) add(`tenants/${t.id}: product "${p}" not found`);
     if (!t.parent && !t.products?.length) add(`tenants/${t.id}: a main tenant needs products`);
 }
-for (const p of products)
-    if (!screenIds.includes(p.home)) add(`products/${p.id}: home screen "${p.home}" not found`);
+// Screen files (unresolved) for level, code and home checks.
+const baseScreens = new Map<string, Screen>();
+for (const id of screenIds) {
+    const screen = await safely(`screens/${id}/screen.json`, () => source.screen(id));
+    if (screen) baseScreens.set(id, screen);
+}
+const codes = [...baseScreens.values()].flatMap((s) => (s.code ? [s.code] : []));
+for (const dup of new Set(codes.filter((c, i) => codes.indexOf(c) !== i)))
+    add(`screens: duplicate code "${dup}"`);
+for (const p of products) {
+    const home = baseScreens.get(p.home);
+    if (!home) add(`products/${p.id}: home screen "${p.home}" not found`);
+    else if (home.level !== 'product')
+        add(`products/${p.id}: home "${p.home}" must be a product-level screen`);
+}
+for (const t of tenants) {
+    if (!t.home) continue;
+    const home = baseScreens.get(t.home);
+    if (!home) add(`tenants/${t.id}: home screen "${t.home}" not found`);
+    else if (home.level !== 'tenant') add(`tenants/${t.id}: home "${t.home}" must be a tenant-level screen`);
+}
+for (const [id, s] of baseScreens) {
+    if (s.level !== 'tenant') continue;
+    // Tenant-level screens run before a product exists: navigation only, no saved work.
+    if (s.needsInstance) add(`screens/${id}: a tenant-level screen cannot need an instance`);
+    if (s.actions.some((a) => a.kind === 'submit'))
+        add(`screens/${id}: a tenant-level screen cannot have submit actions yet`);
+}
 
 // ---------------------------------------------------------------- override file names
 const scopes = new Set([
@@ -100,7 +126,8 @@ let views = 0;
 for (const tenant of tenants) {
     const chain = await safely(`tenants/${tenant.id}`, async () => tenantChain(tenants, tenant.id));
     if (!chain) continue;
-    for (const product of inherit(chain).products) {
+    if (!inherit(chain).home) add(`tenants/${tenant.id}: no home screen (set "home" on it or its parent)`);
+    for (const product of [undefined, ...inherit(chain).products]) {
         for (const role of roles) {
             const workspace = await openWorkspace(source, tenant.id, product, role.id);
             if (!workspace) continue;
@@ -110,7 +137,9 @@ for (const tenant of tenants) {
                 );
                 if (!resolved) continue;
                 views++;
-                checkScreen(resolved.screen, `${id} (${tenant.id}/${product}/${role.id})`);
+                checkScreen(resolved.screen, `${id} (${tenant.id}/${product ?? '-'}/${role.id})`);
+                if (product && walk(resolved.screen.components).some((c) => c.type === 'product-list'))
+                    add(`${id}: product-list is only for tenant-level screens`);
             }
         }
     }

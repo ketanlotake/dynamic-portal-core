@@ -1,5 +1,6 @@
 {
   "id": "illustration-registration",
+  "code": "A102",
   "title": "Illustration — Registration",
   "description": "Insured person, contact and product plan; calculates the premium. Plan fields come from product overrides.",
   "permission": "illustration:create",

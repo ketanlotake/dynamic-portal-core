@@ -19,7 +19,9 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 | tenant      | company using the portal; `parent` = sub-tenant inheriting brand and products                | `config/tenants/**/<id>.json`                |
 | product     | what is sold (life, health); has a home screen                                               | `config/products/<id>.json`                  |
 | role        | set of permissions                                                                           | `config/roles.json`                          |
-| screen      | components + actions + validations                                                           | `config/screens/<id>/screen.json`            |
+| screen      | components + actions + validations; `code` (e.g. A102) is the business screen number         | `config/screens/<id>/screen.json`            |
+| level       | `product` (default, /<tenant>/<product>/<screen>) or `tenant` (/<tenant>, before a product)  | screen `level`                               |
+| tenant home | tenant-level screen at /<tenant> (A100 product selection); inherited by sub-tenants          | tenant `home`                                |
 | override    | change for one scope; file name = scope                                                      | `config/screens/<id>/overrides/<scope>.json` |
 | scope order | common → product → tenant → tenant.product → sub-tenant → sub-tenant.product                 | later wins                                   |
 | rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product $role` | everywhere                                   |

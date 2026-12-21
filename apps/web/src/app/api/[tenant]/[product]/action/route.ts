@@ -73,7 +73,7 @@ export const POST = (request: Request, { params }: Params) =>
         }
 
         let next = decideNext(action, { ...contextOf(workspace.scope), ...instance.data });
-        if (next === '@back') next = instance.history.pop() ?? workspace.product.home;
+        if (next === '@back') next = instance.history.pop() ?? workspace.product?.home;
         else if (next && next !== screen.id) instance.history.push(screen.id);
         await backend.saveInstance(instance);
 

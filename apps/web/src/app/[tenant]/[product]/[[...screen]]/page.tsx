@@ -34,8 +34,7 @@ export default async function ScreenPage({ params, searchParams }: Props) {
         <Shell
             brand={workspace.brand}
             tenant={tenant}
-            product={product}
-            products={workspace.products}
+            product={workspace.product}
             menu={menu}
             current={screen.id}
         >

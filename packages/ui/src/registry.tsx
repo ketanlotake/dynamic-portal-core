@@ -1,10 +1,13 @@
 'use client';
 import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { Controller } from 'react-hook-form';
 import {
     Alert,
     Box,
+    Button,
     Card,
+    CardActions,
     CardContent,
     Checkbox,
     Divider,
@@ -284,6 +287,46 @@ function Summary({ node }: RenderProps) {
     );
 }
 
+type ProductCard = { id: string; name: string; description?: string };
+
+/** Products offered by the tenant (context value `$products`); each card opens /<tenant>/<product>. */
+function ProductList() {
+    const { values } = useScreen();
+    const products = (values.$products as ProductCard[] | undefined) ?? [];
+    const tenant = String(values.$tenant ?? '');
+    if (products.length === 0)
+        return <Alert severity="warning">No products are available for this tenant.</Alert>;
+    return (
+        <Grid container spacing={2} component="ul" sx={{ listStyle: 'none', p: 0, m: 0 }}>
+            {products.map((p) => (
+                <Grid key={p.id} size={{ xs: 12, sm: 6 }} component="li">
+                    <Card
+                        variant="outlined"
+                        sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}
+                    >
+                        <CardContent sx={{ flexGrow: 1 }}>
+                            <Typography variant="h6" component="h2">
+                                {p.name}
+                            </Typography>
+                            {p.description && <Typography color="text.secondary">{p.description}</Typography>}
+                        </CardContent>
+                        <CardActions>
+                            <Button
+                                component={Link}
+                                href={`/${tenant}/${p.id}`}
+                                variant="contained"
+                                aria-label={`Select ${p.name}`}
+                            >
+                                Select
+                            </Button>
+                        </CardActions>
+                    </Card>
+                </Grid>
+            ))}
+        </Grid>
+    );
+}
+
 function Text({ node, as }: RenderProps & { as: 'heading' | 'paragraph' | 'alert' }) {
     const { values } = useScreen();
     if (as === 'heading')
@@ -329,6 +372,7 @@ export const registry: Readonly<Record<ComponentType, Renderer>> = {
     paragraph: (p) => <Text {...p} as="paragraph" />,
     alert: (p) => <Text {...p} as="alert" />,
     divider: () => <Divider />,
+    'product-list': () => <ProductList />,
     summary: (p) => <Summary {...p} />,
     text: (p) => <InputField {...p} type="text" />,
     textarea: (p) => <InputField {...p} type="text" extra={{ multiline: true, minRows: 3 }} />,

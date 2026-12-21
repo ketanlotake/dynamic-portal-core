@@ -23,7 +23,8 @@ pnpm backend                 # terminal 1: Spring Boot on http://localhost:8080
 pnpm dev                     # terminal 2: portal on http://localhost:3000
 ```
 
-Open http://localhost:3000, choose a tenant, product and role, then **New illustration**.
+Open http://localhost:3000, choose a tenant and role, pick a product on **A100 Select a product**,
+then **New illustration**.
 
 | Command                                          | Does                                                                          |
 | ------------------------------------------------ | ----------------------------------------------------------------------------- |
@@ -56,7 +57,9 @@ docs/           architecture, decisions (ADRs)
 
 ## Screens built
 
-**Illustration** (life and health): Registration → Confirmation → Completion, plus Home.
+**A100 Select a product** (tenant level, lists only the products that tenant offers) →
+**A101 Home** → **Illustration** (life and health): **A102 Registration** → **A103 Confirmation** →
+**A104 Completion**. The header shows only the selected product, with _Change product_ back to A100.
 
 - Registration: insured person (age computed from date of birth, 18–75 check), occupation from a
   backend lookup, postcode that fills the address from the backend, product plan

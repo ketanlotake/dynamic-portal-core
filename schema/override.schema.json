@@ -566,6 +566,46 @@
           "additionalProperties": false
         },
         {
+          "title": "product-list",
+          "description": "Cards of the products the tenant offers; choosing one opens that product. Only on tenant-level screens.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "product-list"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
           "title": "summary",
           "description": "Label / value list of data, e.g. on a confirmation screen. true/false show as Yes/No.",
           "type": "object",

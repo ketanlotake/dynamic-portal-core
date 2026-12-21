@@ -6,8 +6,20 @@
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$"
     },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z]\\d{3}$"
+    },
     "title": {
       "type": "string"
+    },
+    "level": {
+      "default": "product",
+      "type": "string",
+      "enum": [
+        "product",
+        "tenant"
+      ]
     },
     "description": {
       "type": "string"
@@ -519,6 +531,46 @@
             },
             "type": {
               "const": "divider"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "product-list",
+          "description": "Cards of the products the tenant offers; choosing one opens that product. Only on tenant-level screens.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "product-list"
             },
             "label": {
               "description": "Visible label or title.",

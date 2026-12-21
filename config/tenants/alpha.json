@@ -6,5 +6,6 @@
     "primary": "#1f4e79",
     "radius": 8
   },
+  "home": "product-selection",
   "products": ["life", "health"]
 }

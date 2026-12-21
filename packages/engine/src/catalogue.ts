@@ -110,6 +110,12 @@ export const catalogue = {
         },
     },
     divider: { kind: 'display', description: 'A horizontal line.', props: {} },
+    'product-list': {
+        kind: 'display',
+        description:
+            'Cards of the products the tenant offers; choosing one opens that product. Only on tenant-level screens.',
+        props: {},
+    },
     summary: {
         kind: 'display',
         description: 'Label / value list of data, e.g. on a confirmation screen. true/false show as Yes/No.',

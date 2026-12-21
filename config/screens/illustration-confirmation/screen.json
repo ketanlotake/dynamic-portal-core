@@ -1,5 +1,6 @@
 {
   "id": "illustration-confirmation",
+  "code": "A103",
   "title": "Illustration — Confirmation",
   "description": "Everything entered, a confirmation tick and Submit.",
   "permission": "illustration:create",

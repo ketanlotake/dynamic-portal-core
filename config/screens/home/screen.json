@@ -1,5 +1,6 @@
 {
   "id": "home",
+  "code": "A101",
   "title": "Home",
   "description": "Landing screen of every product.",
   "permission": "home:view",

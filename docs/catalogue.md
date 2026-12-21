@@ -65,6 +65,10 @@ A coloured message box.
 
 A horizontal line.
 
+### `product-list`
+
+Cards of the products the tenant offers; choosing one opens that product. Only on tenant-level screens.
+
 ### `summary`
 
 Label / value list of data, e.g. on a confirmation screen. true/false show as Yes/No.

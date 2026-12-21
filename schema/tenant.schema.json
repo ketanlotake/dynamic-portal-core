@@ -38,6 +38,9 @@
       },
       "additionalProperties": false
     },
+    "home": {
+      "type": "string"
+    },
     "products": {
       "type": "array",
       "items": {

@@ -216,7 +216,17 @@ export const MenuSchema = z
 export const ScreenSchema = z
     .object({
         id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+        /** Business screen number, e.g. A100. Unique; shown under the title. */
+        code: z
+            .string()
+            .regex(/^[A-Z]\d{3}$/)
+            .optional(),
         title: z.string(),
+        /**
+         * product: opened at /<tenant>/<product>/<screen> (default).
+         * tenant: opened at /<tenant>, before a product is chosen (e.g. product selection).
+         */
+        level: z.enum(['product', 'tenant']).default('product'),
         /** Purpose in a sentence. For people and AI; not shown. */
         description: z.string().optional(),
         /** Permission needed to open the screen and run its actions. */
@@ -287,6 +297,8 @@ export const TenantSchema = z
         parent: z.string().optional(),
         description: z.string().optional(),
         brand: BrandSchema.default({}),
+        /** Tenant-level screen opened at /<tenant>. Omitted on a sub-tenant = same as its parent. */
+        home: z.string().optional(),
         /** Product ids. Omitted on a sub-tenant = same as its parent. */
         products: z.array(z.string()).optional(),
     })

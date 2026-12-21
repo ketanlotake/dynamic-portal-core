@@ -1,7 +1,10 @@
 import type { Brand, Tenant } from './schema.ts';
 
-/** Who is asking. `tenants` is the root-first chain, e.g. ['parent', 'parent-01']. */
-export type Scope = Readonly<{ tenant: string; product: string; role: string; tenants: readonly string[] }>;
+/**
+ * Who is asking. `tenants` is the root-first chain, e.g. ['parent', 'parent-01'].
+ * `product` is undefined on tenant-level screens (before a product is chosen).
+ */
+export type Scope = Readonly<{ tenant: string; product?: string; role: string; tenants: readonly string[] }>;
 
 /** Root-first chain of a tenant. Empty when unknown. Fails on a parent loop. */
 export function tenantChain(tenants: readonly Tenant[], id: string): Tenant[] {
@@ -14,15 +17,17 @@ export function tenantChain(tenants: readonly Tenant[], id: string): Tenant[] {
     return chain;
 }
 
-/** Brand and products inherited down the chain; each level overrides only what it sets. */
-export function inherit(chain: readonly Tenant[]): { brand: Brand; products: string[] } {
+/** Brand, home and products inherited down the chain; each level overrides only what it sets. */
+export function inherit(chain: readonly Tenant[]): { brand: Brand; home?: string; products: string[] } {
     let brand: Brand = {};
+    let home: string | undefined;
     let products: string[] = [];
     for (const t of chain) {
         brand = { ...brand, ...t.brand };
+        home = t.home ?? home;
         if (t.products) products = t.products;
     }
-    return { brand, products };
+    return { brand, home, products };
 }
 
 /**
@@ -30,6 +35,7 @@ export function inherit(chain: readonly Tenant[]): { brand: Brand; products: str
  * product → tenant → tenant.product → sub-tenant → sub-tenant.product, for any depth.
  */
 export function overrideScopes(scope: Scope): string[] {
+    if (!scope.product) return [...scope.tenants];
     const names = [scope.product];
     for (const t of scope.tenants) names.push(t, `${t}.${scope.product}`);
     return names;
