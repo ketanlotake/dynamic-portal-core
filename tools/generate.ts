@@ -15,7 +15,6 @@ import {
     RolesFileSchema,
     ScreenSchema,
     TenantSchema,
-    ComponentSchema,
     FlowSchema,
     catalogue,
     commonProps,
@@ -136,11 +135,15 @@ const files: Record<string, z.ZodType> = {
     'offering.schema.json': OfferingSchema,
     'menu.schema.json': MenuFileSchema,
     'roles.schema.json': RolesFileSchema,
-    'section.schema.json': ComponentSchema,
     'flow.schema.json': FlowSchema,
 };
 for (const [name, schema] of Object.entries(files))
     await writeFile(path.join(out, name), JSON.stringify(toJson(schema), null, 2) + '\n');
+// A shared section is one component: point at the screen schema's definition instead of copying it.
+await writeFile(
+    path.join(out, 'section.schema.json'),
+    JSON.stringify({ $ref: './screen.schema.json#/$defs/Component' }, null, 2) + '\n',
+);
 
 // docs/catalogue.md
 const row = (k: string, p: PropSpec) =>
