@@ -3,13 +3,13 @@ import { z } from 'zod';
 import { contextOf, walk } from '@portal/engine';
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
+import { currentInstance } from '@/server/current.ts';
 import { denied, fail, guarded, type Params } from '@/server/http.ts';
 
 const Body = z.object({
     screen: z.string(),
     component: z.string(),
     operation: z.string(),
-    instance: z.string().optional(),
     data: z.record(z.string(), z.unknown()).default({}),
 });
 
@@ -29,14 +29,12 @@ export const POST = (request: Request, { params }: Params) =>
         const declared = component?.on?.change?.some((e) => 'call' in e && e.call === body.data.operation);
         if (!declared) return fail(404, 'Operation not declared on this component');
 
-        const instance = body.data.instance ? await backend.getInstance(body.data.instance) : undefined;
-        const saved =
-            instance && instance.tenant === tenant && instance.product === product ? instance.data : {};
+        const instance = await currentInstance(tenant, product);
         const { values } = await backend.operation(body.data.operation, {
             tenant,
             product,
             instanceId: instance?.id,
-            data: { ...contextOf(opened.workspace.scope), ...saved, ...body.data.data },
+            data: { ...contextOf(opened.workspace.scope), ...instance?.data, ...body.data.data },
         });
         return NextResponse.json({ values });
     });

@@ -120,7 +120,7 @@ async function readSections(source: ConfigSource, components: readonly Component
     return found;
 }
 
-export type MenuItem = Readonly<{ id: string; label: string; order: number; group?: string }>;
+export type MenuItem = Readonly<{ id: string; label: string; order: number; group?: string; fresh: boolean }>;
 
 /**
  * Menu = the entries of config/menu.json whose `when` matches this workspace. One file read; no
@@ -140,7 +140,7 @@ export function menuFor(
     const context = { ...contextOf(scope), $permissions: permissions };
     return entries
         .filter((e) => evaluate(e.when, context, true))
-        .map((e) => ({ id: e.screen, label: e.label, order: e.order, group: e.group }))
+        .map((e) => ({ id: e.screen, label: e.label, order: e.order, group: e.group, fresh: e.fresh }))
         .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
 }
 

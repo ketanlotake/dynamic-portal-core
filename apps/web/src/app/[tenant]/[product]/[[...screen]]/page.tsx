@@ -2,19 +2,18 @@ import { forbidden, notFound, redirect } from 'next/navigation';
 import { buildMenu, contextOf } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
 import { config, openScreen, portalName } from '@/server/access.ts';
-import { backend } from '@/server/backend.ts';
+import { currentInstance, leaveCurrentInstance } from '@/server/current.ts';
 
 type Props = {
     params: Promise<{ tenant: string; product: string; screen?: string[] }>;
-    searchParams: Promise<{ i?: string }>;
 };
 
 /**
- * The only page. URL: /<tenant>/<product>/<screen>?i=<instance>. No screen = the product's home.
- * Resolves the screen for this tenant/product/role, loads the instance, renders generically.
+ * The only page. URL: /<tenant>/<product>/<screen>. No screen = the product's home.
+ * Resolves the screen for this tenant/product/role, loads the work in progress, renders generically.
  */
-export default async function ScreenPage({ params, searchParams }: Props) {
-    const [{ tenant, product, screen: segments }, { i }] = await Promise.all([params, searchParams]);
+export default async function ScreenPage({ params }: Props) {
+    const { tenant, product, screen: segments } = await params;
     if (segments && segments.length > 1) notFound();
 
     const opened = await openScreen(tenant, product, segments?.[0]);
@@ -23,12 +22,18 @@ export default async function ScreenPage({ params, searchParams }: Props) {
     if (opened.status !== 'ok') notFound();
     const { workspace, screen } = opened;
 
-    const [found, menu] = await Promise.all([
-        i ? backend.getInstance(i) : undefined,
+    const [instance, menu] = await Promise.all([
+        currentInstance(tenant, product),
         buildMenu(config, workspace),
     ]);
-    const instance = found && found.tenant === tenant && found.product === product ? found : undefined;
     if (screen.needsInstance && !instance) redirect(`/${tenant}/${product}`);
+
+    /** A menu entry with `fresh`: leave the work in progress, then open the screen. */
+    async function openFresh(screenId: string) {
+        'use server';
+        await leaveCurrentInstance(tenant, product);
+        redirect(`/${tenant}/${product}/${encodeURIComponent(screenId)}`);
+    }
 
     return (
         <Shell
@@ -39,16 +44,17 @@ export default async function ScreenPage({ params, searchParams }: Props) {
             tenant={tenant}
             product={workspace.product}
             menu={menu}
+            openFresh={openFresh}
             current={screen.id}
         >
             <ScreenRenderer
-                key={`${screen.id}:${instance?.id ?? 'new'}:${instance?.version ?? 0}`}
+                key={`${screen.id}:${instance?.updatedAt ?? 'new'}`}
                 screen={screen}
                 api={`/api/${tenant}/${product}`}
                 base={`/${tenant}/${product}`}
                 context={contextOf(workspace.scope)}
                 saved={instance?.data ?? {}}
-                instance={instance?.id}
+                savedAt={instance?.updatedAt}
             />
         </Shell>
     );

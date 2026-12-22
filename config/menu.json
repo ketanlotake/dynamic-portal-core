@@ -4,6 +4,7 @@
     "screen": "illustration-registration",
     "label": "New illustration",
     "order": 20,
+    "fresh": true,
     "when": { "var": "$permissions", "has": "illustration:create" }
   }
 ]

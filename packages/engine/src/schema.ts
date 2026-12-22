@@ -229,6 +229,8 @@ export const MenuEntrySchema = z
         label: z.string(),
         order: z.number().default(100),
         group: z.string().optional(),
+        /** Start new work instead of continuing the one in progress (like an action's `fresh`). */
+        fresh: z.boolean().default(false),
         when: RuleSchema.default(true),
     })
     .strict()

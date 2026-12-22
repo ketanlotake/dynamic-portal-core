@@ -43,11 +43,11 @@ export type ScreenRendererProps = {
     context: Values;
     /** Saved data of the instance. */
     saved: Values;
-    instance?: string;
+    /** When `saved` was saved; the server refuses an action on data that changed since. */
+    savedAt?: string;
 };
 
 type ActionResponse = {
-    instance?: string;
     next?: string | null;
     fields?: Record<string, string>;
     form?: string[];
@@ -61,7 +61,7 @@ type ActionResponse = {
  * Typing never re-draws the whole form: each component subscribes only to the fields its rules,
  * expressions and texts read (fieldsRead), and the form itself watches nothing.
  */
-export function ScreenRenderer({ screen, api, base, context, saved, instance }: ScreenRendererProps) {
+export function ScreenRenderer({ screen, api, base, context, saved, savedAt }: ScreenRendererProps) {
     const router = useRouter();
     const inputs = useMemo(() => walk(screen.components).filter(isInput), [screen]);
     const initial = useMemo(() => {
@@ -114,7 +114,6 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                         screen: screen.id,
                         component: node.id,
                         operation: effect.call,
-                        instance,
                         data: getValues(),
                     });
                     if (status === 200)
@@ -123,7 +122,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 }
             }
         },
-        [fixed, getValues, setValue, post, screen.id, instance],
+        [fixed, getValues, setValue, post, screen.id],
     );
 
     function showErrors(fields: Record<string, string>, form: string[]) {
@@ -164,14 +163,13 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
             const { status, body } = await post('action', {
                 screen: screen.id,
                 action: action.id,
-                instance,
+                savedAt,
                 data,
             });
             if (status === 422) return showErrors(body.fields ?? {}, body.form ?? []);
             if (status !== 200) return setBanner([body.error ?? 'Something went wrong']);
-            const target = body.next ?? screen.id;
-            router.push(body.instance ? `${base}/${target}?i=${body.instance}` : `${base}/${target}`);
-            if (!body.next) router.refresh();
+            if (body.next && body.next !== screen.id) router.push(`${base}/${body.next}`);
+            else router.refresh();
         } catch {
             setBanner(['Network error, please try again']);
         } finally {

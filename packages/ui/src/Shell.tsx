@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { startTransition, type ReactNode } from 'react';
 import { AppBar, Avatar, Box, Button, Chip, Container, Toolbar, Typography } from '@mui/material';
 import type { Brand, MenuItem, Product } from '@portal/engine';
 import { ThemeRoot } from './ThemeRoot.tsx';
@@ -19,6 +19,7 @@ export function Shell({
     tenant,
     product,
     menu,
+    openFresh,
     current,
     children,
 }: {
@@ -33,6 +34,8 @@ export function Shell({
     /** Selected product; undefined on tenant-level screens. */
     product?: Pick<Product, 'id' | 'name'>;
     menu: MenuItem[];
+    /** Opens a `fresh` menu entry without the work in progress. */
+    openFresh?: (screen: string) => Promise<void>;
     current?: string;
     children: ReactNode;
 }) {
@@ -67,8 +70,9 @@ export function Shell({
                             menu.map((m) => (
                                 <Button
                                     key={m.id}
-                                    component={Link}
-                                    href={`/${tenant}/${product.id}/${m.id}`}
+                                    {...(m.fresh && openFresh
+                                        ? { onClick: () => startTransition(() => openFresh(m.id)) }
+                                        : { component: Link, href: `/${tenant}/${product.id}/${m.id}` })}
                                     color="inherit"
                                     aria-current={m.id === current ? 'page' : undefined}
                                     sx={{ fontWeight: m.id === current ? 700 : 400 }}
