@@ -47,15 +47,6 @@ export function fileConfigSource(root: string): ConfigSource {
         return parsed.data;
     }
 
-    /** Names of the `*.json` files directly in a folder. */
-    async function names(dir: string): Promise<string[]> {
-        const files = await readdir(path.join(root, dir)).catch(() => [] as string[]);
-        return files
-            .filter((f) => f.endsWith('.json'))
-            .map((f) => f.slice(0, -'.json'.length))
-            .sort();
-    }
-
     /** All `*.json` files under a folder, any depth. */
     async function jsonFiles(dir: string): Promise<string[]> {
         const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
@@ -139,14 +130,12 @@ export function fileConfigSource(root: string): ConfigSource {
             if (section && section.id !== id) throw new Error(`sections/${id}.json: id must be "${id}"`);
             return section;
         },
-        sectionIds: () => names('sections'),
         async flow(id) {
             if (!safe(id)) return undefined;
             const flow = await readJson(path.join(root, 'flows', `${id}.json`), FlowSchema);
             if (flow && flow.id !== id) throw new Error(`flows/${id}.json: id must be "${id}"`);
             return flow;
         },
-        flowIds: () => names('flows'),
         async screen(id) {
             if (!safe(id)) return undefined;
             const screen = await readJson(path.join(root, 'screens', id, 'screen.json'), ScreenSchema);

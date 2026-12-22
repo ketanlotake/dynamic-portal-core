@@ -63,8 +63,6 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
   Overrides apply after, so a tenant override still reaches components inside a shared section.
 - **Flow** (`config/flows/<id>.json`): step labels and the screens of each step. A screen with
   `"flow": "<id>"` gets the progress bar. It only labels progress; actions' `next` still decide the next screen.
-- **Template** (`config/templates/<name>.json`): starting point for `pnpm new:screen --template`
-  (`form`, `review`, `result`). Copied once; later changes to a template do not touch existing screens.
 - **Override**: `patch` (id → properties), `add` (`into`, `after`), `remove`, `actions`, `validations`.
   Unknown ids fail the check, so a renamed component never silently breaks a tenant.
 
@@ -113,7 +111,7 @@ Caching is deliberately not used (decision 0002). Instead:
 ## Scale
 
 - 50 screens: one folder each, owned via CODEOWNERS; adding one needs no code. Start from a
-  template, `use` shared sections for repeated parts, and add the screen to its flow.
+  similar screen (`pnpm new:screen <id> "<Title>" --from <screen>`), `use` shared sections for repeated parts, and add the screen to its flow.
 - 36+ tenants: one file each; sub-tenants inherit, so a branch file is usually 3 lines.
 - Products: one file each; product differences are override files next to the screen.
 - New component type, rule operator, backend operation or lookup: one entry in one place (AGENTS.md).

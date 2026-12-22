@@ -73,55 +73,49 @@ function propSchema(prop: PropSpec): Json {
 /** One strict JSON Schema branch per component type, so editors suggest only valid properties. */
 function componentSchema(): Json {
     return {
-        description:
-            'A component. `type` picks one of the catalogue entries (docs/catalogue.md); `use` a shared section.',
-        oneOf: [
-            {
-                title: 'use',
-                description:
-                    'A shared section from config/sections/<use>.json; other keys here replace its own.',
+        description: 'A component. `type` picks one of the catalogue entries (docs/catalogue.md).',
+        oneOf: Object.entries(catalogue).map(([type, spec]: [string, ComponentSpec]) => {
+            const props: Record<string, PropSpec> = {
+                ...commonProps,
+                ...(spec.kind === 'input' ? inputProps : {}),
+                ...(spec.children
+                    ? { children: { type: 'component[]', description: 'Nested components.' } }
+                    : {}),
+                ...spec.props,
+            };
+            return {
+                title: type,
+                description: spec.description,
                 type: 'object',
-                properties: { use: { type: 'string' } },
-                required: ['use'],
-                not: { required: ['type'] },
-            },
-            ...Object.entries(catalogue).map(([type, spec]: [string, ComponentSpec]) => {
-                const props: Record<string, PropSpec> = {
-                    ...commonProps,
-                    ...(spec.kind === 'input' ? inputProps : {}),
-                    ...(spec.children
-                        ? { children: { type: 'component[]', description: 'Nested components.' } }
-                        : {}),
-                    ...spec.props,
-                };
-                return {
-                    title: type,
-                    description: spec.description,
-                    type: 'object',
-                    properties: {
-                        ...Object.fromEntries(Object.entries(props).map(([k, p]) => [k, propSchema(p)])),
-                        type: { const: type },
-                    },
-                    required: [
-                        'id',
-                        'type',
-                        ...Object.entries(spec.props)
-                            .filter(([, p]) => p.required)
-                            .map(([k]) => k),
-                    ],
-                    additionalProperties: false,
-                };
-            }),
-        ],
+                properties: {
+                    ...Object.fromEntries(Object.entries(props).map(([k, p]) => [k, propSchema(p)])),
+                    type: { const: type },
+                },
+                required: [
+                    'id',
+                    'type',
+                    ...Object.entries(spec.props)
+                        .filter(([, p]) => p.required)
+                        .map(([k]) => k),
+                ],
+                additionalProperties: false,
+            };
+        }),
     };
 }
+
+/** `{ "use": "<id>" }`: a shared section from config/sections/; other keys replace its own. */
+const useSection: Json = { type: 'object', required: ['use'], not: { required: ['type'] } };
 
 /** zod → JSON Schema, then swaps the generic Component definition for the catalogue one. */
 function toJson(schema: z.ZodType): Json {
     const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Json & {
         $defs?: Record<string, Json>;
     };
-    if (json.$defs?.Component) json.$defs.Component = componentSchema();
+    if (json.$defs?.Component) {
+        json.$defs.Component = componentSchema();
+        (json.$defs.Component.oneOf as Json[]).unshift(useSection);
+    }
     return json;
 }
 
@@ -139,10 +133,10 @@ const files: Record<string, z.ZodType> = {
 };
 for (const [name, schema] of Object.entries(files))
     await writeFile(path.join(out, name), JSON.stringify(toJson(schema), null, 2) + '\n');
-// A shared section is one component: point at the screen schema's definition instead of copying it.
+// A shared section is one component: point at the screen schema's definition.
 await writeFile(
     path.join(out, 'section.schema.json'),
-    JSON.stringify({ $ref: './screen.schema.json#/$defs/Component' }, null, 2) + '\n',
+    '{ "$ref": "./screen.schema.json#/$defs/Component" }\n',
 );
 
 // docs/catalogue.md

@@ -264,17 +264,10 @@
       ]
     },
     "Component": {
-      "description": "A component. `type` picks one of the catalogue entries (docs/catalogue.md); `use` a shared section.",
+      "description": "A component. `type` picks one of the catalogue entries (docs/catalogue.md).",
       "oneOf": [
         {
-          "title": "use",
-          "description": "A shared section from config/sections/<use>.json; other keys here replace its own.",
           "type": "object",
-          "properties": {
-            "use": {
-              "type": "string"
-            }
-          },
           "required": [
             "use"
           ],

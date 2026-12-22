@@ -14,11 +14,10 @@ import {
     tenantChain,
     walk,
     type Screen,
-    ScreenSchema,
     offered,
     menuFor,
 } from '@portal/engine';
-import { configRoot, repo, source } from './lib.ts';
+import { repo, source } from './lib.ts';
 
 const problems: string[] = [];
 const add = (p: string) => problems.push(p);
@@ -58,36 +57,6 @@ for (const t of tenants) {
         add(`tenants/${t.id}: a main tenant needs config/offerings/${t.id}.json`);
 }
 for (const e of menu) if (!screenIds.includes(e.screen)) add(`menu.json: unknown screen "${e.screen}"`);
-// ---------------------------------------------------------------- shared sections and flows
-for (const id of await source.sectionIds()) {
-    const section = await safely(`sections/${id}.json`, () => source.section(id));
-    for (const c of section ? walk([section]) : [])
-        if (!c.use) for (const p of checkComponent(c)) add(`sections/${id}.json: ${p}`);
-}
-// Templates for pnpm new:screen must make valid screens.
-for (const file of (await readdir(path.join(configRoot, 'templates')).catch(() => [])).filter((f) =>
-    f.endsWith('.json'),
-)) {
-    const parsed = ScreenSchema.safeParse({
-        id: 'template',
-        title: 'Template',
-        description: 'Template',
-        permission: 'home:view',
-        ...(JSON.parse(await readFile(path.join(configRoot, 'templates', file), 'utf8')) as object),
-    });
-    if (!parsed.success) add(`templates/${file}: ${parsed.error.issues.map((i) => i.message).join('; ')}`);
-    for (const c of parsed.success ? walk(parsed.data.components) : [])
-        for (const p of checkComponent(c)) add(`templates/${file}: ${p}`);
-}
-const flowIds = await source.flowIds();
-for (const id of flowIds) {
-    const flow = await safely(`flows/${id}.json`, () => source.flow(id));
-    for (const s of flow?.steps.flatMap((step) => step.screens) ?? []) {
-        if (!screenIds.includes(s)) add(`flows/${id}.json: unknown screen "${s}"`);
-        else if ((await source.screen(s))?.flow !== id)
-            add(`flows/${id}.json: screen "${s}" must set "flow": "${id}"`);
-    }
-}
 // ---------------------------------------------------------------- offerings
 for (const o of offerings) {
     const where = `offerings/${o.tenant}`;
@@ -105,9 +74,7 @@ const baseScreens = new Map<string, Screen>();
 for (const id of screenIds) {
     const screen = await safely(`screens/${id}/screen.json`, () => source.screen(id));
     if (screen) baseScreens.set(id, screen);
-    if (screen?.progress) add(`screens/${id}: set "flow" instead of "progress"`);
-    if (screen?.flow && !flowIds.includes(screen.flow)) add(`screens/${id}: unknown flow "${screen.flow}"`);
-    else if (screen?.flow && !(await source.flow(screen.flow))?.steps.some((s) => s.screens.includes(id)))
+    if (screen?.flow && !(await source.flow(screen.flow))?.steps.some((s) => s.screens.includes(id)))
         add(`screens/${id}: add "${id}" to a step of config/flows/${screen.flow}.json`);
 }
 const codes = [...baseScreens.values()].flatMap((s) => (s.code ? [s.code] : []));

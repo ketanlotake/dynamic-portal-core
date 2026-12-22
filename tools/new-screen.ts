@@ -1,6 +1,6 @@
 /**
- * pnpm new:screen <id> "<Title>" [--template form|review|result] [--flow f] [--permission p] [--menu "Label"]
- * Creates config/screens/<id>/screen.json from config/templates/<template>.json (a plain section without one).
+ * pnpm new:screen <id> "<Title>" [--from <screen>] [--permission p] [--menu "Label"]
+ * Creates config/screens/<id>/screen.json: a copy of --from (its flow, sections, actions), else a plain section.
  */
 import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
 import path from 'node:path';
@@ -10,7 +10,7 @@ const { positional, options } = args();
 const [id, title] = positional;
 if (!id || !title || !/^[a-z][a-z0-9-]*$/.test(id))
     fail(
-        'Usage: pnpm new:screen <id-in-kebab-case> "<Title>" [--template form|review|result] [--flow f] [--permission p] [--menu "Label"]',
+        'Usage: pnpm new:screen <id-in-kebab-case> "<Title>" [--from <screen>] [--permission p] [--menu "Label"]',
     );
 const dir = path.join(configRoot, 'screens', id);
 if (
@@ -21,23 +21,23 @@ if (
 )
     fail(`config/screens/${id} already exists`);
 
-const template = options.template
+const from = options.from
     ? (JSON.parse(
-          await readFile(path.join(configRoot, 'templates', `${options.template}.json`), 'utf8').catch(() =>
-              fail(`config/templates/${options.template}.json not found`),
+          await readFile(path.join(configRoot, 'screens', options.from, 'screen.json'), 'utf8').catch(() =>
+              fail(`config/screens/${options.from} not found`),
           ),
-      ) as object)
+      ) as Record<string, unknown>)
     : {
           components: [{ id: 'main', type: 'section', label: title, children: [] }],
           actions: [{ id: 'next', label: 'Next', validate: true, next: [] }],
       };
+delete from.code;
 const screen = {
+    ...from,
     id,
     title,
     description: 'TODO: what this screen is for, in one sentence.',
-    permission: options.permission ?? 'home:view',
-    ...(options.flow ? { flow: options.flow } : {}),
-    ...template,
+    permission: options.permission ?? from.permission ?? 'home:view',
 };
 await mkdir(path.join(dir, 'overrides'), { recursive: true });
 await writeFile(path.join(dir, 'screen.json'), JSON.stringify(screen, null, 2) + '\n');
@@ -55,7 +55,5 @@ if (options.menu) {
     await writeFile(file, JSON.stringify(menu, null, 2) + '\n');
 }
 console.log(
-    `Created config/screens/${id}/screen.json. Add components (docs/catalogue.md), set "next", ` +
-        (options.flow ? `add "${id}" to config/flows/${options.flow}.json, ` : '') +
-        'then run pnpm check:config.',
+    `Created config/screens/${id}/screen.json. Add components (docs/catalogue.md), set "next", then run pnpm check:config.`,
 );
