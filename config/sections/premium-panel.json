@@ -1,0 +1,17 @@
+{
+  "id": "premium-panel",
+  "type": "section",
+  "label": "Your illustration",
+  "icon": "shield",
+  "variant": "highlight",
+  "area": "aside",
+  "children": [
+    {
+      "id": "premiumResult",
+      "type": "stat",
+      "label": "Monthly premium",
+      "text": "¥{{premium}}",
+      "empty": "Not calculated"
+    }
+  ]
+}

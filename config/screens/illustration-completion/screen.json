@@ -1,9 +1,12 @@
 {
   "id": "illustration-completion",
   "code": "A104",
-  "title": "Illustration — Completion",
+  "title": "Completion",
+  "subtitle": "The illustration has been created.",
+  "layout": "focused",
   "description": "Illustration number issued by the backend.",
   "permission": "illustration:create",
+  "flow": "illustration",
   "needsInstance": true,
   "components": [
     {
@@ -35,7 +38,8 @@
             }
           ]
         }
-      ]
+      ],
+      "icon": "check"
     }
   ],
   "actions": [

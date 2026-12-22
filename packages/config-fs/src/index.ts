@@ -2,6 +2,8 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
 import {
+    ComponentSchema,
+    FlowSchema,
     MenuFileSchema,
     OfferingSchema,
     OverrideSchema,
@@ -23,6 +25,8 @@ import {
  *   config/tenants/<folder>/<sub-tenant>.json  sub-tenants, in their main tenant's folder
  *   config/products/<product>.json
  *   config/offerings/<tenant>.json        products a tenant sells (sub-tenants inherit)
+ *   config/sections/<section>.json         shared sections, used by screens with { "use": "<section>" }
+ *   config/flows/<flow>.json               steps of a flow, for the progress bar
  *   config/screens/<screen>/screen.json
  *   config/screens/<screen>/overrides/<scope>.json
  */
@@ -119,6 +123,18 @@ export function fileConfigSource(root: string): ConfigSource {
                 .filter((e) => e.isDirectory())
                 .map((e) => e.name)
                 .sort();
+        },
+        async section(id) {
+            if (!safe(id)) return undefined;
+            const section = await readJson(path.join(root, 'sections', `${id}.json`), ComponentSchema);
+            if (section && section.id !== id) throw new Error(`sections/${id}.json: id must be "${id}"`);
+            return section;
+        },
+        async flow(id) {
+            if (!safe(id)) return undefined;
+            const flow = await readJson(path.join(root, 'flows', `${id}.json`), FlowSchema);
+            if (flow && flow.id !== id) throw new Error(`flows/${id}.json: id must be "${id}"`);
+            return flow;
         },
         async screen(id) {
             if (!safe(id)) return undefined;

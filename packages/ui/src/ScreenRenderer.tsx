@@ -13,6 +13,9 @@ import {
     DialogTitle,
     Grid,
     Stack,
+    Step,
+    StepLabel,
+    Stepper,
     Typography,
 } from '@mui/material';
 import {
@@ -181,6 +184,10 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
         [api, screen.id, control, setValue, getValues, fixed, changed],
     );
 
+    // Top-level sections with `area: "aside"` form the side panel.
+    const aside = screen.components.filter((c) => c.area === 'aside');
+    const main = screen.components.filter((c) => c.area !== 'aside');
+
     return (
         <ScreenContext.Provider value={screenContext}>
             <Stack
@@ -194,10 +201,17 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                     <Typography variant="h4" component="h1">
                         {screen.title}
                     </Typography>
-                    {screen.code && (
-                        <Typography variant="caption" color="text.secondary">
-                            {screen.code}
-                        </Typography>
+                    <Typography color="text.secondary">
+                        {screen.subtitle} <Typography variant="caption">{screen.code}</Typography>
+                    </Typography>
+                    {screen.progress && (
+                        <Stepper activeStep={screen.progress.current - 1} sx={{ mt: 3 }}>
+                            {screen.progress.steps.map((step) => (
+                                <Step key={step}>
+                                    <StepLabel>{step}</StepLabel>
+                                </Step>
+                            ))}
+                        </Stepper>
                     )}
                 </Box>
                 {banner.length > 0 && (
@@ -210,9 +224,22 @@ export function ScreenRenderer({ screen, api, base, context, saved, instance }: 
                 {computed.map((c) => (
                     <Computed key={c.id} node={c} />
                 ))}
-                <Grid container spacing={3}>
-                    <Nodes nodes={screen.components} />
-                </Grid>
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gap: 2,
+                        alignItems: 'start',
+                        gridTemplateColumns: { md: aside.length ? '2fr 1fr' : '1fr' },
+                    }}
+                >
+                    {[main, aside]
+                        .filter((nodes) => nodes.length)
+                        .map((nodes, i) => (
+                            <Grid key={i} container spacing={2}>
+                                <Nodes nodes={nodes} />
+                            </Grid>
+                        ))}
+                </Box>
                 <Actions actions={screen.actions} busy={busy} run={run} />
             </Stack>
             <Dialog
@@ -261,7 +288,18 @@ function Actions({
     const reads = useMemo(() => fieldsRead(actions.map((a) => [a.visible, a.disabled])), [actions]);
     const values = useValues(reads);
     return (
-        <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <Box
+            sx={{
+                display: 'flex',
+                gap: 2,
+                flexWrap: 'wrap',
+                justifyContent: 'flex-end',
+                pt: 2,
+                borderTop: 1,
+                borderColor: 'divider',
+                '&:empty': { display: 'none' },
+            }}
+        >
             {actions
                 .filter((a) => evaluate(a.visible, values, true))
                 .map((a) => (

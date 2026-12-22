@@ -1,173 +1,29 @@
 {
   "id": "illustration-registration",
   "code": "A102",
-  "title": "Illustration — Registration",
+  "title": "Illustration Registration",
+  "subtitle": "Enter the information needed to create an insurance illustration.",
+  "layout": "focused",
   "description": "Insured person, contact and product plan; calculates the premium. Plan fields come from product overrides.",
   "permission": "illustration:create",
+  "flow": "illustration",
   "components": [
     {
-      "id": "insured",
-      "type": "section",
-      "label": "Insured person",
-      "children": [
-        {
-          "id": "firstName",
-          "type": "text",
-          "label": "First name",
-          "required": true,
-          "maxLength": 50,
-          "width": "half"
-        },
-        {
-          "id": "lastName",
-          "type": "text",
-          "label": "Last name",
-          "required": true,
-          "maxLength": 50,
-          "width": "half"
-        },
-        {
-          "id": "birthDate",
-          "type": "date",
-          "label": "Date of birth",
-          "required": true,
-          "width": "half",
-          "on": {
-            "change": [
-              {
-                "clear": ["premium"]
-              }
-            ]
-          }
-        },
-        {
-          "id": "age",
-          "type": "number",
-          "label": "Age",
-          "value": {
-            "ageFrom": {
-              "var": "birthDate"
-            }
-          },
-          "suffix": "years",
-          "width": "half",
-          "validations": [
-            {
-              "rule": {
-                "var": "age",
-                "gte": 18,
-                "lte": 75
-              },
-              "message": "The insured must be 18 to 75 years old"
-            }
-          ]
-        },
-        {
-          "id": "gender",
-          "type": "radio",
-          "label": "Gender",
-          "required": true,
-          "keepLabel": true,
-          "width": "half",
-          "on": {
-            "change": [
-              {
-                "clear": ["premium"]
-              }
-            ]
-          },
-          "options": [
-            {
-              "value": "F",
-              "label": "Female"
-            },
-            {
-              "value": "M",
-              "label": "Male"
-            }
-          ]
-        },
-        {
-          "id": "occupation",
-          "type": "select",
-          "label": "Occupation",
-          "required": true,
-          "keepLabel": true,
-          "width": "half",
-          "optionsFrom": {
-            "lookup": "occupations"
-          }
-        },
-        {
-          "id": "smoker",
-          "type": "checkbox",
-          "label": "Smoker",
-          "on": {
-            "change": [
-              {
-                "clear": ["premium"]
-              }
-            ]
-          }
-        }
-      ]
+      "use": "insured"
     },
     {
-      "id": "contact",
-      "type": "section",
-      "label": "Contact",
-      "children": [
-        {
-          "id": "email",
-          "type": "email",
-          "label": "Email",
-          "required": true,
-          "width": "half"
-        },
-        {
-          "id": "postcode",
-          "type": "text",
-          "label": "Postcode",
-          "required": true,
-          "width": "half",
-          "pattern": "^\\d{3}-\\d{4}$",
-          "patternMessage": "Format: 123-4567",
-          "help": "Address fills in automatically",
-          "on": {
-            "change": [
-              {
-                "call": "address.lookup",
-                "when": {
-                  "var": "postcode",
-                  "matches": "^\\d{3}-\\d{4}$"
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "address",
-          "type": "text",
-          "label": "Address",
-          "required": true
-        }
-      ]
+      "use": "contact"
     },
     {
       "id": "plan",
       "type": "section",
       "label": "Plan",
+      "icon": "shield",
+      "collapsible": false,
       "children": []
     },
     {
-      "id": "premiumResult",
-      "type": "alert",
-      "severity": "success",
-      "text": "Monthly premium: ¥{{premium}}",
-      "visible": {
-        "var": "premium",
-        "filled": true
-      }
+      "use": "premium-panel"
     }
   ],
   "validations": [
@@ -185,7 +41,7 @@
       "id": "clear",
       "label": "Clear",
       "kind": "reset",
-      "variant": "text",
+      "variant": "outlined",
       "confirm": {
         "title": "Clear the form?",
         "text": "Everything you entered on this screen will be removed."
@@ -200,7 +56,7 @@
     },
     {
       "id": "next",
-      "label": "Next",
+      "label": "Next: Confirmation →",
       "validate": true,
       "next": [
         {

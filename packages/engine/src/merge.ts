@@ -97,3 +97,34 @@ export function applyOverride(screen: Screen, override: Override, source: string
         validations: [...screen.validations, ...(override.validations ?? [])],
     };
 }
+
+/**
+ * Replaces every `{ "use": id }` with the shared section of that id; keys written next to `use`
+ * (label, icon, area, visible…) replace the section's own. Shared sections may use others.
+ */
+export function expandSections(
+    nodes: readonly Component[],
+    sections: ReadonlyMap<string, Component>,
+    trail: readonly string[] = [],
+): Component[] {
+    return nodes.map((node) => {
+        if (node.use) {
+            const shared = sections.get(String(node.use));
+            if (!shared) throw new Error(`section "${String(node.use)}" not found (config/sections/)`);
+            if (trail.includes(shared.id)) throw new Error(`section "${shared.id}" uses itself`);
+            const own: Component = { ...node };
+            delete own.use;
+            const merged: Component = { ...shared, ...own };
+            return {
+                ...merged,
+                children: expandSections(merged.children ?? [], sections, [...trail, shared.id]),
+            };
+        }
+        return node.children ? { ...node, children: expandSections(node.children, sections, trail) } : node;
+    });
+}
+
+/** Ids of the shared sections a tree uses (not following into the sections themselves). */
+export function sectionsUsed(nodes: readonly Component[]): string[] {
+    return [...new Set(walk(nodes).flatMap((n) => (n.use ? [String(n.use)] : [])))];
+}

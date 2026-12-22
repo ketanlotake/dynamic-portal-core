@@ -15,6 +15,7 @@ import {
     RolesFileSchema,
     ScreenSchema,
     TenantSchema,
+    FlowSchema,
     catalogue,
     commonProps,
     inputProps,
@@ -103,12 +104,18 @@ function componentSchema(): Json {
     };
 }
 
+/** `{ "use": "<id>" }`: a shared section from config/sections/; other keys replace its own. */
+const useSection: Json = { type: 'object', required: ['use'], not: { required: ['type'] } };
+
 /** zod → JSON Schema, then swaps the generic Component definition for the catalogue one. */
 function toJson(schema: z.ZodType): Json {
     const json = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) as Json & {
         $defs?: Record<string, Json>;
     };
-    if (json.$defs?.Component) json.$defs.Component = componentSchema();
+    if (json.$defs?.Component) {
+        json.$defs.Component = componentSchema();
+        (json.$defs.Component.oneOf as Json[]).unshift(useSection);
+    }
     return json;
 }
 
@@ -122,9 +129,15 @@ const files: Record<string, z.ZodType> = {
     'offering.schema.json': OfferingSchema,
     'menu.schema.json': MenuFileSchema,
     'roles.schema.json': RolesFileSchema,
+    'flow.schema.json': FlowSchema,
 };
 for (const [name, schema] of Object.entries(files))
     await writeFile(path.join(out, name), JSON.stringify(toJson(schema), null, 2) + '\n');
+// A shared section is one component: point at the screen schema's definition.
+await writeFile(
+    path.join(out, 'section.schema.json'),
+    '{ "$ref": "./screen.schema.json#/$defs/Component" }\n',
+);
 
 // docs/catalogue.md
 const row = (k: string, p: PropSpec) =>

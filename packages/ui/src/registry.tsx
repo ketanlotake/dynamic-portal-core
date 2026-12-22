@@ -3,6 +3,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Controller } from 'react-hook-form';
 import {
+    Accordion,
+    AccordionDetails,
+    AccordionSummary,
+    Avatar,
+    CardHeader,
+    alpha,
     Alert,
     Box,
     Button,
@@ -24,7 +30,14 @@ import {
     TextField,
     Typography,
 } from '@mui/material';
-import { compute, type Component, type ComponentType, type Option } from '@portal/engine';
+import {
+    ExpandMore,
+    MailOutline,
+    PersonOutline,
+    TaskAltOutlined,
+    VerifiedUserOutlined,
+} from '@mui/icons-material';
+import { compute, fieldsRead, type Component, type ComponentType, type Option } from '@portal/engine';
 import { useScreen, type Values } from './context.tsx';
 
 /** What every renderer receives. Rules are already evaluated by ScreenRenderer. */
@@ -177,7 +190,11 @@ function SelectField(props: RenderProps) {
                     error={!!error}
                     helperText={error ?? (loading ? 'Loading…' : str(node.help))}
                     fullWidth
-                    slotProps={{ input: { readOnly } }}
+                    slotProps={{
+                        input: { readOnly },
+                        // Keep the label up while options reload, so it never covers the value.
+                        inputLabel: field.value != null && field.value !== '' ? { shrink: true } : undefined,
+                    }}
                 >
                     {options.map((o) => (
                         <MenuItem key={o.value} value={o.value}>
@@ -271,7 +288,7 @@ function Summary({ node, values }: RenderProps) {
                 display: 'grid',
                 gridTemplateColumns: { xs: '1fr', sm: '1fr 2fr' },
                 columnGap: 2,
-                rowGap: 1,
+                '& dt, & dd': { m: 0, py: 1, borderBottom: 1, borderColor: 'divider' },
             }}
         >
             {items.map(({ field, label }) => (
@@ -285,6 +302,57 @@ function Summary({ node, values }: RenderProps) {
                 </Box>
             ))}
         </Box>
+    );
+}
+
+const icons = {
+    person: PersonOutline,
+    mail: MailOutline,
+    shield: VerifiedUserOutlined,
+    check: TaskAltOutlined,
+};
+
+/** Card with optional icon; `collapsible` = accordion, `highlight` = tinted. Styling comes from the theme. */
+function Section({ node, children }: RenderProps) {
+    const Icon = icons[node.icon as keyof typeof icons];
+    const header = node.label && (
+        <CardHeader
+            avatar={
+                Icon && (
+                    <Avatar variant="rounded">
+                        <Icon />
+                    </Avatar>
+                )
+            }
+            title={node.label}
+            sx={node.collapsible ? { p: 0 } : undefined}
+        />
+    );
+    const body = (
+        <Grid container spacing={2}>
+            {children}
+        </Grid>
+    );
+    if (node.collapsible)
+        return (
+            <Accordion defaultExpanded component="section">
+                <AccordionSummary expandIcon={<ExpandMore />}>{header}</AccordionSummary>
+                <AccordionDetails>{body}</AccordionDetails>
+            </Accordion>
+        );
+    return (
+        <Card
+            component="section"
+            aria-label={node.label}
+            sx={
+                node.variant === 'highlight'
+                    ? (t) => ({ bgcolor: alpha(t.palette.primary.main, 0.065) })
+                    : undefined
+            }
+        >
+            {header}
+            <CardContent sx={{ pt: node.label ? 0 : undefined }}>{body}</CardContent>
+        </Card>
     );
 }
 
@@ -348,20 +416,7 @@ function Text({ node, values, as }: RenderProps & { as: 'heading' | 'paragraph' 
  * TypeScript fails when a catalogue type has no renderer. Screens never import React code.
  */
 export const registry: Readonly<Record<ComponentType, Renderer>> = {
-    section: ({ node, children }) => (
-        <Card variant="outlined" component="section" aria-label={node.label}>
-            <CardContent>
-                {node.label && (
-                    <Typography variant="h6" component="h2" gutterBottom>
-                        {node.label}
-                    </Typography>
-                )}
-                <Grid container spacing={2}>
-                    {children}
-                </Grid>
-            </CardContent>
-        </Card>
-    ),
+    section: (p) => <Section {...p} />,
     group: ({ children }) => (
         <Grid container spacing={2}>
             {children}
@@ -371,6 +426,20 @@ export const registry: Readonly<Record<ComponentType, Renderer>> = {
     paragraph: (p) => <Text {...p} as="paragraph" />,
     alert: (p) => <Text {...p} as="alert" />,
     divider: () => <Divider />,
+    stat: ({ node, values }) => {
+        const text = str(node.text) ?? '';
+        const empty = fieldsRead(text).some((f) => values[f] == null || values[f] === '');
+        return (
+            <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
+                <Typography variant="body2" color="text.secondary">
+                    {node.label}
+                </Typography>
+                <Typography variant="h5" component="p" role="status">
+                    {empty ? (str(node.empty) ?? '—') : fill(text, values)}
+                </Typography>
+            </Box>
+        );
+    },
     'product-list': (p) => <ProductList {...p} />,
     summary: (p) => <Summary {...p} />,
     text: (p) => <InputField {...p} type="text" />,

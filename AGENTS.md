@@ -23,6 +23,8 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 | screen      | components + actions + validations; `code` (e.g. A102) is the business screen number         | `config/screens/<id>/screen.json`            |
 | level       | `product` (default, /<tenant>/<product>/<screen>) or `tenant` (/<tenant>, before a product)  | screen `level`                               |
 | tenant home | tenant-level screen at /<tenant> (A100 product selection); inherited by sub-tenants          | tenant `home`                                |
+| section     | shared section used by many screens with `{ "use": "<id>" }`; keys next to `use` win         | `config/sections/<id>.json`                  |
+| flow        | progress bar steps (labels → screens); a screen sets `flow`; does NOT decide next screen     | `config/flows/<id>.json`                     |
 | override    | change for one scope; file name = scope                                                      | `config/screens/<id>/overrides/<scope>.json` |
 | scope order | common → product → tenant → tenant.product → sub-tenant → sub-tenant.product                 | later wins                                   |
 | rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product $role` | everywhere                                   |
@@ -37,16 +39,17 @@ No fixed steps exist. Screen order = actions' `next` rules. `@back` = previous s
 
 ## Decide where a change goes
 
-| The change applies to           | File                                                           |
-| ------------------------------- | -------------------------------------------------------------- |
-| everyone                        | `config/screens/<screen>/screen.json`                          |
-| one product                     | `overrides/<product>.json`                                     |
-| one tenant and its sub-tenants  | `overrides/<tenant>.json`                                      |
-| one tenant, one product         | `overrides/<tenant>.<product>.json`                            |
-| one sub-tenant                  | `overrides/<sub-tenant>.json` or `<sub-tenant>.<product>.json` |
-| which products a tenant sells   | `config/offerings/<tenant>.json` (own file for a sub-tenant)   |
-| the menu                        | `config/menu.json` (`when` rule; `$permissions` available)     |
-| a new tenant / product / screen | `pnpm new:tenant`, `pnpm new:product`, `pnpm new:screen`       |
+| The change applies to           | File                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------- |
+| everyone                        | `config/screens/<screen>/screen.json`                                                   |
+| a part repeated on many screens | `config/sections/<id>.json`, then `{ "use": "<id>" }`                                   |
+| one product                     | `overrides/<product>.json`                                                              |
+| one tenant and its sub-tenants  | `overrides/<tenant>.json`                                                               |
+| one tenant, one product         | `overrides/<tenant>.<product>.json`                                                     |
+| one sub-tenant                  | `overrides/<sub-tenant>.json` or `<sub-tenant>.<product>.json`                          |
+| which products a tenant sells   | `config/offerings/<tenant>.json` (own file for a sub-tenant)                            |
+| the menu                        | `config/menu.json` (`when` rule; `$permissions` available)                              |
+| a new tenant / product / screen | `pnpm new:tenant`, `pnpm new:product`, `pnpm new:screen` (`--from <screen>` copies one) |
 
 Prefer: edit an override → add an override → add a screen → code (only if config can't express it).
 

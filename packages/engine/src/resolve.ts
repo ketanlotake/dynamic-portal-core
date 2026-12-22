@@ -1,6 +1,6 @@
-import { applyOverride } from './merge.ts';
+import { applyOverride, expandSections, sectionsUsed } from './merge.ts';
 import { evaluate } from './rules.ts';
-import type { Action, Brand, MenuEntry, Offering, Product, Screen, Tenant } from './schema.ts';
+import type { Action, Brand, Component, MenuEntry, Offering, Product, Screen, Tenant } from './schema.ts';
 import {
     contextOf,
     inherit,
@@ -85,16 +85,39 @@ export async function resolveScreen(
     scope: Scope,
     screenId: string,
 ): Promise<Resolved | undefined> {
-    const [base, existing] = await Promise.all([source.screen(screenId), source.overrideScopes(screenId)]);
+    const [file, existing] = await Promise.all([source.screen(screenId), source.overrideScopes(screenId)]);
     // A screen opens only at its own level: tenant screens without a product, product screens with one.
-    if (!base || (base.level === 'tenant') !== !scope.product) return undefined;
+    if (!file || (file.level === 'tenant') !== !scope.product) return undefined;
     const applied = overrideScopes(scope).filter((s) => existing.includes(s));
-    const overrides = await Promise.all(applied.map((s) => source.override(screenId, s)));
-    let screen = base;
+    const [overrides, sections, flow] = await Promise.all([
+        Promise.all(applied.map((s) => source.override(screenId, s))),
+        readSections(source, file.components),
+        file.flow ? source.flow(file.flow) : undefined,
+    ]);
+    if (file.flow && !flow) throw new Error(`${screenId}: flow "${file.flow}" not found (config/flows/)`);
+    const current = flow ? flow.steps.findIndex((s) => s.screens.includes(screenId)) + 1 : 0;
+    let screen: Screen = {
+        ...file,
+        components: expandSections(file.components, sections),
+        progress: flow && current ? { steps: flow.steps.map((s) => s.label), current } : file.progress,
+    };
     overrides.forEach((o, i) => {
         if (o) screen = applyOverride(screen, o, `${screenId}/overrides/${applied[i]}.json`);
     });
     return evaluate(screen.available, contextOf(scope), true) ? { screen, applied } : undefined;
+}
+
+/** The shared sections a screen uses, each read once, following sections that use others. */
+async function readSections(source: ConfigSource, components: readonly Component[]) {
+    const found = new Map<string, Component>();
+    for (let ids = sectionsUsed(components); ids.length;) {
+        const read = await Promise.all(ids.map((id) => source.section(id)));
+        read.forEach((s, i) => s && found.set(ids[i]!, s));
+        ids = sectionsUsed(read.flatMap((s) => (s ? [s] : []))).filter(
+            (id) => !found.has(id) && !ids.includes(id),
+        );
+    }
+    return found;
 }
 
 export type MenuItem = Readonly<{ id: string; label: string; order: number; group?: string }>;

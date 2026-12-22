@@ -1,7 +1,7 @@
 import { forbidden, notFound, redirect } from 'next/navigation';
 import { buildMenu, contextOf } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
-import { config, openScreen } from '@/server/access.ts';
+import { config, openScreen, portalName } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
 
 type Props = {
@@ -32,6 +32,9 @@ export default async function ScreenPage({ params, searchParams }: Props) {
 
     return (
         <Shell
+            portal={portalName}
+            user={workspace.scope.role}
+            focused={screen.layout === 'focused'}
             brand={workspace.brand}
             tenant={tenant}
             product={workspace.product}

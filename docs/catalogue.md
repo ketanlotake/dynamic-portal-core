@@ -34,6 +34,13 @@ Every component in a screen or override uses one of these types. `pnpm check:con
 
 A titled card that groups components in a responsive grid. Takes `children`.
 
+| Property | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `icon` | `"person" \| "mail" \| "shield" \| "check"` |  | Icon before the title. |
+| `collapsible` | `boolean` |  | The title opens and closes the card. |
+| `variant` | `"plain" \| "highlight"` |  | highlight: tinted card for a key figure. |
+| `area` | `"main" \| "aside"` |  | Top-level only. aside: side panel on the right (below the form on phones). |
+
 ### `group`
 
 An untitled grid row of components (no card). Takes `children`.
@@ -64,6 +71,15 @@ A coloured message box.
 ### `divider`
 
 A horizontal line.
+
+### `stat`
+
+A key figure: small `label` above a large value, e.g. the premium.
+
+| Property | Type | Required | Meaning |
+| --- | --- | --- | --- |
+| `text` | `string` | yes | `{{field}}` is replaced by a value: form data, saved data, or $tenant / $product. |
+| `empty` | `string` |  | Shown while a `{{field}}` in text is empty. |
 
 ### `product-list`
 

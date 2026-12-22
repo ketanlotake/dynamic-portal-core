@@ -74,6 +74,8 @@ const baseScreens = new Map<string, Screen>();
 for (const id of screenIds) {
     const screen = await safely(`screens/${id}/screen.json`, () => source.screen(id));
     if (screen) baseScreens.set(id, screen);
+    if (screen?.flow && !(await source.flow(screen.flow))?.steps.some((s) => s.screens.includes(id)))
+        add(`screens/${id}: add "${id}" to a step of config/flows/${screen.flow}.json`);
 }
 const codes = [...baseScreens.values()].flatMap((s) => (s.code ? [s.code] : []));
 for (const dup of new Set(codes.filter((c, i) => codes.indexOf(c) !== i)))
@@ -122,8 +124,11 @@ function checkScreen(screen: Screen, where: string) {
             .filter(isInput)
             .map((c) => c.id),
     );
+    const topLevel = new Set(screen.components);
     for (const c of walk(screen.components)) {
         for (const p of checkComponent(c)) add(`${where}: ${p}`);
+        if (c.area !== undefined && !topLevel.has(c))
+            add(`${where}: "${c.id}" area only works on top-level sections`);
         for (const e of c.on?.change ?? []) {
             if ('set' in e && !inputIds.has(e.set)) add(`${where}: "${c.id}" sets unknown input "${e.set}"`);
             // `clear` may also name data set by the backend (e.g. a calculated result), so it is not checked.

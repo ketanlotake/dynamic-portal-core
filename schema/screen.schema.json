@@ -13,6 +13,42 @@
     "title": {
       "type": "string"
     },
+    "subtitle": {
+      "type": "string"
+    },
+    "layout": {
+      "default": "standard",
+      "type": "string",
+      "enum": [
+        "standard",
+        "focused"
+      ]
+    },
+    "flow": {
+      "type": "string"
+    },
+    "progress": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "minItems": 2,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "current": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "steps",
+        "current"
+      ],
+      "additionalProperties": false
+    },
     "level": {
       "default": "product",
       "type": "string",
@@ -269,6 +305,17 @@
       "description": "A component. `type` picks one of the catalogue entries (docs/catalogue.md).",
       "oneOf": [
         {
+          "type": "object",
+          "required": [
+            "use"
+          ],
+          "not": {
+            "required": [
+              "type"
+            ]
+          }
+        },
+        {
           "title": "section",
           "description": "A titled card that groups components in a responsive grid.",
           "type": "object",
@@ -307,6 +354,33 @@
               "items": {
                 "$ref": "#/$defs/Component"
               }
+            },
+            "icon": {
+              "description": "Icon before the title.",
+              "enum": [
+                "person",
+                "mail",
+                "shield",
+                "check"
+              ]
+            },
+            "collapsible": {
+              "description": "The title opens and closes the card.",
+              "type": "boolean"
+            },
+            "variant": {
+              "description": "highlight: tinted card for a key figure.",
+              "enum": [
+                "plain",
+                "highlight"
+              ]
+            },
+            "area": {
+              "description": "Top-level only. aside: side panel on the right (below the form on phones).",
+              "enum": [
+                "main",
+                "aside"
+              ]
             }
           },
           "required": [
@@ -538,6 +612,55 @@
           "required": [
             "id",
             "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "stat",
+          "description": "A key figure: small `label` above a large value, e.g. the premium.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "description": "Unique id in the screen. For inputs it is also the data key.",
+              "type": "string"
+            },
+            "type": {
+              "const": "stat"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "text": {
+              "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+              "type": "string"
+            },
+            "empty": {
+              "description": "Shown while a `{{field}}` in text is empty.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "text"
           ],
           "additionalProperties": false
         },

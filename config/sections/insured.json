@@ -1,0 +1,109 @@
+{
+  "id": "insured",
+  "type": "section",
+  "label": "Insured person",
+  "icon": "person",
+  "collapsible": true,
+  "children": [
+    {
+      "id": "firstName",
+      "type": "text",
+      "label": "First name",
+      "required": true,
+      "maxLength": 50,
+      "width": "half"
+    },
+    {
+      "id": "lastName",
+      "type": "text",
+      "label": "Last name",
+      "required": true,
+      "maxLength": 50,
+      "width": "half"
+    },
+    {
+      "id": "birthDate",
+      "type": "date",
+      "label": "Date of birth",
+      "required": true,
+      "width": "half",
+      "on": {
+        "change": [
+          {
+            "clear": ["premium"]
+          }
+        ]
+      }
+    },
+    {
+      "id": "age",
+      "type": "number",
+      "label": "Age",
+      "value": {
+        "ageFrom": {
+          "var": "birthDate"
+        }
+      },
+      "suffix": "years",
+      "width": "half",
+      "validations": [
+        {
+          "rule": {
+            "var": "age",
+            "gte": 18,
+            "lte": 75
+          },
+          "message": "The insured must be 18 to 75 years old"
+        }
+      ]
+    },
+    {
+      "id": "gender",
+      "type": "radio",
+      "label": "Gender",
+      "required": true,
+      "keepLabel": true,
+      "width": "half",
+      "on": {
+        "change": [
+          {
+            "clear": ["premium"]
+          }
+        ]
+      },
+      "options": [
+        {
+          "value": "F",
+          "label": "Female"
+        },
+        {
+          "value": "M",
+          "label": "Male"
+        }
+      ]
+    },
+    {
+      "id": "occupation",
+      "type": "select",
+      "label": "Occupation",
+      "required": true,
+      "keepLabel": true,
+      "width": "half",
+      "optionsFrom": {
+        "lookup": "occupations"
+      }
+    },
+    {
+      "id": "smoker",
+      "type": "checkbox",
+      "label": "Smoker",
+      "on": {
+        "change": [
+          {
+            "clear": ["premium"]
+          }
+        ]
+      }
+    }
+  ]
+}

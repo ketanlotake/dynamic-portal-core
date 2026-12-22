@@ -83,7 +83,21 @@ export const catalogue = {
         kind: 'layout',
         description: 'A titled card that groups components in a responsive grid.',
         children: true,
-        props: {},
+        props: {
+            icon: {
+                type: '"person" | "mail" | "shield" | "check"',
+                description: 'Icon before the title.',
+            },
+            collapsible: { type: 'boolean', description: 'The title opens and closes the card.' },
+            variant: {
+                type: '"plain" | "highlight"',
+                description: 'highlight: tinted card for a key figure.',
+            },
+            area: {
+                type: '"main" | "aside"',
+                description: 'Top-level only. aside: side panel on the right (below the form on phones).',
+            },
+        },
     },
     group: {
         kind: 'layout',
@@ -110,6 +124,14 @@ export const catalogue = {
         },
     },
     divider: { kind: 'display', description: 'A horizontal line.', props: {} },
+    stat: {
+        kind: 'display',
+        description: 'A key figure: small `label` above a large value, e.g. the premium.',
+        props: {
+            text: { type: 'string', description: textTemplate, required: true },
+            empty: { type: 'string', description: 'Shown while a `{{field}}` in text is empty.' },
+        },
+    },
     'product-list': {
         kind: 'display',
         description:

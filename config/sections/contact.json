@@ -1,0 +1,43 @@
+{
+  "id": "contact",
+  "type": "section",
+  "label": "Contact",
+  "icon": "mail",
+  "collapsible": true,
+  "children": [
+    {
+      "id": "email",
+      "type": "email",
+      "label": "Email",
+      "required": true,
+      "width": "half"
+    },
+    {
+      "id": "postcode",
+      "type": "text",
+      "label": "Postcode",
+      "required": true,
+      "width": "half",
+      "pattern": "^\\d{3}-\\d{4}$",
+      "patternMessage": "Format: 123-4567",
+      "help": "Address fills in automatically",
+      "on": {
+        "change": [
+          {
+            "call": "address.lookup",
+            "when": {
+              "var": "postcode",
+              "matches": "^\\d{3}-\\d{4}$"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "address",
+      "type": "text",
+      "label": "Address",
+      "required": true
+    }
+  ]
+}

@@ -1,15 +1,20 @@
 'use client';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AppBar, Box, Button, Chip, Container, Toolbar, Typography } from '@mui/material';
+import { AppBar, Avatar, Box, Button, Chip, Container, Toolbar, Typography } from '@mui/material';
 import type { Brand, MenuItem, Product } from '@portal/engine';
 import { ThemeRoot } from './ThemeRoot.tsx';
 
 /**
  * Page frame: tenant brand, menu built from screen definitions and the selected product only.
- * "Change product" returns to the tenant's product selection screen.
+ * "Change product" returns to the tenant's product selection screen. A band in the brand colour
+ * with the portal name runs along the top and bottom. Focused screens (a task) show only Home and
+ * the user instead of the menu.
  */
 export function Shell({
+    portal,
+    user,
+    focused = false,
     brand,
     tenant,
     product,
@@ -17,6 +22,12 @@ export function Shell({
     current,
     children,
 }: {
+    /** Portal name in the top and bottom bands. */
+    portal: string;
+    /** Who is signed in. */
+    user: string;
+    /** Screen `layout: "focused"`. */
+    focused?: boolean;
     brand: Brand;
     tenant: string;
     /** Selected product; undefined on tenant-level screens. */
@@ -27,7 +38,13 @@ export function Shell({
 }) {
     return (
         <ThemeRoot brand={brand}>
-            <AppBar position="static" elevation={0}>
+            <Band text={portal} top />
+            <AppBar
+                position="static"
+                elevation={0}
+                color="inherit"
+                sx={{ borderBottom: 1, borderColor: 'divider' }}
+            >
                 <Toolbar sx={{ gap: 1, flexWrap: 'wrap' }}>
                     <Typography variant="h6" component="div" sx={{ mr: 1 }}>
                         {brand.logoText ?? brand.name ?? tenant}
@@ -46,6 +63,7 @@ export function Shell({
                         sx={{ display: 'flex', gap: 1, flexGrow: 1, flexWrap: 'wrap' }}
                     >
                         {product &&
+                            !focused &&
                             menu.map((m) => (
                                 <Button
                                     key={m.id}
@@ -59,21 +77,51 @@ export function Shell({
                                 </Button>
                             ))}
                     </Box>
-                    <Box sx={{ display: 'flex', gap: 1 }}>
-                        {product && (
+                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                        {focused && product && (
+                            <Button
+                                component={Link}
+                                href={`/${tenant}/${product.id}`}
+                                color="inherit"
+                                size="small"
+                            >
+                                Home
+                            </Button>
+                        )}
+                        <Avatar
+                            aria-label={`Signed in as ${user}`}
+                            sx={{ width: 36, height: 36, fontSize: 13 }}
+                        >
+                            {user.slice(0, 2).toUpperCase()}
+                        </Avatar>
+                        {product && !focused && (
                             <Button component={Link} href={`/${tenant}`} color="inherit" size="small">
                                 Change product
                             </Button>
                         )}
-                        <Button component={Link} href="/" color="inherit" size="small">
-                            Switch tenant
-                        </Button>
+                        {!focused && (
+                            <Button component={Link} href="/" color="inherit" size="small">
+                                Switch tenant
+                            </Button>
+                        )}
                     </Box>
                 </Toolbar>
             </AppBar>
-            <Container component="main" maxWidth="md" sx={{ py: 4 }}>
+            <Container component="main" sx={{ py: 4, minHeight: '70dvh' }}>
                 {children}
             </Container>
+            <Band text={portal} />
         </ThemeRoot>
+    );
+}
+
+function Band({ text, top = false }: { text: string; top?: boolean }) {
+    return (
+        <Box
+            component={top ? 'header' : 'footer'}
+            sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', px: 3, py: 2 }}
+        >
+            <Typography variant={top ? 'h6' : 'body2'}>{text}</Typography>
+        </Box>
     );
 }

@@ -28,7 +28,8 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 1. **URL** `/<tenant>/<product>/<screen>?i=<instance>` → the product page route.
 2. **Workspace** (`engine/resolve.ts#openWorkspace`): role from the session, tenant chain
    (`delta → delta-20`), inherited brand, and the offering (own file or nearest parent's). Product not sold today → 404.
-3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json`, then the overrides that exist for this
+3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json` with each `{ "use": … }` replaced by its
+   shared section (`config/sections/`), the progress bar from its `flow`, then the overrides that exist for this
    scope, weakest first: `product → tenant → tenant.product → sub-tenant → sub-tenant.product`.
    `available` false → 404. Role without `permission` → 403.
 4. **Instance**: saved data of the work in progress, from the backend.
@@ -57,8 +58,27 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
 - **Rule** (one format everywhere): `{ "var": "age", "gte": 18, "lte": 75 }`, `all` / `any` / `not`.
   `var` reads data or context: `$tenant`, `$tenants`, `$product`, `$role`.
 - **Expression**: `{ "ageFrom": { "var": "birthDate" } }`, `add`, `sub`, `mul`, `div`, `round`, `concat`, `if`.
+- **Shared section** (`config/sections/<id>.json`): one section used by many screens with
+  `{ "use": "<id>" }`; keys next to `use` (label, icon, area, visible…) replace the section's own.
+  Overrides apply after, so a tenant override still reaches components inside a shared section.
+- **Flow** (`config/flows/<id>.json`): step labels and the screens of each step. A screen with
+  `"flow": "<id>"` gets the progress bar. It only labels progress; actions' `next` still decide the next screen.
 - **Override**: `patch` (id → properties), `add` (`into`, `after`), `remove`, `actions`, `validations`.
   Unknown ids fail the check, so a renamed component never silently breaks a tenant.
+
+## Look and feel
+
+All styling is in one place, `packages/ui/src/ThemeRoot.tsx` (`brandTheme`): colours, font and
+text styles, radius, and MUI component overrides (cards, accordions, buttons, fields). Components
+use plain MUI parts (Card, CardHeader, Accordion, Stepper, icons) and carry almost no styles, so a
+new screen looks right with config only:
+
+- Portal band top and bottom (`PORTAL_NAME`), tenant header (brand · product, user, change
+  product, switch tenant) and the menu from `menu.json`.
+- `layout: "focused"` screens (a task such as the illustration) get a slim header without the menu.
+- Screen header: large `title`, `subtitle`, business `code`, progress steps from the screen's `flow`.
+- Sections: icon, collapsible, `variant: "highlight"` and `area: "aside"` for a right-hand column;
+  `stat` shows a key figure. Buttons sit in an action bar under the form.
 
 ## Backend
 
@@ -90,7 +110,8 @@ Caching is deliberately not used (decision 0002). Instead:
 
 ## Scale
 
-- 50 screens: one folder each, owned via CODEOWNERS; adding one needs no code.
+- 50 screens: one folder each, owned via CODEOWNERS; adding one needs no code. Start from a
+  similar screen (`pnpm new:screen <id> "<Title>" --from <screen>`), `use` shared sections for repeated parts, and add the screen to its flow.
 - 36+ tenants: one file each; sub-tenants inherit, so a branch file is usually 3 lines.
 - Products: one file each; product differences are override files next to the screen.
 - New component type, rule operator, backend operation or lookup: one entry in one place (AGENTS.md).
