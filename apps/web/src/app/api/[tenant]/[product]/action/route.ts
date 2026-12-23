@@ -12,12 +12,14 @@ import {
 } from '@portal/engine';
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
+import { currentInstance, leaveCurrentInstance, setCurrentInstance } from '@/server/current.ts';
 import { denied, fail, guarded, type Params } from '@/server/http.ts';
 
 const Body = z.object({
     screen: z.string(),
     action: z.string(),
-    instance: z.string().optional(),
+    /** When the data the screen shows was saved. */
+    savedAt: z.string().optional(),
     data: z.record(z.string(), z.unknown()).default({}),
 });
 
@@ -35,10 +37,11 @@ export const POST = (request: Request, { params }: Params) =>
         if (opened.status !== 'ok') return denied(opened);
         const { workspace, screen } = opened;
 
-        let instance = body.data.instance ? await backend.getInstance(body.data.instance) : undefined;
-        if (instance && (instance.tenant !== tenant || instance.product !== product))
-            return fail(404, 'Not found');
+        let instance = await currentInstance(tenant, product);
         if (screen.needsInstance && !instance) return fail(409, 'Start from the first screen');
+        // Another tab may have changed or replaced the work: never act on data the user has not seen.
+        if (screen.needsInstance && instance?.updatedAt !== body.data.savedAt)
+            return fail(409, 'This data was changed elsewhere. Reload and try again.');
 
         const context = { ...contextOf(workspace.scope), ...instance?.data };
         const data = withComputed(screen.components, body.data.data, context);
@@ -77,5 +80,8 @@ export const POST = (request: Request, { params }: Params) =>
         else if (next && next !== screen.id) instance.history.push(screen.id);
         await backend.saveInstance(instance);
 
-        return NextResponse.json({ instance: action.fresh ? null : instance.id, next: next ?? null });
+        if (action.fresh) await leaveCurrentInstance(tenant, product);
+        else await setCurrentInstance(tenant, product, instance.id);
+
+        return NextResponse.json({ next: next ?? null });
     });

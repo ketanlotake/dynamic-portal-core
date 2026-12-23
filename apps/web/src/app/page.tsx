@@ -4,6 +4,7 @@ import { Button, Card, CardContent, Container, Stack, TextField, Typography } fr
 import { readChain } from '@portal/engine';
 import { ThemeRoot } from '@portal/ui';
 import { config } from '@/server/access.ts';
+import { leaveAllInstances } from '@/server/current.ts';
 import { ROLE_COOKIE } from '@/server/session.ts';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,7 @@ async function start(form: FormData) {
     const role = String(form.get('role') ?? '');
     const [chain, roles] = await Promise.all([readChain(config, tenant), config.roles()]);
     if (!chain.length || !roles.some((r) => r.id === role)) redirect('/');
+    await leaveAllInstances();
     (await cookies()).set(ROLE_COOKIE, role, { httpOnly: true, sameSite: 'lax', path: '/' });
     redirect(`/${tenant}`);
 }

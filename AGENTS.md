@@ -48,7 +48,7 @@ No fixed steps exist. Screen order = actions' `next` rules. `@back` = previous s
 | one tenant, one product         | `overrides/<tenant>.<product>.json`                                                     |
 | one sub-tenant                  | `overrides/<sub-tenant>.json` or `<sub-tenant>.<product>.json`                          |
 | which products a tenant sells   | `config/offerings/<tenant>.json` (own file for a sub-tenant)                            |
-| the menu                        | `config/menu.json` (`when` rule; `$permissions` available)                              |
+| the menu                        | `config/menu.json` (`when` rule, `$permissions` available; `fresh` starts new work)     |
 | a new tenant / product / screen | `pnpm new:tenant`, `pnpm new:product`, `pnpm new:screen` (`--from <screen>` copies one) |
 
 Prefer: edit an override → add an override → add a screen → code (only if config can't express it).

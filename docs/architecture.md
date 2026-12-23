@@ -25,14 +25,16 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 0. **Tenant level** `/<tenant>`: the tenant's `home` screen (A100 product selection, `level: "tenant"`),
    whose `product-list` shows the products the tenant sells today (`config/offerings/`, in that
    order, with the tenant's own names). Choosing one opens `/<tenant>/<product>`.
-1. **URL** `/<tenant>/<product>/<screen>?i=<instance>` → the product page route.
+1. **URL** `/<tenant>/<product>/<screen>` → the product page route.
 2. **Workspace** (`engine/resolve.ts#openWorkspace`): role from the session, tenant chain
    (`delta → delta-20`), inherited brand, and the offering (own file or nearest parent's). Product not sold today → 404.
 3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json` with each `{ "use": … }` replaced by its
    shared section (`config/sections/`), the progress bar from its `flow`, then the overrides that exist for this
    scope, weakest first: `product → tenant → tenant.product → sub-tenant → sub-tenant.product`.
    `available` false → 404. Role without `permission` → 403.
-4. **Instance**: saved data of the work in progress, from the backend.
+4. **Instance**: saved data of the work in progress, read from the backend for every screen. An http-only
+   cookie (one per tenant and product, `apps/web/src/server/current.ts`) says which instance; its id is
+   never in a URL, request body or response. One browser has one work in progress per tenant and product.
 5. **Render** (`ui/ScreenRenderer`): the component tree through the registry. Rules (`visible`,
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
@@ -52,7 +54,7 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
 - **Screen**: components (tree), actions, cross-field validations, permission, availability.
 - **Offering** (`config/offerings/<tenant>.json`): products a tenant sells, in order, with its own
   names and optional `from`/`until` sale dates. A sub-tenant without a file uses its parent's.
-- **Menu** (`config/menu.json`): entries `{screen, label, order, group, when}`; `when` can read
+- **Menu** (`config/menu.json`): entries `{screen, label, order, group, fresh, when}`; `fresh` starts new work; `when` can read
   `$permissions`. `check:config` fails when an entry shows where its screen does not open.
 - **Component**: `type` from the catalogue (`docs/catalogue.md`), plus rules, expressions, effects.
 - **Rule** (one format everywhere): `{ "var": "age", "gte": 18, "lte": 75 }`, `all` / `any` / `not`.

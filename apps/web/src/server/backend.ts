@@ -17,6 +17,7 @@ export type Instance = {
     history: string[];
     /** Optimistic lock: a save with an old version is rejected (409). */
     version: number;
+    updatedAt: string;
 };
 
 export class BackendError extends Error {
