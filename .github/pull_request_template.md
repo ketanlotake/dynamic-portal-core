@@ -4,7 +4,7 @@
 
 ## Type
 
-- [ ] Config only (screens, overrides, tenants, products, roles)
+- [ ] Config only (screens, overrides, tenants, products)
 - [ ] Engine / UI / portal code
 - [ ] Backend
 - [ ] Tooling / CI / docs

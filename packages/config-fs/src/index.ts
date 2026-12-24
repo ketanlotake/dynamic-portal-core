@@ -8,7 +8,6 @@ import {
     OfferingSchema,
     OverrideSchema,
     ProductSchema,
-    RolesFileSchema,
     ScreenSchema,
     TenantSchema,
     type ConfigSource,
@@ -19,7 +18,6 @@ import {
  * call (no caching, by design) and only the files a request needs, in parallel. Every file is checked by its schema and an invalid
  * file fails with its path.
  *
- *   config/roles.json
  *   config/menu.json
  *   config/tenants/<tenant>.json             main tenant (or config/tenants/<tenant>/<tenant>.json)
  *   config/tenants/<folder>/<sub-tenant>.json  sub-tenants, in their main tenant's folder
@@ -115,7 +113,6 @@ export function fileConfigSource(root: string): ConfigSource {
             return offering;
         },
         offerings: () => readAll('offerings', OfferingSchema, 'tenant'),
-        roles: async () => (await readJson(path.join(root, 'roles.json'), RolesFileSchema)) ?? [],
         menu: async () => (await readJson(path.join(root, 'menu.json'), MenuFileSchema)) ?? [],
         async screenIds() {
             const entries = await readdir(path.join(root, 'screens'), { withFileTypes: true });

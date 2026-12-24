@@ -12,7 +12,6 @@ import {
     OfferingSchema,
     OverrideSchema,
     ProductSchema,
-    RolesFileSchema,
     ScreenSchema,
     TenantSchema,
     FlowSchema,
@@ -128,7 +127,6 @@ const files: Record<string, z.ZodType> = {
     'product.schema.json': ProductSchema,
     'offering.schema.json': OfferingSchema,
     'menu.schema.json': MenuFileSchema,
-    'roles.schema.json': RolesFileSchema,
     'flow.schema.json': FlowSchema,
 };
 for (const [name, schema] of Object.entries(files))

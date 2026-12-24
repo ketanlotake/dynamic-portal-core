@@ -5,7 +5,6 @@
     { "fileMatch": ["/config/tenants/**/*.json"], "url": "./schema/tenant.schema.json" },
     { "fileMatch": ["/config/products/*.json"], "url": "./schema/product.schema.json" },
     { "fileMatch": ["/config/offerings/*.json"], "url": "./schema/offering.schema.json" },
-    { "fileMatch": ["/config/roles.json"], "url": "./schema/roles.schema.json" },
     { "fileMatch": ["/config/menu.json"], "url": "./schema/menu.schema.json" },
     { "fileMatch": ["/config/sections/*.json"], "url": "./schema/section.schema.json" },
     { "fileMatch": ["/config/flows/*.json"], "url": "./schema/flow.schema.json" }

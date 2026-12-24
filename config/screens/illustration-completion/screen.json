@@ -5,7 +5,6 @@
   "subtitle": "The illustration has been created.",
   "layout": "focused",
   "description": "Illustration number issued by the backend.",
-  "permission": "illustration:create",
   "flow": "illustration",
   "needsInstance": true,
   "components": [

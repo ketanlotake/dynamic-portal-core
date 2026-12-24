@@ -8,13 +8,11 @@ export const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'
 export const configRoot = path.join(repo, 'config');
 export const source = fileConfigSource(configRoot);
 
-export async function scopeOf(tenant: string, product: string | undefined, role?: string): Promise<Scope> {
-    const [tenants, roles] = await Promise.all([source.tenants(), source.roles()]);
+export async function scopeOf(tenant: string, product: string | undefined): Promise<Scope> {
     return {
         tenant,
         product,
-        role: role ?? roles[0]?.id ?? '',
-        tenants: tenantChain(tenants, tenant).map((t) => t.id),
+        tenants: tenantChain(await source.tenants(), tenant).map((t) => t.id),
     };
 }
 

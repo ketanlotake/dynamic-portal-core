@@ -22,24 +22,21 @@ export type Workspace = Readonly<{
     offered: readonly OfferedProduct[];
     /** Tenant-level home screen (e.g. product selection). */
     home?: string;
-    permissions: readonly string[];
 }>;
 
 /**
- * (tenant, product?, role) → workspace, or undefined when any is unknown or the tenant does not
+ * (tenant, product?) → workspace, or undefined when either is unknown or the tenant does not
  * sell the product today. Without a product it is a tenant-level workspace (before a product is
  * chosen). The only place tenant/product access is decided. Reads only this tenant's chain, its
- * offering files, the products it sells and roles.json, each once.
+ * offering files and the products it sells, each once.
  */
 export async function openWorkspace(
     source: ConfigSource,
     tenantId: string,
     productId: string | undefined,
-    roleId: string,
 ): Promise<Workspace | undefined> {
-    const [chain, roles] = await Promise.all([readChain(source, tenantId), source.roles()]);
-    const role = roles.find((r) => r.id === roleId);
-    if (chain.length === 0 || !role) return undefined;
+    const chain = await readChain(source, tenantId);
+    if (chain.length === 0) return undefined;
     const offerings = (await Promise.all(chain.map((t) => source.offering(t.id)))).filter(
         (o): o is Offering => !!o,
     );
@@ -52,12 +49,11 @@ export async function openWorkspace(
     if (productId !== undefined && !product) return undefined;
     const { brand, home } = inherit(chain);
     return {
-        scope: { tenant: tenantId, product: product?.id, role: roleId, tenants: chain.map((t) => t.id) },
+        scope: { tenant: tenantId, product: product?.id, tenants: chain.map((t) => t.id) },
         brand: { name: tenantId, ...brand },
         product,
         offered: selling,
         home,
-        permissions: role.permissions,
     };
 }
 
@@ -124,20 +120,16 @@ export type MenuItem = Readonly<{ id: string; label: string; order: number; grou
 
 /**
  * Menu = the entries of config/menu.json whose `when` matches this workspace. One file read; no
- * screen is resolved (check:config proves each shown entry opens for that scope and role).
+ * screen is resolved (check:config proves each shown entry opens for that scope).
  */
 export async function buildMenu(source: ConfigSource, workspace: Workspace): Promise<MenuItem[]> {
     const entries = await source.menu();
-    return menuFor(entries, workspace.scope, workspace.permissions);
+    return menuFor(entries, workspace.scope);
 }
 
 /** Pure part of buildMenu, shared with check:config. */
-export function menuFor(
-    entries: readonly MenuEntry[],
-    scope: Scope,
-    permissions: readonly string[],
-): MenuItem[] {
-    const context = { ...contextOf(scope), $permissions: permissions };
+export function menuFor(entries: readonly MenuEntry[], scope: Scope): MenuItem[] {
+    const context = contextOf(scope);
     return entries
         .filter((e) => evaluate(e.when, context, true))
         .map((e) => ({ id: e.screen, label: e.label, order: e.order, group: e.group, fresh: e.fresh }))

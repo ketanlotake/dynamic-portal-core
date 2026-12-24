@@ -39,7 +39,7 @@ export type ScreenRendererProps = {
     api: string;
     /** `/<tenant>/<product>` */
     base: string;
-    /** Rule context ($tenant, $product, $role…). Never sent back. */
+    /** Rule context ($tenant, $product…). Never sent back. */
     context: Values;
     /** Saved data of the instance. */
     saved: Values;

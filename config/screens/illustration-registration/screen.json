@@ -5,7 +5,6 @@
   "subtitle": "Enter the information needed to create an insurance illustration.",
   "layout": "focused",
   "description": "Insured person, contact and product plan; calculates the premium. Plan fields come from product overrides.",
-  "permission": "illustration:create",
   "flow": "illustration",
   "components": [
     {

@@ -1,4 +1,4 @@
-import { forbidden, notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { contextOf } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
 import { openScreen, portalName } from '@/server/access.ts';
@@ -12,8 +12,6 @@ type Props = { params: Promise<{ tenant: string }> };
 export default async function TenantPage({ params }: Props) {
     const { tenant } = await params;
     const opened = await openScreen(tenant, undefined);
-    if (opened.status === 'signed-out') redirect('/');
-    if (opened.status === 'forbidden') forbidden();
     if (opened.status !== 'ok') notFound();
     const { workspace, screen } = opened;
 
@@ -24,7 +22,6 @@ export default async function TenantPage({ params }: Props) {
     return (
         <Shell
             portal={portalName}
-            user={workspace.scope.role}
             focused={screen.layout === 'focused'}
             brand={workspace.brand}
             tenant={tenant}

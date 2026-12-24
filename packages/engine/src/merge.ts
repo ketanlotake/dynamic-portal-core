@@ -90,7 +90,6 @@ export function applyOverride(screen: Screen, override: Override, source: string
     return {
         ...screen,
         title: override.title ?? screen.title,
-        permission: override.permission ?? screen.permission,
         available: override.available ?? screen.available,
         components,
         actions,

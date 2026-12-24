@@ -1,19 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { startTransition, type ReactNode } from 'react';
-import { AppBar, Avatar, Box, Button, Chip, Container, Toolbar, Typography } from '@mui/material';
+import { AppBar, Box, Button, Chip, Container, Toolbar, Typography } from '@mui/material';
 import type { Brand, MenuItem, Product } from '@portal/engine';
 import { ThemeRoot } from './ThemeRoot.tsx';
 
 /**
  * Page frame: tenant brand, menu built from screen definitions and the selected product only.
  * "Change product" returns to the tenant's product selection screen. A band in the brand colour
- * with the portal name runs along the top and bottom. Focused screens (a task) show only Home and
- * the user instead of the menu.
+ * with the portal name runs along the top and bottom. Focused screens (a task) show only Home
+ * instead of the menu.
  */
 export function Shell({
     portal,
-    user,
     focused = false,
     brand,
     tenant,
@@ -25,8 +24,6 @@ export function Shell({
 }: {
     /** Portal name in the top and bottom bands. */
     portal: string;
-    /** Who is signed in. */
-    user: string;
     /** Screen `layout: "focused"`. */
     focused?: boolean;
     brand: Brand;
@@ -92,20 +89,9 @@ export function Shell({
                                 Home
                             </Button>
                         )}
-                        <Avatar
-                            aria-label={`Signed in as ${user}`}
-                            sx={{ width: 36, height: 36, fontSize: 13 }}
-                        >
-                            {user.slice(0, 2).toUpperCase()}
-                        </Avatar>
                         {product && !focused && (
                             <Button component={Link} href={`/${tenant}`} color="inherit" size="small">
                                 Change product
-                            </Button>
-                        )}
-                        {!focused && (
-                            <Button component={Link} href="/" color="inherit" size="small">
-                                Switch tenant
                             </Button>
                         )}
                     </Box>

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { walk } from '@portal/engine';
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
-import { denied, fail, guarded, type Params } from '@/server/http.ts';
+import { fail, guarded, type Params } from '@/server/http.ts';
 
 /**
  * Options for a component's `optionsFrom`. Only lookups the resolved screen declares are served;
@@ -15,7 +15,7 @@ export const GET = (request: Request, { params }: Params) =>
         const { screen: screenId, component: componentId, ...rest } = query;
         if (!screenId || !componentId) return fail(400, 'screen and component are required');
         const opened = await openScreen(tenant, product, screenId);
-        if (opened.status !== 'ok') return denied(opened);
+        if (opened.status !== 'ok') return fail(404, 'Screen not found');
 
         const component = walk(opened.screen.components).find((c) => c.id === componentId);
         if (!component?.optionsFrom) return fail(404, 'No lookup on this component');

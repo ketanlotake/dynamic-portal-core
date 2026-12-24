@@ -4,7 +4,7 @@ import { contextOf, walk } from '@portal/engine';
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
 import { currentInstance } from '@/server/current.ts';
-import { denied, fail, guarded, type Params } from '@/server/http.ts';
+import { fail, guarded, type Params } from '@/server/http.ts';
 
 const Body = z.object({
     screen: z.string(),
@@ -23,7 +23,7 @@ export const POST = (request: Request, { params }: Params) =>
         const body = Body.safeParse(await request.json().catch(() => null));
         if (!body.success) return fail(400, 'Invalid request');
         const opened = await openScreen(tenant, product, body.data.screen);
-        if (opened.status !== 'ok') return denied(opened);
+        if (opened.status !== 'ok') return fail(404, 'Screen not found');
 
         const component = walk(opened.screen.components).find((c) => c.id === body.data.component);
         const declared = component?.on?.change?.some((e) => 'call' in e && e.call === body.data.operation);
