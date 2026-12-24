@@ -25,35 +25,35 @@ class IllustrationOperations {
     }
 
     /** illustration.calculate → { premium } */
-    @Bean
-    Operation illustrationCalculate() {
-        return operation("illustration.calculate", r -> Map.of("premium", premium(r)));
+    @Bean("illustration.calculate")
+    Operation calculate() {
+        return r -> Map.of("premium", premium(r));
     }
 
     /** illustration.submit → { illustrationNumber, validUntil, premium } (recalculated, never trusted from the browser). */
-    @Bean
-    Operation illustrationSubmit() {
-        return operation("illustration.submit", r -> {
+    @Bean("illustration.submit")
+    Operation submit() {
+        return r -> {
             String number = "IL-%s-%s-%06d".formatted(
                     r.tenant().toUpperCase(), r.product().toUpperCase(), sequence.incrementAndGet());
             return Map.of(
                     "illustrationNumber", number,
                     "validUntil", LocalDate.now().plusDays(30).toString(),
                     "premium", premium(r));
-        });
+        };
     }
 
     /** address.lookup → { address } for a postcode (sample data). */
-    @Bean
+    @Bean("address.lookup")
     Operation addressLookup() {
         Map<String, String> addresses = Map.of(
                 "100-0001", "Chiyoda, Chiyoda-ku, Tokyo",
                 "530-0001", "Umeda, Kita-ku, Osaka",
                 "060-0001", "Kita 1-jo Nishi, Chuo-ku, Sapporo");
-        return operation("address.lookup", r -> {
+        return r -> {
             String address = addresses.get(r.text("postcode"));
             return address == null ? Map.of() : Map.of("address", address);
-        });
+        };
     }
 
     private Number premium(OperationRequest r) {
@@ -70,17 +70,5 @@ class IllustrationOperations {
         } catch (DateTimeParseException | NullPointerException e) {
             throw ApiException.badRequest("Date of birth is required");
         }
-    }
-
-    private static Operation operation(String name, Function<OperationRequest, Map<String, Object>> body) {
-        return new Operation() {
-            public String name() {
-                return name;
-            }
-
-            public Map<String, Object> run(OperationRequest request) {
-                return body.apply(request);
-            }
-        };
     }
 }

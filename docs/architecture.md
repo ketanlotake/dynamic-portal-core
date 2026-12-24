@@ -31,7 +31,9 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json` with each `{ "use": … }` replaced by its
    shared section (`config/sections/`), the progress bar from its `flow`, then the overrides that exist for this
    scope, weakest first: `product → tenant → tenant.product → sub-tenant → sub-tenant.product`.
-   `available` false → 404.
+   `available` false → 404. The result is a tree of ids (`rootIds`, `childIds`) plus one map
+   `nodes` from id to component (`engine/tree.ts`), so an override, an endpoint or the renderer finds
+   any component directly by id. The JSON files stay nested.
 4. **Instance**: saved data of the work in progress, read from the backend for every screen. An http-only
    cookie (one per tenant and product, `apps/web/src/server/current.ts`) says which instance; its id is
    never in a URL, request body or response. One browser has one work in progress per tenant and product.
@@ -39,12 +41,13 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
    through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called.
-7. **Lookups**: `optionsFrom` loads options through `GET /api/<t>/<p>/lookup`; tenant and product
+7. **Lookups**: options of visible fields come with the page. When a parameter changes, `optionsFrom` loads them again through `GET /api/<t>/<p>/lookup`; tenant and product
    come from the URL, never from the browser's parameters.
 8. **Action**: browser validates, asks for confirmation if configured, posts to
    `POST /api/<t>/<p>/action`. The server repeats everything: access → action visible/enabled →
-   computed values → validation → save visible values (hidden ones are dropped) → backend operation
-   → first matching `next` rule → save with optimistic lock.
+   computed values → validation → backend operation → first matching `next` rule → save the visible
+   values (hidden ones are dropped) and the results in one call, with optimistic lock. A `final` action
+   finishes the work: its data is locked, and from then on only its next screen shows it.
 9. Browser goes to the next screen (`@back` = previous one; `fresh` = start a new instance) or stays.
 
 There is no fixed list of steps anywhere. The order of screens is only what actions' `next` say.

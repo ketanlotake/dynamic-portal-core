@@ -1,7 +1,7 @@
 import 'server-only';
 import path from 'node:path';
 import { fileConfigSource } from '@portal/config-fs';
-import { openWorkspace, resolveScreen, type Screen, type Workspace } from '@portal/engine';
+import { openWorkspace, resolveScreen, type ResolvedScreen, type Workspace } from '@portal/engine';
 
 /** Configuration, read fresh on every request. PORTAL_CONFIG_DIR overrides the default <repo>/config. */
 export const config = fileConfigSource(
@@ -11,24 +11,19 @@ export const config = fileConfigSource(
 /** Portal name in the top and bottom bands of every page. */
 export const portalName = process.env.PORTAL_NAME ?? 'Insurance.';
 
-export type Opened =
-    { status: 'ok'; workspace: Workspace; screen: Screen; applied: string[] } | { status: 'not-found' };
-
 /**
- * The one access check used by the pages and every endpoint:
- * tenant offers product → screen exists at this level and is available.
- * Without a product it opens the tenant-level home (product selection).
+ * The one access check used by the pages and every endpoint: the tenant sells the product, and the
+ * screen exists at this level and is available. Without a screen it opens the home screen; without
+ * a product, the tenant's home (product selection). undefined = answer 404.
  */
 export async function openScreen(
     tenant: string,
-    product: string | undefined,
+    product?: string,
     screenId?: string,
-): Promise<Opened> {
+): Promise<{ workspace: Workspace; screen: ResolvedScreen } | undefined> {
     const workspace = await openWorkspace(config, tenant, product);
-    if (!workspace) return { status: 'not-found' };
-    const id = screenId ?? (workspace.product ? workspace.product.home : workspace.home);
-    if (!id) return { status: 'not-found' };
+    const id = screenId ?? (product ? workspace?.product?.home : workspace?.home);
+    if (!workspace || !id) return undefined;
     const resolved = await resolveScreen(config, workspace.scope, id);
-    if (!resolved) return { status: 'not-found' };
-    return { status: 'ok', workspace, ...resolved };
+    return resolved && { workspace, screen: resolved.screen };
 }

@@ -4,53 +4,40 @@
  * Shows what that tenant and product get, without running the app: tenant chain, brand, every
  * screen with its override files and where each action goes; with a screen, its final JSON.
  */
-import {
-    contextOf,
-    evaluate,
-    inherit,
-    menuFor,
-    offered,
-    resolveScreen,
-    tenantChain,
-    today,
-} from '@portal/engine';
-import { args, fail, scopeOf, source } from './lib.ts';
+import { menuFor, contextOf, evaluate, openWorkspace, resolveScreen } from '@portal/engine';
+import { args, fail, source } from './lib.ts';
 
 const { positional } = args();
 const [tenant, productArg, screenId] = positional;
 if (!tenant) fail('Usage: pnpm explain <tenant> [product|-] [screen]');
 const product = productArg === '-' ? undefined : productArg;
 
-const [tenants, products, offerings, menuEntries] = await Promise.all([
-    source.tenants(),
-    source.products(),
-    source.offerings(),
-    source.menu(),
-]);
-const chain = tenantChain(tenants, tenant);
-if (!chain.length) fail(`Unknown tenant "${tenant}".`);
-const { brand } = inherit(chain);
-const selling = offered(chain, offerings, products, today());
-const sells = selling.map((p) => p.id).join(', ');
-if (product && !selling.some((p) => p.id === product))
-    fail(`Tenant "${tenant}" does not sell "${product}" today. It sells: ${sells}`);
-const scope = await scopeOf(tenant, product);
-const menu = product ? menuFor(menuEntries, scope) : [];
+const workspace = await openWorkspace(source, tenant, product);
+if (!workspace) {
+    const sells = (await openWorkspace(source, tenant, undefined))?.offered.map((p) => p.id);
+    fail(
+        sells
+            ? `Tenant "${tenant}" does not sell "${product}" today. It sells: ${sells.join(', ')}`
+            : `Unknown tenant "${tenant}".`,
+    );
+}
+const { scope, brand, offered } = workspace;
+const menu = product ? menuFor(await source.menu(), scope) : [];
 
-console.log(`Tenant chain: ${chain.map((t) => t.id).join(' → ')}`);
+console.log(`Tenant chain: ${scope.tenants.join(' → ')}`);
 console.log(`Brand:        ${JSON.stringify(brand)}`);
+console.log(`Product:      ${workspace.product?.name ?? '(none: tenant level)'}`);
 console.log(
-    `Product:      ${product ? selling.find((p) => p.id === product)?.name : '(none: tenant level)'}`,
-);
-console.log(
-    `Sells today:  ${selling.map((p) => `${p.id} "${p.name}"${p.until ? ` until ${p.until}` : ''}`).join(', ')}\n`,
+    `Sells today:  ${offered.map((p) => `${p.id} "${p.name}"${p.until ? ` until ${p.until}` : ''}`).join(', ')}\n`,
 );
 
 if (screenId) {
     const resolved = await resolveScreen(source, scope, screenId);
     if (!resolved) fail(`Screen "${screenId}" does not exist or is not available here.`);
     console.log(`Overrides applied: ${resolved.applied.join(' → ') || 'none'}\n`);
-    console.log(JSON.stringify(resolved.screen, null, 2));
+    console.log(
+        JSON.stringify({ ...resolved.screen, nodes: Object.fromEntries(resolved.screen.nodes) }, null, 2),
+    );
 } else {
     for (const id of await source.screenIds()) {
         const resolved = await resolveScreen(source, scope, id);

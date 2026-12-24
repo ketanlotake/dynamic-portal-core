@@ -6,8 +6,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,21 +30,21 @@ class InstanceController {
         this.repository = repository;
     }
 
-    record CreateRequest(@NotBlank @Pattern(regexp = ID) String tenant, @NotBlank @Pattern(regexp = ID) String product) {}
+    record CreateRequest(
+            @NotBlank @Pattern(regexp = ID) String tenant,
+            @NotBlank @Pattern(regexp = ID) String product,
+            @NotNull Map<String, Object> data,
+            @NotNull List<String> history,
+            String finalScreen) {}
 
-    record SaveRequest(@NotNull Map<String, Object> data, @NotNull List<String> history, long version) {}
+    record SaveRequest(
+            @NotNull Map<String, Object> data, @NotNull List<String> history, String finalScreen, long version) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    Instance create(@Valid @RequestBody CreateRequest request) {
+    Instance create(@Valid @RequestBody CreateRequest r) {
         return repository.insert(new Instance(
-                UUID.randomUUID().toString(),
-                request.tenant(),
-                request.product(),
-                new LinkedHashMap<>(),
-                new ArrayList<>(),
-                0,
-                Instant.now()));
+                UUID.randomUUID().toString(), r.tenant(), r.product(), r.data(), r.history(), r.finalScreen(), 0, Instant.now()));
     }
 
     @GetMapping("/{id}")
@@ -55,18 +53,13 @@ class InstanceController {
     }
 
     @PutMapping("/{id}")
-    Instance save(@PathVariable String id, @Valid @RequestBody SaveRequest request) {
+    Instance save(@PathVariable String id, @Valid @RequestBody SaveRequest r) {
         Instance current = get(id);
+        if (current.finalScreen() != null) throw ApiException.conflict("This work is finished and can no longer be changed.");
         Instance next = new Instance(
-                id,
-                current.tenant(),
-                current.product(),
-                new LinkedHashMap<>(request.data()),
-                new ArrayList<>(request.history()),
-                request.version() + 1,
-                Instant.now());
-        return repository
-                .update(next, request.version())
-                .orElseThrow(() -> ApiException.conflict("This data was changed elsewhere. Reload and try again."));
+                id, current.tenant(), current.product(), r.data(), r.history(), r.finalScreen(), r.version() + 1, Instant.now());
+        if (!repository.update(next, r.version()))
+            throw ApiException.conflict("This data was changed elsewhere. Reload and try again.");
+        return next;
     }
 }

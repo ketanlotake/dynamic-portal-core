@@ -7,7 +7,7 @@ import type { Brand } from '@portal/engine';
  * Tenant brand (inherited down sub-tenants) → one MUI theme. All styling lives here, as defaults
  * and component overrides, so components and screens carry no styles of their own.
  */
-export function brandTheme(brand: Brand) {
+function brandTheme(brand: Brand) {
     const primary = brand.primary ?? '#2453a6';
     const tint = alpha(primary, 0.08);
     return createTheme({

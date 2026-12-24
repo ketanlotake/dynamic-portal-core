@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 /** Input of an operation: who asks and the current data. */
-public record OperationRequest(String tenant, String product, String instanceId, Map<String, Object> data) {
+public record OperationRequest(String tenant, String product, Map<String, Object> data) {
 
     public String text(String key) {
         Object value = data.get(key);

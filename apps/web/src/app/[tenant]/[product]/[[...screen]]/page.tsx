@@ -1,8 +1,9 @@
 import { notFound, redirect } from 'next/navigation';
-import { buildMenu, contextOf } from '@portal/engine';
+import { contextOf, menuFor } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
 import { config, openScreen, portalName } from '@/server/access.ts';
-import { currentInstance, leaveCurrentInstance } from '@/server/current.ts';
+import { currentInstance, instanceFor, leaveCurrentInstance } from '@/server/current.ts';
+import { pageOptions } from '@/server/options.ts';
 
 type Props = {
     params: Promise<{ tenant: string; product: string; screen?: string[] }>;
@@ -16,15 +17,20 @@ export default async function ScreenPage({ params }: Props) {
     const { tenant, product, screen: segments } = await params;
     if (segments && segments.length > 1) notFound();
 
-    const opened = await openScreen(tenant, product, segments?.[0]);
-    if (opened.status !== 'ok') notFound();
-    const { workspace, screen } = opened;
-
-    const [instance, menu] = await Promise.all([
+    const [opened, current, menu] = await Promise.all([
+        openScreen(tenant, product, segments?.[0]),
         currentInstance(tenant, product),
-        buildMenu(config, workspace),
+        config.menu(),
     ]);
+    if (!opened) notFound();
+    const { workspace, screen } = opened;
+    const instance = instanceFor(screen, current);
     if (screen.needsInstance && !instance) redirect(`/${tenant}/${product}`);
+    if (instance?.finalScreen && instance.finalScreen !== screen.id)
+        redirect(`/${tenant}/${product}/${instance.finalScreen}`);
+
+    const context = contextOf(workspace.scope);
+    const options = await pageOptions(screen, { ...context, ...instance?.data }, { tenant, product });
 
     /** A menu entry with `fresh`: leave the work in progress, then open the screen. */
     async function openFresh(screenId: string) {
@@ -40,16 +46,17 @@ export default async function ScreenPage({ params }: Props) {
             brand={workspace.brand}
             tenant={tenant}
             product={workspace.product}
-            menu={menu}
+            menu={menuFor(menu, workspace.scope)}
             openFresh={openFresh}
             current={screen.id}
         >
             <ScreenRenderer
-                key={`${screen.id}:${instance?.updatedAt ?? 'new'}`}
+                key={screen.id}
                 screen={screen}
                 api={`/api/${tenant}/${product}`}
                 base={`/${tenant}/${product}`}
-                context={contextOf(workspace.scope)}
+                context={context}
+                options={options}
                 saved={instance?.data ?? {}}
                 savedAt={instance?.updatedAt}
             />

@@ -1,21 +1,10 @@
-import type { Brand, Offering, Product, Tenant } from './schema.ts';
+import type { Brand, Offering, Product, Tenant } from './schema/tenant.ts';
 
 /**
  * Where the user is. `tenants` is the root-first chain, e.g. ['parent', 'parent-01'].
  * `product` is undefined on tenant-level screens (before a product is chosen).
  */
 export type Scope = Readonly<{ tenant: string; product?: string; tenants: readonly string[] }>;
-
-/** Root-first chain of a tenant. Empty when unknown. Fails on a parent loop. */
-export function tenantChain(tenants: readonly Tenant[], id: string): Tenant[] {
-    const byId = new Map(tenants.map((t) => [t.id, t]));
-    const chain: Tenant[] = [];
-    for (let t = byId.get(id); t; t = t.parent ? byId.get(t.parent) : undefined) {
-        if (chain.includes(t)) throw new Error(`Tenant parent loop at "${t.id}"`);
-        chain.unshift(t);
-    }
-    return chain;
-}
 
 /** Brand and home inherited down the chain; each level overrides only what it sets. */
 export function inherit(chain: readonly Tenant[]): { brand: Brand; home?: string } {

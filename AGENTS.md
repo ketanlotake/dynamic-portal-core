@@ -29,7 +29,7 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 | rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product`       | everywhere                                   |
 | expression  | computed value: `var add sub mul div round concat ageFrom if`                                | `default`, `value`, `set.to`, lookup params  |
 | effect      | on change: `set`, `clear`, `call` (backend operation)                                        | component `on.change`                        |
-| action      | button: `kind` submit/reset, `validate`, `confirm`, `operation`, `next`, `fresh`             | screen `actions`                             |
+| action      | button: `kind` submit/reset, `validate`, `confirm`, `operation`, `next`, `fresh`, `final`    | screen `actions`                             |
 | operation   | named backend logic (Spring bean)                                                            | `backend/.../Operation` beans                |
 | lookup      | named backend option list (Spring bean)                                                      | `backend/.../Lookup` beans                   |
 | instance    | data of one piece of work in progress (backend)                                              | `/api/v1/instances`                          |
@@ -54,15 +54,15 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 
 ## Change code only for a new capability
 
-| Need             | Change                                                                                                                                                |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| component type   | `packages/engine/src/catalogue.ts` + `packages/ui/src/registry.tsx` (+ `fields.ts` validator for inputs); TypeScript forces all; then `pnpm generate` |
-| rule operator    | `engine/src/schema.ts` (Condition) + `engine/src/rules.ts`                                                                                            |
-| expression       | `engine/src/schema.ts` (Expr) + `engine/src/expressions.ts`                                                                                           |
-| backend logic    | a Spring bean implementing `Operation`; refer to it by name                                                                                           |
-| option list      | a Spring bean implementing `Lookup`; refer to it with `optionsFrom`                                                                                   |
-| config from a DB | implement `ConfigSource` (`engine/src/source.ts`)                                                                                                     |
-| real sign-in     | check it in `openScreen` (`apps/web/src/server/access.ts`), which every page and endpoint calls                                                       |
+| Need             | Change                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| component type   | `packages/engine/src/catalogue.ts` + `packages/ui/src/registry.tsx` (inputs: `inputs.tsx` and a check in `fields.ts`); TypeScript forces all; then `pnpm generate` |
+| rule operator    | `engine/src/schema/rules.ts` (Condition) + `engine/src/rules.ts`                                                                                                   |
+| expression       | `engine/src/schema/rules.ts` (Expr) + `engine/src/expressions.ts`                                                                                                  |
+| backend logic    | `@Bean("<name>") Operation`; screens refer to it by that name                                                                                                      |
+| option list      | `@Bean("<name>") Lookup`; screens refer to it with `optionsFrom`                                                                                                   |
+| config from a DB | implement `ConfigSource` (`engine/src/source.ts`)                                                                                                                  |
+| real sign-in     | check it in `openScreen` (`apps/web/src/server/access.ts`), which every page and endpoint calls                                                                    |
 
 ## Rules (enforced where possible)
 

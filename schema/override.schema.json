@@ -112,6 +112,9 @@
           "fresh": {
             "type": "boolean"
           },
+          "final": {
+            "type": "boolean"
+          },
           "variant": {
             "type": "string",
             "enum": [

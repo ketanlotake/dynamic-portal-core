@@ -1,7 +1,7 @@
 'use client';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm, useFormState } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import {
     Alert,
     Box,
@@ -27,14 +27,14 @@ import {
     validateScreen,
     walk,
     type Action,
-    type Component,
-    type Screen,
+    type ResolvedScreen,
+    type TreeNode,
 } from '@portal/engine';
-import { ScreenContext, useScreen, useValues, type ScreenContextValue, type Values } from './context.tsx';
-import { gridSize, registry } from './registry.tsx';
+import { ScreenContext, useValues, type LoadedOptions, type Values } from './context.tsx';
+import { Computed, Nodes } from './Node.tsx';
 
-export type ScreenRendererProps = {
-    screen: Screen;
+type Props = {
+    screen: ResolvedScreen;
     /** `/api/<tenant>/<product>` */
     api: string;
     /** `/<tenant>/<product>` */
@@ -45,85 +45,92 @@ export type ScreenRendererProps = {
     saved: Values;
     /** When `saved` was saved; the server refuses an action on data that changed since. */
     savedAt?: string;
+    /** Lookup options loaded with the page, by component id. */
+    options?: Readonly<Record<string, LoadedOptions>>;
 };
 
-type ActionResponse = {
+type Answer = {
     next?: string | null;
+    /** Values returned by the backend operation, to show in the form. */
+    values?: Values;
     fields?: Record<string, string>;
     form?: string[];
     error?: string;
 };
 
+/** Saved values; where there are none, the field's default. */
+function startValues(inputs: readonly TreeNode[], context: Values, saved: Values): Values {
+    const values = { ...saved };
+    for (const c of inputs) {
+        if (values[c.id] !== undefined) continue;
+        if (c.default !== undefined) values[c.id] = compute(c.default, { ...context, ...values });
+        else values[c.id] = c.type === 'checkbox' || c.type === 'switch' ? false : null;
+    }
+    return values;
+}
+
 /**
  * Draws any screen from its resolved definition and runs its behaviour: rules, computed values,
  * change effects, lookups, validation and actions. It knows no tenant, product or screen.
  *
- * Typing never re-draws the whole form: each component subscribes only to the fields its rules,
- * expressions and texts read (fieldsRead), and the form itself watches nothing.
+ * Typing never re-draws the whole form: each component subscribes only to the fields it reads
+ * (Node.tsx), and this component watches nothing.
  */
-export function ScreenRenderer({ screen, api, base, context, saved, savedAt }: ScreenRendererProps) {
+export function ScreenRenderer({ screen, api, base, context, saved, savedAt, options = {} }: Props) {
     const router = useRouter();
-    const inputs = useMemo(() => walk(screen.components).filter(isInput), [screen]);
-    const initial = useMemo(() => {
-        const values: Values = { ...saved };
-        for (const c of inputs) {
-            if (values[c.id] !== undefined) continue;
-            if (c.default !== undefined) values[c.id] = compute(c.default, { ...context, ...values });
-            else if (c.type === 'checkbox' || c.type === 'switch') values[c.id] = false;
-        }
-        return values;
-    }, [inputs, saved, context]);
-
+    const inputs = walk(screen).filter(isInput);
+    const fixed = { ...context, ...saved };
     const { control, getValues, setValue, setError, clearErrors, reset } = useForm<Values>({
-        defaultValues: initial,
+        defaultValues: startValues(inputs, context, saved),
     });
-    const fixed = useMemo(() => ({ ...context, ...saved }), [context, saved]);
-    const computed = useMemo(() => inputs.filter((c) => c.value !== undefined), [inputs]);
-    const [busy, setBusy] = useState<string>();
+    const [running, setRunning] = useState<string>();
+    const [refreshing, startRefresh] = useTransition();
     const [banner, setBanner] = useState<string[]>([]);
     const [confirming, setConfirming] = useState<Action>();
+    const busy = !!running || refreshing;
 
-    const post = useCallback(
-        async (
-            path: string,
-            body: object,
-        ): Promise<{ status: number; body: ActionResponse & { values?: Values } }> => {
-            const response = await fetch(`${api}/${path}`, {
-                method: 'POST',
-                headers: { 'content-type': 'application/json' },
-                body: JSON.stringify(body),
-            });
-            return {
-                status: response.status,
-                body: await response.json().catch(() => ({ error: 'Unexpected response' })),
-            };
-        },
-        [api],
-    );
+    // The menu's "new" entry can leave the saved work while this screen stays open: start empty.
+    const lastSavedAt = useRef(savedAt);
+    useEffect(() => {
+        if (lastSavedAt.current && !savedAt) reset(startValues(inputs, context, {}));
+        lastSavedAt.current = savedAt;
+    });
+
+    async function post(path: string, body: object): Promise<{ status: number; body: Answer }> {
+        const response = await fetch(`${api}/${path}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        return {
+            status: response.status,
+            body: await response.json().catch(() => ({ error: 'Unexpected response' })),
+        };
+    }
+
+    const setValues = (values: Values = {}) => {
+        for (const [id, value] of Object.entries(values)) setValue(id, value);
+    };
 
     /** Runs a component's change effects in order: set, clear, call (backend). */
-    const changed = useCallback(
-        async (node: Component) => {
-            for (const effect of node.on?.change ?? []) {
-                const input = { ...fixed, ...getValues() };
-                if (!evaluate(effect.when, input, true)) continue;
-                if ('set' in effect) setValue(effect.set, compute(effect.to, input));
-                else if ('clear' in effect) for (const id of effect.clear) setValue(id, null);
-                else {
-                    const { status, body } = await post('call', {
-                        screen: screen.id,
-                        component: node.id,
-                        operation: effect.call,
-                        data: getValues(),
-                    });
-                    if (status === 200)
-                        for (const [k, v] of Object.entries(body.values ?? {})) setValue(k, v);
-                    else setBanner([body.error ?? 'Could not load data']);
-                }
+    async function changed(node: TreeNode) {
+        for (const effect of node.on?.change ?? []) {
+            const input = { ...fixed, ...getValues() };
+            if (!evaluate(effect.when, input, true)) continue;
+            if ('set' in effect) setValue(effect.set, compute(effect.to, input));
+            else if ('clear' in effect) for (const id of effect.clear) setValue(id, null);
+            else {
+                const { status, body } = await post('call', {
+                    screen: screen.id,
+                    component: node.id,
+                    operation: effect.call,
+                    data: getValues(),
+                });
+                if (status === 200) setValues(body.values);
+                else setBanner([body.error ?? 'Could not load data']);
             }
-        },
-        [fixed, getValues, setValue, post, screen.id],
-    );
+        }
+    }
 
     function showErrors(fields: Record<string, string>, form: string[]) {
         setBanner(form);
@@ -143,22 +150,18 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt }: S
         setConfirming(undefined);
         clearErrors();
         setBanner([]);
-        if (action.kind === 'reset') {
-            if (action.confirm && !confirmed) return setConfirming(action);
-            reset(
-                Object.fromEntries(
-                    inputs.map((c) => [c.id, c.default === undefined ? null : compute(c.default, context)]),
-                ),
-            );
-            return;
-        }
         const data = getValues();
-        if (action.validate) {
-            const result = validateScreen(screen, data, { ...context, ...saved }, action.id);
+        if (action.kind === 'submit' && action.validate) {
+            const result = validateScreen(screen, data, fixed, action.id);
             if (!isValid(result)) return showErrors(result.fields, result.form);
         }
         if (action.confirm && !confirmed) return setConfirming(action);
-        setBusy(action.id);
+        if (action.kind === 'reset') {
+            // Also clears saved values that are not inputs, such as a calculated result.
+            const cleared = Object.fromEntries(Object.keys(saved).map((id) => [id, null]));
+            return reset({ ...cleared, ...startValues(inputs, context, {}) });
+        }
+        setRunning(action.id);
         try {
             const { status, body } = await post('action', {
                 screen: screen.id,
@@ -168,32 +171,32 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt }: S
             });
             if (status === 422) return showErrors(body.fields ?? {}, body.form ?? []);
             if (status !== 200) return setBanner([body.error ?? 'Something went wrong']);
-            if (body.next && body.next !== screen.id) router.push(`${base}/${body.next}`);
-            else router.refresh();
+            if (body.next && body.next !== screen.id) return router.push(`${base}/${body.next}`);
+            // Same screen: show the new values and keep everything else as it is.
+            setValues(body.values);
+            startRefresh(() => router.refresh());
         } catch {
             setBanner(['Network error, please try again']);
         } finally {
-            setBusy(undefined);
+            setRunning(undefined);
         }
     }
 
-    const screenContext: ScreenContextValue = useMemo(
-        () => ({ api, screenId: screen.id, control, setValue, getValues, fixed, changed }),
-        [api, screen.id, control, setValue, getValues, fixed, changed],
-    );
-
     // Top-level sections with `area: "aside"` form the side panel.
-    const aside = screen.components.filter((c) => c.area === 'aside');
-    const main = screen.components.filter((c) => c.area !== 'aside');
+    const isAside = (id: string) => screen.nodes.get(id)?.area === 'aside';
+    const aside = screen.rootIds.filter(isAside);
+    const main = screen.rootIds.filter((id) => !isAside(id));
 
     return (
-        <ScreenContext.Provider value={screenContext}>
+        <ScreenContext.Provider
+            value={{ api, screen, control, setValue, getValues, fixed, options, changed }}
+        >
             <Stack
                 spacing={3}
                 component="form"
                 noValidate
                 onSubmit={(e) => e.preventDefault()}
-                aria-busy={!!busy}
+                aria-busy={busy}
             >
                 <Box>
                     <Typography variant="h4" component="h1">
@@ -219,9 +222,11 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt }: S
                         ))}
                     </Alert>
                 )}
-                {computed.map((c) => (
-                    <Computed key={c.id} node={c} />
-                ))}
+                {inputs
+                    .filter((c) => c.value !== undefined)
+                    .map((c) => (
+                        <Computed key={c.id} node={c} />
+                    ))}
                 <Box
                     sx={{
                         display: 'grid',
@@ -231,60 +236,34 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt }: S
                     }}
                 >
                     {[main, aside]
-                        .filter((nodes) => nodes.length)
-                        .map((nodes, i) => (
+                        .filter((ids) => ids.length)
+                        .map((ids, i) => (
                             <Grid key={i} container spacing={2}>
-                                <Nodes nodes={nodes} />
+                                <Nodes ids={ids} />
                             </Grid>
                         ))}
                 </Box>
-                <Actions actions={screen.actions} busy={busy} run={run} />
+                <Actions actions={screen.actions} busy={busy} running={running} run={run} />
             </Stack>
-            <Dialog
-                open={!!confirming}
-                onClose={() => setConfirming(undefined)}
-                aria-labelledby="confirm-title"
-            >
-                <DialogTitle id="confirm-title">{confirming?.confirm?.title}</DialogTitle>
-                <DialogContent>
-                    <DialogContentText>{confirming?.confirm?.text}</DialogContentText>
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setConfirming(undefined)}>Cancel</Button>
-                    <Button variant="contained" onClick={() => confirming && run(confirming, true)} autoFocus>
-                        {confirming?.label}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+            <ConfirmDialog action={confirming} close={() => setConfirming(undefined)} run={run} />
         </ScreenContext.Provider>
     );
-}
-
-/** Keeps one computed (`value`) field equal to its expression. Draws nothing. */
-function Computed({ node }: { node: Component }) {
-    const { setValue, getValues } = useScreen();
-    const reads = useMemo(() => fieldsRead(node.value), [node]);
-    const values = useValues(reads);
-    useEffect(() => {
-        const next = compute(node.value, values);
-        const now = getValues(node.id);
-        if (next !== now && !(next == null && now == null)) setValue(node.id, next);
-    }, [node, values, getValues, setValue]);
-    return null;
 }
 
 /** Action buttons; re-drawn only when a field their `visible`/`disabled` rules read changes. */
 function Actions({
     actions,
     busy,
+    running,
     run,
 }: {
     actions: readonly Action[];
-    busy?: string;
+    busy: boolean;
+    /** Id of the action being run. */
+    running?: string;
     run: (action: Action) => void;
 }) {
-    const reads = useMemo(() => fieldsRead(actions.map((a) => [a.visible, a.disabled])), [actions]);
-    const values = useValues(reads);
+    const values = useValues(fieldsRead(actions.map((a) => [a.visible, a.disabled])));
     return (
         <Box
             sx={{
@@ -305,57 +284,39 @@ function Actions({
                         key={a.id}
                         variant={a.variant}
                         size="large"
-                        disabled={!!busy || evaluate(a.disabled, values)}
+                        disabled={busy || evaluate(a.disabled, values)}
                         onClick={() => run(a)}
                         sx={{ minWidth: 120, minHeight: 44 }}
                     >
-                        {busy === a.id ? 'Please wait…' : a.label}
+                        {running === a.id ? 'Please wait…' : a.label}
                     </Button>
                 ))}
         </Box>
     );
 }
 
-function Nodes({ nodes }: { nodes: readonly Component[] }) {
-    return nodes.map((node) => <Node key={node.id} node={node} />);
-}
-
-/** What one component reads, besides its own input (which its Controller watches). */
-function readsOf(node: Component): string[] {
-    // Children, effects, validations and the starting default are not drawn from live values.
-    const own = { ...node, children: undefined, on: undefined, validations: undefined, default: undefined };
-    const reads = fieldsRead(own);
-    if (node.keepLabel) reads.push(node.id, `${node.id}Label`);
-    return reads;
-}
-
-/**
- * One component. Memoised on its definition, so it re-draws only when a field it reads or its
- * own error changes, never because a sibling changed.
- */
-const Node = memo(function Node({ node }: { node: Component }) {
-    const { control } = useScreen();
-    const reads = useMemo(() => readsOf(node), [node]);
-    const values = useValues(reads);
-    const { errors } = useFormState({ control, name: node.id });
-    const message = errors[node.id]?.message;
-    if (!evaluate(node.visible, values, true)) return null;
-    const render = registry[node.type as keyof typeof registry];
+/** Asks before an action with `confirm` runs. */
+function ConfirmDialog({
+    action,
+    close,
+    run,
+}: {
+    action?: Action;
+    close: () => void;
+    run: (action: Action, confirmed: boolean) => void;
+}) {
     return (
-        <Grid id={`c-${node.id}`} size={gridSize(node)}>
-            {render ? (
-                render({
-                    node,
-                    values,
-                    required: isInput(node) && evaluate(node.required, values),
-                    disabled: evaluate(node.disabled, values),
-                    readOnly: node.value !== undefined,
-                    error: errors[node.id] ? (typeof message === 'string' ? message : 'Invalid') : undefined,
-                    children: node.children ? <Nodes nodes={node.children} /> : null,
-                })
-            ) : (
-                <Alert severity="warning">Unknown component type “{node.type}”</Alert>
-            )}
-        </Grid>
+        <Dialog open={!!action} onClose={close} aria-labelledby="confirm-title">
+            <DialogTitle id="confirm-title">{action?.confirm?.title}</DialogTitle>
+            <DialogContent>
+                <DialogContentText>{action?.confirm?.text}</DialogContentText>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={close}>Cancel</Button>
+                <Button variant="contained" onClick={() => action && run(action, true)} autoFocus>
+                    {action?.label}
+                </Button>
+            </DialogActions>
+        </Dialog>
     );
-});
+}

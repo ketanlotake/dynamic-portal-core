@@ -1,85 +1,10 @@
 import { z } from 'zod';
-
-/**
- * The configuration language. Every JSON file under config/ is checked against these schemas,
- * and JSON Schemas for editors and AI agents are generated from them (pnpm generate).
- */
-
-// ------------------------------------------------------------------------------------------ rules
-
-const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-
-/** A test on one value. `var` reads form data or context ($tenant, $tenants, $product). */
-const Condition = z
-    .object({
-        var: z.string().min(1),
-        eq: Scalar.optional(),
-        ne: Scalar.optional(),
-        gt: z.number().optional(),
-        gte: z.number().optional(),
-        lt: z.number().optional(),
-        lte: z.number().optional(),
-        in: z.array(Scalar).optional(),
-        has: Scalar.optional(),
-        filled: z.boolean().optional(),
-        matches: z.string().optional(),
-    })
-    .strict();
-
-export type Rule = boolean | z.infer<typeof Condition> | { all: Rule[] } | { any: Rule[] } | { not: Rule };
-
-/** The one rule format: visible, required, disabled, available, validations, next, effects. */
-export const RuleSchema: z.ZodType<Rule> = z
-    .lazy(() =>
-        z.union([
-            z.boolean(),
-            z.object({ all: z.array(RuleSchema) }).strict(),
-            z.object({ any: z.array(RuleSchema) }).strict(),
-            z.object({ not: RuleSchema }).strict(),
-            Condition,
-        ]),
-    )
-    .meta({ id: 'Rule' });
-
-// ------------------------------------------------------------------------------------ expressions
-
-export type Expr =
-    | string
-    | number
-    | boolean
-    | null
-    | { var: string }
-    | { add: Expr[] }
-    | { sub: Expr[] }
-    | { mul: Expr[] }
-    | { div: Expr[] }
-    | { concat: Expr[] }
-    | { round: [Expr, number] }
-    | { ageFrom: Expr }
-    | { if: [Rule, Expr, Expr] };
-
-/** A value computed from data: defaults, computed fields, effect values, lookup parameters. */
-export const ExprSchema: z.ZodType<Expr> = z
-    .lazy(() =>
-        z.union([
-            Scalar,
-            z.object({ var: z.string() }).strict(),
-            z.object({ add: z.array(ExprSchema) }).strict(),
-            z.object({ sub: z.array(ExprSchema) }).strict(),
-            z.object({ mul: z.array(ExprSchema) }).strict(),
-            z.object({ div: z.array(ExprSchema) }).strict(),
-            z.object({ concat: z.array(ExprSchema) }).strict(),
-            z.object({ round: z.tuple([ExprSchema, z.number()]) }).strict(),
-            z.object({ ageFrom: ExprSchema }).strict(),
-            z.object({ if: z.tuple([RuleSchema, ExprSchema, ExprSchema]) }).strict(),
-        ]),
-    )
-    .meta({ id: 'Expression' });
+import { ExprSchema, Id, RuleSchema, type Expr, type Rule } from './rules.ts';
 
 // ---------------------------------------------------------------------------------------- effects
 
 /** What happens when a component event fires. `when` makes an effect conditional. */
-export const EffectSchema = z.union([
+const EffectSchema = z.union([
     z.object({ set: z.string(), to: ExprSchema, when: RuleSchema.optional() }).strict(),
     z.object({ clear: z.array(z.string()), when: RuleSchema.optional() }).strict(),
     /** Runs a backend operation; returned values are written into the form. */
@@ -87,14 +12,14 @@ export const EffectSchema = z.union([
 ]);
 export type Effect = z.infer<typeof EffectSchema>;
 
-export const EventsSchema = z
+const EventsSchema = z
     .object({ change: z.array(EffectSchema).optional() })
     .strict()
     .meta({ id: 'Events' });
 
 // ------------------------------------------------------------------------------------- components
 
-export const ValidationSchema = z
+const ValidationSchema = z
     .object({
         /** Must be true, otherwise `message` is shown. */
         rule: RuleSchema,
@@ -108,11 +33,11 @@ export const ValidationSchema = z
     .meta({ id: 'Validation' });
 export type Validation = z.infer<typeof ValidationSchema>;
 
-export const OptionSchema = z.object({ value: z.string(), label: z.string() }).strict();
+const OptionSchema = z.object({ value: z.string(), label: z.string() }).strict();
 export type Option = z.infer<typeof OptionSchema>;
 
 /** Options loaded from a backend lookup, re-loaded when a parameter value changes. */
-export const OptionsFromSchema = z
+const OptionsFromSchema = z
     .object({ lookup: z.string(), params: z.record(z.string(), ExprSchema).optional() })
     .strict()
     .meta({ id: 'OptionsFrom' });
@@ -121,9 +46,10 @@ export const OptionsFromSchema = z
  * A node of the screen tree. `type` picks the renderer (see catalogue.ts). Type-specific
  * properties are checked against the catalogue by pnpm check:config.
  */
-export type Component = {
+export type ComponentProps = {
     id: string;
     type: string;
+    use?: string;
     label?: string;
     visible?: Rule;
     required?: Rule;
@@ -134,9 +60,9 @@ export type Component = {
     validations?: Validation[];
     options?: Option[];
     optionsFrom?: z.infer<typeof OptionsFromSchema>;
-    children?: Component[];
     [key: string]: unknown;
 };
+export type Component = ComponentProps & { children?: Component[] };
 
 export const ComponentSchema: z.ZodType<Component> = z
     .lazy(() =>
@@ -172,7 +98,7 @@ export const ComponentSchema: z.ZodType<Component> = z
 // ---------------------------------------------------------------------------------------- actions
 
 /** First entry whose `when` matches wins. `@back` = previous screen of the instance. */
-export const NextSchema = z.array(z.object({ when: RuleSchema.optional(), to: z.string() }).strict());
+const NextSchema = z.array(z.object({ when: RuleSchema.optional(), to: z.string() }).strict());
 
 const actionFields = {
     label: z.string(),
@@ -187,6 +113,8 @@ const actionFields = {
     next: NextSchema,
     /** Start a new instance on the next screen instead of continuing this one. */
     fresh: z.boolean(),
+    /** Finishes the work: its data is locked and only the next screen still shows it. */
+    final: z.boolean(),
     variant: z.enum(['contained', 'outlined', 'text']),
     visible: RuleSchema,
     disabled: RuleSchema,
@@ -196,17 +124,14 @@ const actionFields = {
 export const ActionSchema = z
     .object({
         id: z.string().regex(/^[a-z][\w-]*$/),
-        ...actionFields,
+        ...z.object(actionFields).partial().shape,
+        label: actionFields.label,
         kind: actionFields.kind.default('submit'),
         validate: actionFields.validate.default(false),
         next: actionFields.next.default([]),
         fresh: actionFields.fresh.default(false),
+        final: actionFields.final.default(false),
         variant: actionFields.variant.default('contained'),
-        operation: actionFields.operation.optional(),
-        confirm: actionFields.confirm.optional(),
-        visible: actionFields.visible.optional(),
-        disabled: actionFields.disabled.optional(),
-        description: actionFields.description.optional(),
     })
     .strict();
 export type Action = z.infer<typeof ActionSchema>;
@@ -218,31 +143,10 @@ const ActionChangeSchema = z
 
 // ----------------------------------------------------------------------------------------- screen
 
-/**
- * One menu entry: config/menu.json. The menu is built from this file alone (no screen is read).
- * `when` sees $tenant $tenants $product; pnpm check:config fails when an entry
- * is shown where its screen is not available.
- */
-export const MenuEntrySchema = z
-    .object({
-        screen: z.string(),
-        label: z.string(),
-        order: z.number().default(100),
-        group: z.string().optional(),
-        /** Start new work instead of continuing the one in progress (like an action's `fresh`). */
-        fresh: z.boolean().default(false),
-        when: RuleSchema.default(true),
-    })
-    .strict()
-    .meta({ id: 'MenuEntry' });
-export type MenuEntry = z.infer<typeof MenuEntrySchema>;
-export const MenuFileSchema = z.array(MenuEntrySchema);
-
 /** Steps shown under the screen title and the current one (1-based). Display only. */
-export const ProgressSchema = z
+const ProgressSchema = z
     .object({ steps: z.array(z.string()).min(2), current: z.number().int().min(1) })
     .strict();
-export type Progress = z.infer<typeof ProgressSchema>;
 
 /**
  * A flow: the steps of a multi-screen task, for the progress bar only. It does not decide the
@@ -250,7 +154,7 @@ export type Progress = z.infer<typeof ProgressSchema>;
  */
 export const FlowSchema = z
     .object({
-        id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+        id: Id,
         steps: z.array(z.object({ label: z.string(), screens: z.array(z.string()).min(1) }).strict()).min(2),
     })
     .strict();
@@ -258,7 +162,7 @@ export type Flow = z.infer<typeof FlowSchema>;
 
 export const ScreenSchema = z
     .object({
-        id: z.string().regex(/^[a-z][a-z0-9-]*$/),
+        id: Id,
         /** Business screen number, e.g. A100. Unique; shown under the title. */
         code: z
             .string()
@@ -324,77 +228,3 @@ export const OverrideSchema = z
     .strict();
 export type Override = z.infer<typeof OverrideSchema>;
 
-// --------------------------------------------------------------------- tenants, products
-
-export const BrandSchema = z
-    .object({
-        name: z.string(),
-        primary: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        secondary: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        radius: z.number().min(0).max(24),
-        logoText: z.string(),
-        /** Page background, card surface, text, secondary text and line colours. */
-        background: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        surface: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        text: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        mutedText: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        border: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-        fontFamily: z.string(),
-    })
-    .partial()
-    .strict();
-export type Brand = z.infer<typeof BrandSchema>;
-
-/** One file per tenant. `parent` makes it a sub-tenant that inherits brand and products. */
-export const TenantSchema = z
-    .object({
-        id: z.string().regex(/^[a-z][a-z0-9-]*$/),
-        parent: z.string().optional(),
-        description: z.string().optional(),
-        brand: BrandSchema.default({}),
-        /** Tenant-level screen opened at /<tenant>. Omitted on a sub-tenant = same as its parent. */
-        home: z.string().optional(),
-    })
-    .strict();
-export type Tenant = z.infer<typeof TenantSchema>;
-
-const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dates are YYYY-MM-DD');
-
-/**
- * What one tenant sells: config/offerings/<tenant>.json. A sub-tenant without its own file sells
- * what its nearest parent sells; with its own file it replaces that list.
- */
-export const OfferingSchema = z
-    .object({
-        tenant: z.string().regex(/^[a-z][a-z0-9-]*$/),
-        description: z.string().optional(),
-        /** In display order (A100 shows them in this order). */
-        products: z
-            .array(
-                z
-                    .object({
-                        product: z.string(),
-                        /** Tenant's own name / description for the product; default = the product's. */
-                        name: z.string().optional(),
-                        description: z.string().optional(),
-                        /** Sold from / until this date (inclusive). Outside it the product is not offered. */
-                        from: IsoDate.optional(),
-                        until: IsoDate.optional(),
-                    })
-                    .strict(),
-            )
-            .min(1),
-    })
-    .strict();
-export type Offering = z.infer<typeof OfferingSchema>;
-
-export const ProductSchema = z
-    .object({
-        id: z.string().regex(/^[a-z][a-z0-9-]*$/),
-        name: z.string(),
-        description: z.string().optional(),
-        /** Screen opened when the product is chosen. */
-        home: z.string(),
-    })
-    .strict();
-export type Product = z.infer<typeof ProductSchema>;

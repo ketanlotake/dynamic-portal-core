@@ -5,11 +5,11 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { args, configRoot, fail, source } from './lib.ts';
+import { args, configRoot, fail, isId, source } from './lib.ts';
 
 const { positional, options } = args();
 const [id, name] = positional;
-if (!id || !name || !/^[a-z][a-z0-9-]*$/.test(id))
+if (!id || !name || !isId(id))
     fail('Usage: pnpm new:tenant <id> "<Name>" [--parent p] [--products a,b] [--primary #rrggbb]');
 const [tenants, products] = await Promise.all([source.tenants(), source.products()]);
 if (tenants.some((t) => t.id === id)) fail(`Tenant "${id}" already exists`);

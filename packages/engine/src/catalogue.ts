@@ -1,3 +1,5 @@
+import type { TreeNode } from './tree.ts';
+
 /**
  * The component catalogue: every component type a screen may use, what it is for and its
  * properties. It is plain data so people and AI agents can read it (docs/catalogue.md is
@@ -190,17 +192,17 @@ export type InputType = {
 export const isComponentType = (type: string): type is ComponentType => Object.hasOwn(catalogue, type);
 
 /** Problems with one component against the catalogue (unknown type, unknown or missing props, children). */
-export function checkComponent(node: Record<string, unknown>): string[] {
+export function checkComponent({ parentId: _, childIds, ...node }: TreeNode): string[] {
     const type = String(node.type);
     if (!isComponentType(type)) return [`unknown component type "${type}" (see docs/catalogue.md)`];
     const spec: ComponentSpec = catalogue[type];
     const allowed: Record<string, PropSpec> = {
         ...commonProps,
         ...(spec.kind === 'input' ? inputProps : {}),
-        ...(spec.children ? { children: { type: 'component[]', description: '' } } : {}),
         ...spec.props,
     };
     const problems: string[] = [];
+    if (childIds.length && !spec.children) problems.push(`"${node.id}": ${type} cannot have children`);
     for (const key of Object.keys(node))
         if (!(key in allowed)) problems.push(`"${node.id}": unknown property "${key}" for ${type}`);
     for (const [key, prop] of Object.entries(spec.props))

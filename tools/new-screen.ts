@@ -2,22 +2,17 @@
  * pnpm new:screen <id> "<Title>" [--from <screen>] [--menu "Label"]
  * Creates config/screens/<id>/screen.json: a copy of --from (its flow, sections, actions), else a plain section.
  */
-import { mkdir, readFile, writeFile, access } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { args, configRoot, fail } from './lib.ts';
+import { args, configRoot, fail, isId } from './lib.ts';
 
 const { positional, options } = args();
 const [id, title] = positional;
-if (!id || !title || !/^[a-z][a-z0-9-]*$/.test(id))
+if (!id || !title || !isId(id))
     fail('Usage: pnpm new:screen <id-in-kebab-case> "<Title>" [--from <screen>] [--menu "Label"]');
 const dir = path.join(configRoot, 'screens', id);
-if (
-    await access(dir).then(
-        () => true,
-        () => false,
-    )
-)
-    fail(`config/screens/${id} already exists`);
+if (existsSync(dir)) fail(`config/screens/${id} already exists`);
 
 const from = options.from
     ? (JSON.parse(
