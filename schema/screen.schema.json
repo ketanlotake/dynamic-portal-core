@@ -141,6 +141,10 @@
             "default": false,
             "type": "boolean"
           },
+          "final": {
+            "default": false,
+            "type": "boolean"
+          },
           "variant": {
             "default": "contained",
             "type": "string",

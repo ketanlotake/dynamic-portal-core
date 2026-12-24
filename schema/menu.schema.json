@@ -18,9 +18,6 @@
           "default": 100,
           "type": "number"
         },
-        "group": {
-          "type": "string"
-        },
         "fresh": {
           "default": false,
           "type": "boolean"

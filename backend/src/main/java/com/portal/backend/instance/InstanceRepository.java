@@ -8,6 +8,6 @@ public interface InstanceRepository {
 
     Optional<Instance> find(String id);
 
-    /** Saves only if the stored version equals {@code expectedVersion}; returns the new instance. */
-    Optional<Instance> update(Instance instance, long expectedVersion);
+    /** Saves only if the stored version equals {@code expectedVersion}; false when it does not. */
+    boolean update(Instance instance, long expectedVersion);
 }

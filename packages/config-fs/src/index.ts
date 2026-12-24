@@ -53,21 +53,22 @@ export function fileConfigSource(root: string): ConfigSource {
             .map((e) => path.join(e.parentPath, e.name));
     }
 
-    /** Every file of a folder; `key` (id or tenant) must equal the file name. */
-    async function readAll<T, K extends keyof T & string>(
-        dir: string,
-        schema: z.ZodType<T>,
-        key: K,
-    ): Promise<T[]> {
+    /** One file whose `key` (id or tenant) must equal its name. */
+    async function readNamed<T>(file: string, schema: z.ZodType<T>, key: keyof T): Promise<T | undefined> {
+        const item = await readJson(file, schema);
+        if (item && item[key] !== path.basename(file, '.json'))
+            throw new Error(`${path.relative(root, file)}: ${String(key)} must equal the file name`);
+        return item;
+    }
+
+    async function readOne<T>(dir: string, id: string, schema: z.ZodType<T>, key: keyof T) {
+        return safe(id) ? readNamed(path.join(root, dir, `${id}.json`), schema, key) : undefined;
+    }
+
+    /** Every file of a folder, sorted by `key`. */
+    async function readAll<T>(dir: string, schema: z.ZodType<T>, key: keyof T): Promise<T[]> {
         const files = await jsonFiles(path.join(root, dir));
-        const items: (T | undefined)[] = await Promise.all(
-            files.map(async (f) => {
-                const item = await readJson(f, schema);
-                if (item && item[key] !== path.basename(f, '.json'))
-                    throw new Error(`${path.relative(root, f)}: ${key} must equal the file name`);
-                return item;
-            }),
-        );
+        const items: (T | undefined)[] = await Promise.all(files.map((f) => readNamed(f, schema, key)));
         return items
             .filter((x): x is T => x !== undefined)
             .sort((a, b) => String(a[key]).localeCompare(String(b[key])));
@@ -75,43 +76,15 @@ export function fileConfigSource(root: string): ConfigSource {
 
     return {
         async tenant(id) {
-            if (!safe(id)) return undefined;
-            const dir = path.join(root, 'tenants');
-            // tenants/<id>.json, tenants/<id>/<id>.json, else tenants/<folder>/<id>.json.
-            const folders = readdir(dir, { withFileTypes: true }).then((es) =>
-                es.filter((e) => e.isDirectory()).map((e) => e.name),
-            );
-            const own = await Promise.all([
-                readJson(path.join(dir, `${id}.json`), TenantSchema),
-                readJson(path.join(dir, id, `${id}.json`), TenantSchema),
-            ]);
-            const found =
-                own.find((t) => t !== undefined) ??
-                (
-                    await Promise.all(
-                        (await folders).map((f) => readJson(path.join(dir, f, `${id}.json`), TenantSchema)),
-                    )
-                ).find((t) => t !== undefined);
-            if (found && found.id !== id)
-                throw new Error(`tenants/**/${id}.json: id must equal the file name`);
-            return found;
+            // Sub-tenants are in a folder, so find the file by name.
+            const files = await jsonFiles(path.join(root, 'tenants'));
+            const file = files.find((f) => path.basename(f) === `${id}.json`);
+            return file ? readNamed(file, TenantSchema, 'id') : undefined;
         },
         tenants: () => readAll('tenants', TenantSchema, 'id'),
-        async product(id) {
-            if (!safe(id)) return undefined;
-            const product = await readJson(path.join(root, 'products', `${id}.json`), ProductSchema);
-            if (product && product.id !== id)
-                throw new Error(`products/${id}.json: id must equal the file name`);
-            return product;
-        },
+        product: (id) => readOne('products', id, ProductSchema, 'id'),
         products: () => readAll('products', ProductSchema, 'id'),
-        async offering(tenantId) {
-            if (!safe(tenantId)) return undefined;
-            const offering = await readJson(path.join(root, 'offerings', `${tenantId}.json`), OfferingSchema);
-            if (offering && offering.tenant !== tenantId)
-                throw new Error(`offerings/${tenantId}.json: tenant must equal the file name`);
-            return offering;
-        },
+        offering: (tenantId) => readOne('offerings', tenantId, OfferingSchema, 'tenant'),
         offerings: () => readAll('offerings', OfferingSchema, 'tenant'),
         menu: async () => (await readJson(path.join(root, 'menu.json'), MenuFileSchema)) ?? [],
         async screenIds() {
@@ -121,18 +94,8 @@ export function fileConfigSource(root: string): ConfigSource {
                 .map((e) => e.name)
                 .sort();
         },
-        async section(id) {
-            if (!safe(id)) return undefined;
-            const section = await readJson(path.join(root, 'sections', `${id}.json`), ComponentSchema);
-            if (section && section.id !== id) throw new Error(`sections/${id}.json: id must be "${id}"`);
-            return section;
-        },
-        async flow(id) {
-            if (!safe(id)) return undefined;
-            const flow = await readJson(path.join(root, 'flows', `${id}.json`), FlowSchema);
-            if (flow && flow.id !== id) throw new Error(`flows/${id}.json: id must be "${id}"`);
-            return flow;
-        },
+        section: (id) => readOne('sections', id, ComponentSchema, 'id'),
+        flow: (id) => readOne('flows', id, FlowSchema, 'id'),
         async screen(id) {
             if (!safe(id)) return undefined;
             const screen = await readJson(path.join(root, 'screens', id, 'screen.json'), ScreenSchema);

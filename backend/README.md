@@ -8,14 +8,14 @@ mvn spring-boot:run            # http://localhost:8080   (or: pnpm backend from 
 
 Environment: `BACKEND_API_KEY` (default `local-dev-key`, must match the portal), `PORT` (8080).
 
-| Endpoint                         | Body / params                            | Returns                              |
-| -------------------------------- | ---------------------------------------- | ------------------------------------ |
-| `POST /api/v1/instances`         | `{ tenant, product }`                    | instance                             |
-| `GET /api/v1/instances/{id}`     |                                          | instance                             |
-| `PUT /api/v1/instances/{id}`     | `{ data, history, version }`             | instance (409 if `version` is stale) |
-| `POST /api/v1/operations/{name}` | `{ tenant, product, instanceId?, data }` | `{ values }`                         |
-| `GET /api/v1/lookups/{name}`     | `tenant`, `product`, declared params     | `{ options: [{ value, label }] }`    |
-| `GET /actuator/health`           |                                          | status                               |
+| Endpoint                         | Body / params                                      | Returns                                                      |
+| -------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
+| `POST /api/v1/instances`         | `{ tenant, product, data, history, finalScreen? }` | instance                                                     |
+| `GET /api/v1/instances/{id}`     |                                                    | instance                                                     |
+| `PUT /api/v1/instances/{id}`     | `{ data, history, version, finalScreen? }`         | instance (409 if `version` is stale or the work is finished) |
+| `POST /api/v1/operations/{name}` | `{ tenant, product, data }`                        | `{ values }`                                                 |
+| `GET /api/v1/lookups/{name}`     | `tenant`, `product`, declared params               | `{ options: [{ value, label }] }`                            |
+| `GET /actuator/health`           |                                                    | status                                                       |
 
 All `/api/**` calls need `X-Api-Key`. Errors are `application/problem+json`.
 
@@ -31,8 +31,8 @@ illustration/  premium pricing per product, illustration operations
 
 ## Add backend logic
 
-- **Operation**: a bean implementing `Operation` with a unique `name()`, e.g. `quote.save`.
+- **Operation**: a bean of type `Operation`; its bean name is its name, e.g. `@Bean("quote.save")`.
   Screens use it as an action's `"operation"` or an effect's `{ "call": … }`.
-- **Lookup**: a bean implementing `Lookup`; screens use `"optionsFrom": { "lookup": "<name>" }`.
+- **Lookup**: a bean of type `Lookup`, named the same way; screens use `"optionsFrom": { "lookup": "<name>" }`.
 - **Product pricing**: a bean implementing `ProductPricing` for the product id.
 - **Storage**: replace `InMemoryInstanceRepository` with a JPA/JDBC `InstanceRepository`.

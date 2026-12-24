@@ -2,7 +2,7 @@
  * pnpm generate — writes the files that describe the configuration language, from the code:
  *   schema/*.schema.json   JSON Schemas (VS Code + AI agents get every valid key and value)
  *   docs/catalogue.md      component catalogue for people and AI
- * Never edit these by hand; change packages/engine/src/schema.ts or catalogue.ts and re-run.
+ * Never edit these by hand; change packages/engine/src/schema/ or catalogue.ts and re-run.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

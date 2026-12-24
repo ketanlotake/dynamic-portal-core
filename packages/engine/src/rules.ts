@@ -1,4 +1,4 @@
-import type { Rule } from './schema.ts';
+import type { Rule } from './schema/rules.ts';
 
 /** Values rules and expressions read: form data plus context ($tenant, $tenants, $product). */
 export type Input = Readonly<Record<string, unknown>>;
@@ -21,6 +21,9 @@ export function isFilled(value: unknown): boolean {
     return true;
 }
 
+/** A number, or NaN when empty or not numeric. */
+export const toNumber = (v: unknown) => (v === '' || v == null ? NaN : Number(v));
+
 /** Pure and synchronous; identical in browser, server and tools. `fallback` is used when no rule is set. */
 export function evaluate(rule: Rule | undefined, input: Input, fallback = false): boolean {
     if (rule === undefined) return fallback;
@@ -30,7 +33,7 @@ export function evaluate(rule: Rule | undefined, input: Input, fallback = false)
     if ('not' in rule) return !evaluate(rule.not, input);
 
     const value = read(input, rule.var);
-    const n = typeof value === 'number' ? value : value === '' || value == null ? NaN : Number(value);
+    const n = toNumber(value);
     if (rule.eq !== undefined && value !== rule.eq) return false;
     if (rule.ne !== undefined && value === rule.ne) return false;
     if (rule.gt !== undefined && !(n > rule.gt)) return false;

@@ -115,6 +115,7 @@
       "label": "Create illustration",
       "validate": true,
       "operation": "illustration.submit",
+      "final": true,
       "confirm": {
         "title": "Create the illustration?",
         "text": "An illustration number will be issued and the data can no longer be changed."

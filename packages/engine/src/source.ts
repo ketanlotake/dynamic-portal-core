@@ -1,4 +1,5 @@
-import type { Component, Flow, MenuEntry, Offering, Override, Product, Screen, Tenant } from './schema.ts';
+import type { Component, Flow, Override, Screen } from './schema/screen.ts';
+import type { MenuEntry, Offering, Product, Tenant } from './schema/tenant.ts';
 
 /**
  * Where configuration comes from. Today: JSON files (packages/config-fs).

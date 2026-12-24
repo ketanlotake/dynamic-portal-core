@@ -15,6 +15,10 @@ export async function currentInstance(tenant: string, product: string): Promise<
     return found?.tenant === tenant && found.product === product ? found : undefined;
 }
 
+/** Finished work is only for screens that need it; any other screen starts new work. */
+export const instanceFor = (screen: { needsInstance: boolean }, instance: Instance | undefined) =>
+    instance?.finalScreen && !screen.needsInstance ? undefined : instance;
+
 export async function setCurrentInstance(tenant: string, product: string, id: string) {
     (await cookies()).set(nameOf(tenant, product), id, { httpOnly: true, sameSite: 'lax', path: '/' });
 }

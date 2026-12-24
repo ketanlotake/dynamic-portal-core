@@ -1,26 +1,27 @@
 'use client';
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext } from 'react';
 import { useWatch, type Control, type UseFormGetValues, type UseFormSetValue } from 'react-hook-form';
-import type { Component } from '@portal/engine';
+import type { Option, ResolvedScreen, TreeNode } from '@portal/engine';
 
 export type Values = Record<string, unknown>;
 
-/**
- * What renderers need from the running screen. Provided by ScreenRenderer. Everything here is
- * stable for the life of the screen, so the context never re-draws the form; components read
- * changing values with useValues, for the fields they use only.
- */
-export type ScreenContextValue = {
+/** Options of a lookup field, and the lookup parameters (`key`) they were loaded for. */
+export type LoadedOptions = { key: string; options: Option[] };
+
+/** What components need from the running screen. Components read live values with useValues. */
+type ScreenContextValue = {
     /** `/api/<tenant>/<product>` */
     api: string;
-    screenId: string;
+    screen: ResolvedScreen;
     control: Control<Values>;
     setValue: UseFormSetValue<Values>;
     getValues: UseFormGetValues<Values>;
-    /** Context ($tenant, $product…) + saved data. Never changes while the screen is open. */
+    /** Context ($tenant, $product…) + saved data. */
     fixed: Values;
+    /** Lookup options that came with the page, by component id. */
+    options: Readonly<Record<string, LoadedOptions>>;
     /** Call after a user changes a component; runs its `on.change` effects. */
-    changed: (node: Component) => void;
+    changed: (node: TreeNode) => void;
 };
 
 export const ScreenContext = createContext<ScreenContextValue | null>(null);
@@ -37,13 +38,6 @@ export function useValues(fields: readonly string[]): Values {
     // A name that is never a field keeps the hook call unconditional when nothing is read.
     const names = fields.length > 0 ? [...fields] : ['$none'];
     const current = useWatch({ control, name: names }) as unknown[];
-    const key = JSON.stringify(current);
-    return useMemo(() => {
-        const values: Values = { ...fixed };
-        names.forEach((n, i) => {
-            if (current[i] !== undefined) values[n] = current[i];
-        });
-        return values;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [fixed, key]);
+    const live = names.flatMap((name, i) => (current[i] === undefined ? [] : [[name, current[i]]]));
+    return { ...fixed, ...Object.fromEntries(live) };
 }

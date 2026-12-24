@@ -1,6 +1,7 @@
-import { applyOverride, expandSections, sectionsUsed } from './merge.ts';
+import { applyOverride, expandSections, sectionsUsed } from './override.ts';
 import { evaluate } from './rules.ts';
-import type { Action, Brand, Component, MenuEntry, Offering, Product, Screen, Tenant } from './schema.ts';
+import type { Action, Component } from './schema/screen.ts';
+import type { Brand, MenuEntry, Offering, Product, Tenant } from './schema/tenant.ts';
 import {
     contextOf,
     inherit,
@@ -12,6 +13,7 @@ import {
     type Scope,
 } from './scope.ts';
 import type { ConfigSource } from './source.ts';
+import { buildTree, type ResolvedScreen } from './tree.ts';
 
 export type Workspace = Readonly<{
     scope: Scope;
@@ -70,11 +72,11 @@ export async function readChain(source: ConfigSource, tenantId: string): Promise
     return chain;
 }
 
-export type Resolved = { screen: Screen; applied: string[] };
+type Resolved = { screen: ResolvedScreen; applied: string[] };
 
 /**
  * The screen as this scope sees it: the common file plus every override that exists for the
- * scope, weakest first. Reads only this screen's files. undefined = missing or not available.
+ * scope, weakest first, with its components as a tree (tree.ts). Reads only this screen's files. undefined = missing or not available.
  */
 export async function resolveScreen(
     source: ConfigSource,
@@ -92,13 +94,18 @@ export async function resolveScreen(
     ]);
     if (file.flow && !flow) throw new Error(`${screenId}: flow "${file.flow}" not found (config/flows/)`);
     const current = flow ? flow.steps.findIndex((s) => s.screens.includes(screenId)) + 1 : 0;
-    let screen: Screen = {
-        ...file,
-        components: expandSections(file.components, sections),
+    const { components, ...rest } = file;
+    let screen: ResolvedScreen = {
+        ...rest,
+        ...buildTree(expandSections(components, sections)),
         progress: flow && current ? { steps: flow.steps.map((s) => s.label), current } : file.progress,
     };
-    overrides.forEach((o, i) => {
-        if (o) screen = applyOverride(screen, o, `${screenId}/overrides/${applied[i]}.json`);
+    overrides.forEach((override, i) => {
+        try {
+            if (override) screen = applyOverride(screen, override);
+        } catch (error) {
+            throw new Error(`${screenId}/overrides/${applied[i]}.json: ${(error as Error).message}`);
+        }
     });
     return evaluate(screen.available, contextOf(scope), true) ? { screen, applied } : undefined;
 }
@@ -106,33 +113,27 @@ export async function resolveScreen(
 /** The shared sections a screen uses, each read once, following sections that use others. */
 async function readSections(source: ConfigSource, components: readonly Component[]) {
     const found = new Map<string, Component>();
-    for (let ids = sectionsUsed(components); ids.length;) {
-        const read = await Promise.all(ids.map((id) => source.section(id)));
-        read.forEach((s, i) => s && found.set(ids[i]!, s));
-        ids = sectionsUsed(read.flatMap((s) => (s ? [s] : []))).filter(
-            (id) => !found.has(id) && !ids.includes(id),
-        );
+    let ids = new Set(sectionsUsed(components));
+    while (ids.size) {
+        const read = (await Promise.all([...ids].map((id) => source.section(id)))).filter((s) => !!s);
+        for (const section of read) found.set(section.id, section);
+        const missing = ids;
+        ids = new Set(sectionsUsed(read).filter((id) => !found.has(id) && !missing.has(id)));
     }
     return found;
 }
 
-export type MenuItem = Readonly<{ id: string; label: string; order: number; group?: string; fresh: boolean }>;
+export type MenuItem = Readonly<{ id: string; label: string; order: number; fresh: boolean }>;
 
 /**
- * Menu = the entries of config/menu.json whose `when` matches this workspace. One file read; no
- * screen is resolved (check:config proves each shown entry opens for that scope).
+ * Menu = the entries of config/menu.json whose `when` matches this scope. No screen is resolved
+ * (check:config proves each shown entry opens for that scope).
  */
-export async function buildMenu(source: ConfigSource, workspace: Workspace): Promise<MenuItem[]> {
-    const entries = await source.menu();
-    return menuFor(entries, workspace.scope);
-}
-
-/** Pure part of buildMenu, shared with check:config. */
 export function menuFor(entries: readonly MenuEntry[], scope: Scope): MenuItem[] {
     const context = contextOf(scope);
     return entries
         .filter((e) => evaluate(e.when, context, true))
-        .map((e) => ({ id: e.screen, label: e.label, order: e.order, group: e.group, fresh: e.fresh }))
+        .map((e) => ({ id: e.screen, label: e.label, order: e.order, fresh: e.fresh }))
         .sort((a, b) => a.order - b.order || a.label.localeCompare(b.label));
 }
 

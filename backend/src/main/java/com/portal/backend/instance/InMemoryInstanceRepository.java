@@ -22,13 +22,10 @@ class InMemoryInstanceRepository implements InstanceRepository {
     }
 
     @Override
-    public Optional<Instance> update(Instance instance, long expectedVersion) {
-        Instance[] saved = new Instance[1];
-        store.computeIfPresent(instance.id(), (id, current) -> {
-            if (current.version() != expectedVersion) return current;
-            saved[0] = instance;
-            return instance;
-        });
-        return Optional.ofNullable(saved[0]);
+    public boolean update(Instance instance, long expectedVersion) {
+        Instance current = store.get(instance.id());
+        return current != null
+                && current.version() == expectedVersion
+                && store.replace(instance.id(), current, instance);
     }
 }

@@ -11,8 +11,8 @@ type Props = { params: Promise<{ tenant: string }> };
  */
 export default async function TenantPage({ params }: Props) {
     const { tenant } = await params;
-    const opened = await openScreen(tenant, undefined);
-    if (opened.status !== 'ok') notFound();
+    const opened = await openScreen(tenant);
+    if (!opened) notFound();
     const { workspace, screen } = opened;
 
     const context = {

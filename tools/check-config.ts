@@ -7,12 +7,12 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import {
     checkComponent,
-    componentIds,
     inherit,
     isInput,
     resolveScreen,
-    tenantChain,
+    readChain,
     walk,
+    type ResolvedScreen,
     type Screen,
     offered,
     menuFor,
@@ -21,6 +21,8 @@ import { repo, source } from './lib.ts';
 
 const problems: string[] = [];
 const add = (p: string) => problems.push(p);
+
+const duplicates = (list: string[]) => list.filter((x, i) => list.indexOf(x) !== i);
 
 async function safely<T>(what: string, run: () => Promise<T>): Promise<T | undefined> {
     try {
@@ -46,11 +48,6 @@ if (tenantIds.size !== tenants.length) add('tenants: duplicate id');
 if (productIds.size !== products.length) add('products: duplicate id');
 for (const t of tenants) {
     if (t.parent && !tenantIds.has(t.parent)) add(`tenants/${t.id}: parent "${t.parent}" not found`);
-    // Requests read one tenant by id, so every file must be where source.tenant(id) looks.
-    if (!(await safely(`tenants/${t.id}`, () => source.tenant(t.id))))
-        add(
-            `tenants/${t.id}: put it in tenants/<id>.json, tenants/<id>/<id>.json or its main tenant's folder`,
-        );
     if (!t.parent && !offerings.some((o) => o.tenant === t.id))
         add(`tenants/${t.id}: a main tenant needs config/offerings/${t.id}.json`);
 }
@@ -64,20 +61,20 @@ for (const o of offerings) {
         if (!productIds.has(p.product)) add(`${where}: product "${p.product}" not found`);
         if (p.from && p.until && p.from > p.until) add(`${where}: ${p.product} "from" is after "until"`);
     }
-    for (const dup of new Set(listed.filter((p, i) => listed.indexOf(p) !== i)))
-        add(`${where}: product "${dup}" listed twice`);
+    for (const dup of duplicates(listed)) add(`${where}: product "${dup}" listed twice`);
 }
 // Screen files (unresolved) for level, code and home checks.
 const baseScreens = new Map<string, Screen>();
 for (const id of screenIds) {
     const screen = await safely(`screens/${id}/screen.json`, () => source.screen(id));
     if (screen) baseScreens.set(id, screen);
+    for (const dup of duplicates(screen?.actions.map((a) => a.id) ?? []))
+        add(`screens/${id}: duplicate action id "${dup}"`);
     if (screen?.flow && !(await source.flow(screen.flow))?.steps.some((s) => s.screens.includes(id)))
         add(`screens/${id}: add "${id}" to a step of config/flows/${screen.flow}.json`);
 }
 const codes = [...baseScreens.values()].flatMap((s) => (s.code ? [s.code] : []));
-for (const dup of new Set(codes.filter((c, i) => codes.indexOf(c) !== i)))
-    add(`screens: duplicate code "${dup}"`);
+for (const dup of duplicates(codes)) add(`screens: duplicate code "${dup}"`);
 for (const p of products) {
     const home = baseScreens.get(p.home);
     if (!home) add(`products/${p.id}: home screen "${p.home}" not found`);
@@ -112,29 +109,20 @@ for (const id of screenIds)
             );
 
 // ---------------------------------------------------------------- every resolved view
-function checkScreen(screen: Screen, where: string) {
-    const ids = componentIds(screen.components);
-    for (const dup of new Set(ids.filter((x, i) => ids.indexOf(x) !== i)))
-        add(`${where}: duplicate component id "${dup}"`);
-    const known = new Set(ids);
-    const inputIds = new Set(
-        walk(screen.components)
-            .filter(isInput)
-            .map((c) => c.id),
-    );
-    const topLevel = new Set(screen.components);
-    for (const c of walk(screen.components)) {
+function checkScreen(screen: ResolvedScreen, where: string) {
+    const known = screen.nodes;
+    for (const c of walk(screen)) {
         for (const p of checkComponent(c)) add(`${where}: ${p}`);
-        if (c.area !== undefined && !topLevel.has(c))
+        if (c.area !== undefined && c.parentId)
             add(`${where}: "${c.id}" area only works on top-level sections`);
         for (const e of c.on?.change ?? []) {
-            if ('set' in e && !inputIds.has(e.set)) add(`${where}: "${c.id}" sets unknown input "${e.set}"`);
+            const target = 'set' in e ? known.get(e.set) : undefined;
+            if ('set' in e && !(target && isInput(target)))
+                add(`${where}: "${c.id}" sets unknown input "${e.set}"`);
             // `clear` may also name data set by the backend (e.g. a calculated result), so it is not checked.
         }
     }
     const actionIds = screen.actions.map((a) => a.id);
-    for (const dup of new Set(actionIds.filter((x, i) => actionIds.indexOf(x) !== i)))
-        add(`${where}: duplicate action id "${dup}"`);
     for (const a of screen.actions)
         for (const { to } of a.next)
             if (to !== '@back' && !screenIds.includes(to))
@@ -148,23 +136,23 @@ function checkScreen(screen: Screen, where: string) {
 
 let views = 0;
 for (const tenant of tenants) {
-    const chain = await safely(`tenants/${tenant.id}`, async () => tenantChain(tenants, tenant.id));
-    if (!chain) continue;
+    const chain = await safely(`tenants/${tenant.id}`, () => readChain(source, tenant.id));
+    if (!chain?.length) continue;
     if (!inherit(chain).home) add(`tenants/${tenant.id}: no home screen (set "home" on it or its parent)`);
     // Every listed product, whatever its sale dates, so a product that starts selling later is checked too.
     for (const product of [undefined, ...offered(chain, offerings, products).map((p) => p.id)]) {
-        // Built here rather than by which hides products outside their sale dates.
+        // Built here rather than by openWorkspace, which hides products outside their sale dates.
         const scope = { tenant: tenant.id, product, tenants: chain.map((t) => t.id) };
-        const opened = new Map<string, Screen>();
+        const opened = new Set<string>();
         for (const id of screenIds) {
             const resolved = await safely(`${id} (${tenant.id}/${product})`, () =>
                 resolveScreen(source, scope, id),
             );
             if (!resolved) continue;
-            opened.set(id, resolved.screen);
+            opened.add(id);
             views++;
             checkScreen(resolved.screen, `${id} (${tenant.id}/${product ?? '-'})`);
-            if (product && walk(resolved.screen.components).some((c) => c.type === 'product-list'))
+            if (product && walk(resolved.screen).some((c) => c.type === 'product-list'))
                 add(`${id}: product-list is only for tenant-level screens`);
         }
         // The menu is built without reading screens, so prove every shown entry opens here.

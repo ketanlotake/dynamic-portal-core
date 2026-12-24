@@ -17,9 +17,6 @@ importers:
       eslint-plugin-react-hooks:
         specifier: ^7.1.1
         version: 7.1.1(eslint@9.39.5)
-      globals:
-        specifier: ^17.15.0
-        version: 17.15.0
       prettier:
         specifier: ^3.10.3
         version: 3.10.3
@@ -29,9 +26,6 @@ importers:
       typescript-eslint:
         specifier: ^8.76.0
         version: 8.76.0(eslint@9.39.5)(typescript@5.9.3)
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
 
   apps/web:
     dependencies:
@@ -1056,10 +1050,6 @@ packages:
 
   globals@14.0.0:
     resolution: {integrity: sha512-oahGvuMGQlPw/ivIYBjVSrWAfWLBeku5tpPE2fOPLi+WHffIWbuh2tCjhyQhTBPMf5E9jDEH4FOmTYgYwbKwtQ==}
-    engines: {node: '>=18'}
-
-  globals@17.15.0:
-    resolution: {integrity: sha512-OyBOdPnzu9B2lFpums9/4wcyNHx4haAxY2X5PgO9LqCvXJgKYMMr/1y4TU7om/vTy4eYqRsVes1ZTJEJYKap8Q==}
     engines: {node: '>=18'}
 
   has-flag@4.0.0:
@@ -2363,8 +2353,6 @@ snapshots:
       is-glob: 4.0.3
 
   globals@14.0.0: {}
-
-  globals@17.15.0: {}
 
   has-flag@4.0.0: {}
 

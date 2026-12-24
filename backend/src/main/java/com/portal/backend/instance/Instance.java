@@ -14,5 +14,7 @@ public record Instance(
         String product,
         Map<String, Object> data,
         List<String> history,
+        /** Set when the work is finished: the data is locked and shown on this screen only. */
+        String finalScreen,
         long version,
         Instant updatedAt) {}

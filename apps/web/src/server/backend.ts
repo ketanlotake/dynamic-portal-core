@@ -8,17 +8,24 @@ import type { Option } from '@portal/engine';
 const baseUrl = process.env.BACKEND_URL ?? 'http://localhost:8080';
 const apiKey = process.env.BACKEND_API_KEY ?? 'local-dev-key';
 
+/** What a save changes. */
+export type Work = {
+    data: Record<string, unknown>;
+    /** Screens visited, oldest first (for @back). */
+    history: string[];
+    /** Set when the work is finished: the data is locked and shown on this screen only. */
+    finalScreen?: string | null;
+};
+
 export type Instance = {
     id: string;
     tenant: string;
     product: string;
-    data: Record<string, unknown>;
-    /** Screens visited, oldest first (for @back). */
-    history: string[];
-    /** Optimistic lock: a save with an old version is rejected (409). */
-    version: number;
-    updatedAt: string;
-};
+} & Work & {
+        /** Optimistic lock: a save with an old version is rejected (409). */
+        version: number;
+        updatedAt: string;
+    };
 
 export class BackendError extends Error {
     constructor(
@@ -58,8 +65,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 const q = encodeURIComponent;
 
 export const backend = {
-    createInstance: (tenant: string, product: string) =>
-        call<Instance>('POST', '/instances', { tenant, product }),
+    createInstance: (tenant: string, product: string, work: Work) =>
+        call<Instance>('POST', '/instances', { tenant, product, ...work }),
     async getInstance(id: string): Promise<Instance | undefined> {
         try {
             return await call<Instance>('GET', `/instances/${q(id)}`);
@@ -68,17 +75,11 @@ export const backend = {
             throw error;
         }
     },
-    saveInstance: (i: Instance) =>
-        call<Instance>('PUT', `/instances/${q(i.id)}`, {
-            data: i.data,
-            history: i.history,
-            version: i.version,
-        }),
+    saveInstance: ({ id, version }: Instance, work: Work) =>
+        call<Instance>('PUT', `/instances/${q(id)}`, { ...work, version }),
     /** Runs a named operation (e.g. illustration.calculate); returns values to merge into the data. */
-    operation: (
-        name: string,
-        body: { tenant: string; product: string; instanceId?: string; data: Record<string, unknown> },
-    ) => call<{ values: Record<string, unknown> }>('POST', `/operations/${q(name)}`, body),
+    operation: (name: string, body: { tenant: string; product: string; data: Record<string, unknown> }) =>
+        call<{ values: Record<string, unknown> }>('POST', `/operations/${q(name)}`, body),
     lookup: (name: string, params: Record<string, string>) =>
         call<{ options: Option[] }>('GET', `/lookups/${q(name)}?${new URLSearchParams(params)}`),
 };

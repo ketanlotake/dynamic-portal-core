@@ -2,19 +2,10 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileConfigSource } from '@portal/config-fs';
-import { tenantChain, type Scope } from '@portal/engine';
 
 export const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const configRoot = path.join(repo, 'config');
 export const source = fileConfigSource(configRoot);
-
-export async function scopeOf(tenant: string, product: string | undefined): Promise<Scope> {
-    return {
-        tenant,
-        product,
-        tenants: tenantChain(await source.tenants(), tenant).map((t) => t.id),
-    };
-}
 
 /** `--name value` style options plus positional arguments. */
 export function args(): { positional: string[]; options: Record<string, string> } {
@@ -28,6 +19,9 @@ export function args(): { positional: string[]; options: Record<string, string> 
     }
     return { positional, options };
 }
+
+/** Ids are file names: lower-case letters, digits and dashes. */
+export const isId = (id?: string) => !!id && /^[a-z][a-z0-9-]*$/.test(id);
 
 export function fail(message: string): never {
     console.error(message);

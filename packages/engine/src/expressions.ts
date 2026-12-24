@@ -1,7 +1,13 @@
-import { evaluate, read, type Input } from './rules.ts';
-import type { Expr } from './schema.ts';
+import { evaluate, read, toNumber, type Input } from './rules.ts';
+import type { Expr } from './schema/rules.ts';
+import type { ComponentProps } from './schema/screen.ts';
 
-const num = (v: unknown) => (typeof v === 'number' ? v : v === '' || v == null ? NaN : Number(v));
+const arithmetic = {
+    add: (a: number, b: number) => a + b,
+    sub: (a: number, b: number) => a - b,
+    mul: (a: number, b: number) => a * b,
+    div: (a: number, b: number) => a / b,
+};
 
 /** Whole years between a date (YYYY-MM-DD) and `today`. */
 export function ageFrom(value: unknown, today = new Date()): number | null {
@@ -23,27 +29,18 @@ export function compute(expr: Expr | undefined, input: Input): unknown {
     if ('ageFrom' in expr) return ageFrom(compute(expr.ageFrom, input));
     if ('if' in expr) return compute(evaluate(expr.if[0], input) ? expr.if[1] : expr.if[2], input);
     if ('round' in expr) {
-        const v = num(compute(expr.round[0], input));
+        const v = toNumber(compute(expr.round[0], input));
         const f = 10 ** expr.round[1];
         return Number.isNaN(v) ? null : Math.round(v * f) / f;
     }
-    const [op, parts] = Object.entries(expr)[0] as ['add' | 'sub' | 'mul' | 'div', Expr[]];
-    const values = parts.map((e) => num(compute(e, input)));
-    if (values.some(Number.isNaN)) return null;
-    const result = values
-        .slice(1)
-        .reduce(
-            (acc, v) =>
-                op === 'add'
-                    ? acc + v
-                    : op === 'sub'
-                      ? acc - v
-                      : op === 'mul'
-                        ? acc * v
-                        : v === 0
-                          ? NaN
-                          : acc / v,
-            values[0] ?? 0,
-        );
+    const [op, parts] = Object.entries(expr)[0] as [keyof typeof arithmetic, Expr[]];
+    const values = parts.map((e) => toNumber(compute(e, input)));
+    const result = values.length ? values.reduce(arithmetic[op]) : 0;
     return Number.isFinite(result) ? result : null;
 }
+
+/** Parameters of a component's `optionsFrom` lookup, computed from the current values. */
+export const lookupParams = (c: ComponentProps, input: Input): Record<string, string> =>
+    Object.fromEntries(
+        Object.entries(c.optionsFrom?.params ?? {}).map(([k, e]) => [k, String(compute(e, input) ?? '')]),
+    );
