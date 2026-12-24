@@ -5,7 +5,6 @@
   "subtitle": "Check the details with the customer before creating the illustration.",
   "layout": "focused",
   "description": "Everything entered, a confirmation tick and Submit.",
-  "permission": "illustration:create",
   "flow": "illustration",
   "needsInstance": true,
   "components": [

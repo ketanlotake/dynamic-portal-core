@@ -1,10 +1,10 @@
 import type { Brand, Offering, Product, Tenant } from './schema.ts';
 
 /**
- * Who is asking. `tenants` is the root-first chain, e.g. ['parent', 'parent-01'].
+ * Where the user is. `tenants` is the root-first chain, e.g. ['parent', 'parent-01'].
  * `product` is undefined on tenant-level screens (before a product is chosen).
  */
-export type Scope = Readonly<{ tenant: string; product?: string; role: string; tenants: readonly string[] }>;
+export type Scope = Readonly<{ tenant: string; product?: string; tenants: readonly string[] }>;
 
 /** Root-first chain of a tenant. Empty when unknown. Fails on a parent loop. */
 export function tenantChain(tenants: readonly Tenant[], id: string): Tenant[] {
@@ -84,5 +84,5 @@ export function overrideScopes(scope: Scope): string[] {
 
 /** Context values rules and expressions can read next to form data. */
 export function contextOf(scope: Scope): Record<string, unknown> {
-    return { $tenant: scope.tenant, $tenants: scope.tenants, $product: scope.product, $role: scope.role };
+    return { $tenant: scope.tenant, $tenants: scope.tenants, $product: scope.product };
 }

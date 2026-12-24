@@ -20,9 +20,8 @@
 # Sales: which tenant sells which product, names and sale dates.
 /config/offerings/                  @ketanlotake
 
-# Product owners: products and roles.
+# Product owners: products and the menu.
 /config/products/                   @ketanlotake
-/config/roles.json                  @ketanlotake
 /config/menu.json                   @ketanlotake
 
 # Backend team.

@@ -60,9 +60,6 @@
     "description": {
       "type": "string"
     },
-    "permission": {
-      "type": "string"
-    },
     "available": {
       "default": true,
       "$ref": "#/$defs/Rule"
@@ -181,7 +178,6 @@
   "required": [
     "id",
     "title",
-    "permission",
     "components"
   ],
   "additionalProperties": false,

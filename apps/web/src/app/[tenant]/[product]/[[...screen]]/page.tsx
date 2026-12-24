@@ -1,4 +1,4 @@
-import { forbidden, notFound, redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { buildMenu, contextOf } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
 import { config, openScreen, portalName } from '@/server/access.ts';
@@ -10,15 +10,13 @@ type Props = {
 
 /**
  * The only page. URL: /<tenant>/<product>/<screen>. No screen = the product's home.
- * Resolves the screen for this tenant/product/role, loads the work in progress, renders generically.
+ * Resolves the screen for this tenant/product, loads the work in progress, renders generically.
  */
 export default async function ScreenPage({ params }: Props) {
     const { tenant, product, screen: segments } = await params;
     if (segments && segments.length > 1) notFound();
 
     const opened = await openScreen(tenant, product, segments?.[0]);
-    if (opened.status === 'signed-out') redirect('/');
-    if (opened.status === 'forbidden') forbidden();
     if (opened.status !== 'ok') notFound();
     const { workspace, screen } = opened;
 
@@ -38,7 +36,6 @@ export default async function ScreenPage({ params }: Props) {
     return (
         <Shell
             portal={portalName}
-            user={workspace.scope.role}
             focused={screen.layout === 'focused'}
             brand={workspace.brand}
             tenant={tenant}

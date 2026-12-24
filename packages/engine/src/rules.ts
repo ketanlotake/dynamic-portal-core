@@ -1,6 +1,6 @@
 import type { Rule } from './schema.ts';
 
-/** Values rules and expressions read: form data plus context ($tenant, $tenants, $product, $role). */
+/** Values rules and expressions read: form data plus context ($tenant, $tenants, $product). */
 export type Input = Readonly<Record<string, unknown>>;
 
 /** Reads `a.b.c` so nested values can be tested too. */

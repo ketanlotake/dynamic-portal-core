@@ -13,7 +13,7 @@ import {
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
 import { currentInstance, leaveCurrentInstance, setCurrentInstance } from '@/server/current.ts';
-import { denied, fail, guarded, type Params } from '@/server/http.ts';
+import { fail, guarded, type Params } from '@/server/http.ts';
 
 const Body = z.object({
     screen: z.string(),
@@ -34,7 +34,7 @@ export const POST = (request: Request, { params }: Params) =>
         if (!body.success) return fail(400, 'Invalid request');
 
         const opened = await openScreen(tenant, product, body.data.screen);
-        if (opened.status !== 'ok') return denied(opened);
+        if (opened.status !== 'ok') return fail(404, 'Screen not found');
         const { workspace, screen } = opened;
 
         let instance = await currentInstance(tenant, product);

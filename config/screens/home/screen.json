@@ -4,7 +4,6 @@
   "title": "Home",
   "subtitle": "Your workspace for this product.",
   "description": "Landing screen of every product.",
-  "permission": "home:view",
   "components": [
     {
       "id": "welcome",
@@ -22,10 +21,6 @@
     {
       "id": "start",
       "label": "New illustration",
-      "visible": {
-        "var": "$role",
-        "ne": "viewer"
-      },
       "fresh": true,
       "next": [
         {

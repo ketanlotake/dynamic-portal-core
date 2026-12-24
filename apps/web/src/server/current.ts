@@ -7,8 +7,7 @@ import { backend, type Instance } from './backend.ts';
  * browser holds only an http-only cookie that says which instance it is, so no id is in a URL,
  * request body or response.
  */
-const PREFIX = 'portal-work.';
-const nameOf = (tenant: string, product: string) => `${PREFIX}${tenant}.${product}`;
+const nameOf = (tenant: string, product: string) => `portal-work.${tenant}.${product}`;
 
 export async function currentInstance(tenant: string, product: string): Promise<Instance | undefined> {
     const id = (await cookies()).get(nameOf(tenant, product))?.value;
@@ -23,10 +22,4 @@ export async function setCurrentInstance(tenant: string, product: string, id: st
 /** The next screen starts empty. The saved data stays in the backend. */
 export async function leaveCurrentInstance(tenant: string, product: string) {
     (await cookies()).delete(nameOf(tenant, product));
-}
-
-/** At sign-in: a new user never continues the previous user's work. */
-export async function leaveAllInstances() {
-    const jar = await cookies();
-    for (const { name } of jar.getAll()) if (name.startsWith(PREFIX)) jar.delete(name);
 }

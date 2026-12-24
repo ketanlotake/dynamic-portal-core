@@ -8,9 +8,6 @@
     "title": {
       "type": "string"
     },
-    "permission": {
-      "type": "string"
-    },
     "available": {
       "$ref": "#/$defs/Rule"
     },

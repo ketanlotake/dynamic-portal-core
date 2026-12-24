@@ -1,6 +1,6 @@
 /**
  * pnpm check:config — the definition of "valid". Reads every config file, resolves every screen for
- * every tenant × product × role and checks references. Also enforces governance rules on code.
+ * every tenant × product and checks references. Also enforces governance rules on code.
  * Runs in CI on every pull request.
  */
 import { readFile, readdir } from 'node:fs/promises';
@@ -31,17 +31,15 @@ async function safely<T>(what: string, run: () => Promise<T>): Promise<T | undef
     }
 }
 
-const [tenants = [], products = [], offerings = [], roles = [], menu = [], screenIds = []] =
-    await Promise.all([
-        safely('tenants', () => source.tenants()),
-        safely('products', () => source.products()),
-        safely('offerings', () => source.offerings()),
-        safely('roles.json', () => source.roles()),
-        safely('menu.json', () => source.menu()),
-        safely('screens', () => source.screenIds()),
-    ]);
+const [tenants = [], products = [], offerings = [], menu = [], screenIds = []] = await Promise.all([
+    safely('tenants', () => source.tenants()),
+    safely('products', () => source.products()),
+    safely('offerings', () => source.offerings()),
+    safely('menu.json', () => source.menu()),
+    safely('screens', () => source.screenIds()),
+]);
 
-// ---------------------------------------------------------------- tenants, products, roles
+// ---------------------------------------------------------------- tenants, products
 const tenantIds = new Set(tenants.map((t) => t.id));
 const productIds = new Set(products.map((p) => p.id));
 if (tenantIds.size !== tenants.length) add('tenants: duplicate id');
@@ -155,29 +153,27 @@ for (const tenant of tenants) {
     if (!inherit(chain).home) add(`tenants/${tenant.id}: no home screen (set "home" on it or its parent)`);
     // Every listed product, whatever its sale dates, so a product that starts selling later is checked too.
     for (const product of [undefined, ...offered(chain, offerings, products).map((p) => p.id)]) {
-        for (const role of roles) {
-            // Built here rather than by which hides products outside their sale dates.
-            const scope = { tenant: tenant.id, product, role: role.id, tenants: chain.map((t) => t.id) };
-            const opened = new Map<string, Screen>();
-            for (const id of screenIds) {
-                const resolved = await safely(`${id} (${tenant.id}/${product})`, () =>
-                    resolveScreen(source, scope, id),
-                );
-                if (!resolved) continue;
-                if (role.permissions.includes(resolved.screen.permission)) opened.set(id, resolved.screen);
-                views++;
-                checkScreen(resolved.screen, `${id} (${tenant.id}/${product ?? '-'}/${role.id})`);
-                if (product && walk(resolved.screen.components).some((c) => c.type === 'product-list'))
-                    add(`${id}: product-list is only for tenant-level screens`);
-            }
-            // The menu is built without reading screens, so prove every shown entry opens here.
-            if (product)
-                for (const item of menuFor(menu, scope, role.permissions))
-                    if (!opened.has(item.id))
-                        add(
-                            `menu.json: "${item.label}" is shown for ${tenant.id}/${product}/${role.id} but screen "${item.id}" does not open there; narrow its "when"`,
-                        );
+        // Built here rather than by which hides products outside their sale dates.
+        const scope = { tenant: tenant.id, product, tenants: chain.map((t) => t.id) };
+        const opened = new Map<string, Screen>();
+        for (const id of screenIds) {
+            const resolved = await safely(`${id} (${tenant.id}/${product})`, () =>
+                resolveScreen(source, scope, id),
+            );
+            if (!resolved) continue;
+            opened.set(id, resolved.screen);
+            views++;
+            checkScreen(resolved.screen, `${id} (${tenant.id}/${product ?? '-'})`);
+            if (product && walk(resolved.screen.components).some((c) => c.type === 'product-list'))
+                add(`${id}: product-list is only for tenant-level screens`);
         }
+        // The menu is built without reading screens, so prove every shown entry opens here.
+        if (product)
+            for (const item of menuFor(menu, scope))
+                if (!opened.has(item.id))
+                    add(
+                        `menu.json: "${item.label}" is shown for ${tenant.id}/${product} but screen "${item.id}" does not open there; narrow its "when"`,
+                    );
     }
 }
 
@@ -204,5 +200,5 @@ if (unique.length) {
 }
 console.log(
     `Config OK: ${tenants.length} tenants (${tenants.filter((t) => t.parent).length} sub-tenants), ${products.length} products, ` +
-        `${roles.length} roles, ${screenIds.length} screens, ${views} resolved views.`,
+        `${screenIds.length} screens, ${views} resolved views.`,
 );

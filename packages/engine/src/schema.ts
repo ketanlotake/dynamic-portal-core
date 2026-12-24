@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
-/** A test on one value. `var` reads form data or context ($tenant, $tenants, $product, $role). */
+/** A test on one value. `var` reads form data or context ($tenant, $tenants, $product). */
 const Condition = z
     .object({
         var: z.string().min(1),
@@ -220,8 +220,8 @@ const ActionChangeSchema = z
 
 /**
  * One menu entry: config/menu.json. The menu is built from this file alone (no screen is read).
- * `when` sees $tenant $tenants $product $role $permissions; pnpm check:config fails when an entry
- * is shown where its screen is not available or not allowed for the role.
+ * `when` sees $tenant $tenants $product; pnpm check:config fails when an entry
+ * is shown where its screen is not available.
  */
 export const MenuEntrySchema = z
     .object({
@@ -283,9 +283,7 @@ export const ScreenSchema = z
         level: z.enum(['product', 'tenant']).default('product'),
         /** Purpose in a sentence. For people and AI; not shown. */
         description: z.string().optional(),
-        /** Permission needed to open the screen and run its actions. */
-        permission: z.string(),
-        /** Whether the screen exists for this tenant / product / role. */
+        /** Whether the screen exists for this tenant / product. */
         available: RuleSchema.default(true),
         /** Needs data from earlier screens: opened only with an instance. */
         needsInstance: z.boolean().default(false),
@@ -302,7 +300,6 @@ export const OverrideSchema = z
     .object({
         description: z.string(),
         title: z.string(),
-        permission: z.string(),
         available: RuleSchema,
         /** Changes properties of components by id. */
         patch: z.record(z.string(), z.record(z.string(), z.unknown())),
@@ -327,7 +324,7 @@ export const OverrideSchema = z
     .strict();
 export type Override = z.infer<typeof OverrideSchema>;
 
-// --------------------------------------------------------------------- tenants, products, roles
+// --------------------------------------------------------------------- tenants, products
 
 export const BrandSchema = z
     .object({
@@ -401,9 +398,3 @@ export const ProductSchema = z
     })
     .strict();
 export type Product = z.infer<typeof ProductSchema>;
-
-export const RoleSchema = z
-    .object({ id: z.string(), name: z.string(), permissions: z.array(z.string()) })
-    .strict();
-export type Role = z.infer<typeof RoleSchema>;
-export const RolesFileSchema = z.array(RoleSchema);

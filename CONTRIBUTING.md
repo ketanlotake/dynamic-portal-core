@@ -6,7 +6,7 @@
 | ---------------------------------- | -------------------------------- | ---------------------------- |
 | `config/screens/<screen>/`         | feature team of that screen      | components, rules, overrides |
 | `config/tenants/`                  | tenant onboarding                | new tenant, branding         |
-| `config/products/`, `roles.json`   | product owners                   | products, permissions        |
+| `config/products/`, `menu.json`    | product owners                   | products, menu               |
 | `packages/`, `apps/web/`, `tools/` | platform team                    | new capability for everyone  |
 | `backend/`                         | backend team                     | operations, lookups, storage |
 
