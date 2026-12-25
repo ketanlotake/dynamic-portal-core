@@ -12,7 +12,7 @@ import {
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
 import { currentInstance, instanceFor, redirectFor } from '@/server/current.ts';
-import { chosenOptions } from '@/server/options.ts';
+import { acceptWithOptions } from '@/server/options.ts';
 import { fail, guarded, returnedValues, type Params } from '@/server/http.ts';
 
 /**
@@ -39,18 +39,25 @@ export const POST = (request: Request, { params }: Params) =>
             return fail(409, 'This screen is no longer open. Reload the page.');
         const context = contextOf(opened.workspace.scope);
         const saved = { data: instance?.data ?? {}, results: instance?.results ?? {} };
-        let accepted = acceptValues(opened.screen, body.data.data, saved, context);
-        if (accepted.wrongType.length) return fail(400, 'Invalid request');
         const nodes = walk(opened.screen);
         const reads = fieldsRead(
             effects,
             nodes.map((c) => [c.visible, c.disabled, c.value]),
         );
-        if (nodes.some((c) => c.optionsFrom && reads.includes(`${c.id}Label`))) {
-            const input = { ...accepted.values, ...context };
-            const options = await chosenOptions(opened.screen, input, { tenant, product }, new Map(), false);
-            accepted = acceptValues(opened.screen, body.data.data, saved, context, options);
-        }
+        const { data } = body.data;
+        // Choices are asked for only when a rule or computed field reads the label of one.
+        const accepted = nodes.some((c) => c.optionsFrom && reads.includes(`${c.id}Label`))
+            ? await acceptWithOptions(
+                  opened.screen,
+                  data,
+                  saved,
+                  context,
+                  { tenant, product },
+                  new Map(),
+                  false,
+              )
+            : acceptValues(opened.screen, data, saved, context);
+        if (accepted.wrongType.length) return fail(400, 'Invalid request');
         const known = { ...accepted.values, ...context };
         const usable =
             visibleInputs(opened.screen, known).some((c) => c.id === component.id) &&

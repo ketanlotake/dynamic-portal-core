@@ -1,11 +1,13 @@
 import 'server-only';
 import {
+    acceptValues,
     isFilled,
     lookupParams,
     visibleInputs,
     type Input,
     type Option,
     type ResolvedScreen,
+    type Saved,
     type TreeNode,
 } from '@portal/engine';
 import { backend } from './backend.ts';
@@ -64,4 +66,28 @@ export async function chosenOptions(
     const fields = lookups(screen, input).filter((c) => isFilled(input[c.id]));
     const loaded = await load(fields, input, place, asked, validate);
     return Object.fromEntries(Object.entries(loaded).map(([id, { options }]) => [id, options]));
+}
+
+/**
+ * `acceptValues` with the choices known. A chosen label can show another lookup field, so it repeats
+ * until no other choices are needed.
+ */
+export async function acceptWithOptions(
+    screen: ResolvedScreen,
+    sent: Input,
+    saved: Saved,
+    context: Input,
+    place: Place,
+    asked: Asked,
+    validate: boolean,
+) {
+    let options: Record<string, Option[]> = {};
+    let accepted = acceptValues(screen, sent, saved, context);
+    for (let round = 0; round <= screen.nodes.size && !accepted.wrongType.length; round++) {
+        const next = await chosenOptions(screen, { ...accepted.values, ...context }, place, asked, validate);
+        if (JSON.stringify(next) === JSON.stringify(options)) break;
+        options = next;
+        accepted = acceptValues(screen, sent, saved, context, options);
+    }
+    return { ...accepted, options };
 }

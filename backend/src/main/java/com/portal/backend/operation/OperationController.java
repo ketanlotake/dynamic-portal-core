@@ -20,7 +20,7 @@ class OperationController {
         this.operations = operations;
     }
 
-    record Request(@NotBlank String tenant, @NotBlank String product, Map<String, Object> data) {}
+    record Request(@NotBlank String tenant, @NotBlank String product, Map<String, Object> data, String key) {}
 
     record Response(Map<String, Object> values) {}
 
@@ -29,6 +29,6 @@ class OperationController {
         Operation operation = operations.get(name);
         if (operation == null) throw ApiException.notFound("Unknown operation: " + name);
         Map<String, Object> data = request.data() == null ? Map.of() : new HashMap<>(request.data());
-        return new Response(operation.run(new OperationRequest(request.tenant(), request.product(), data)));
+        return new Response(operation.run(new OperationRequest(request.tenant(), request.product(), data, request.key())));
     }
 }

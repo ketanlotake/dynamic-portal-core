@@ -11,6 +11,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -25,6 +26,8 @@ class IllustrationOperations {
     /** Business dates: the same zone as the portal, whatever the server's own. */
     private final Clock clock;
     private final AtomicLong sequence = new AtomicLong(1000);
+    /** Issued numbers by request key, so a repeated request gets the same one. In memory like the instances (sample). */
+    private final Map<String, Long> issued = new ConcurrentHashMap<>();
 
     IllustrationOperations(List<ProductPricing> pricing, @Value("${portal.time-zone}") String timeZone) {
         this.clock = Clock.system(ZoneId.of(timeZone));
@@ -41,8 +44,11 @@ class IllustrationOperations {
     @Bean("illustration.submit")
     Operation submit() {
         return r -> {
+            long next = r.key() == null
+                    ? sequence.incrementAndGet()
+                    : issued.computeIfAbsent(r.key(), key -> sequence.incrementAndGet());
             String number = "IL-%s-%s-%06d".formatted(
-                    r.tenant().toUpperCase(), r.product().toUpperCase(), sequence.incrementAndGet());
+                    r.tenant().toUpperCase(), r.product().toUpperCase(), next);
             return Map.of(
                     "illustrationNumber", number,
                     "validUntil", LocalDate.now(clock).plusDays(30).toString(),

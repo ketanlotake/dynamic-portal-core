@@ -92,6 +92,7 @@ Browser and server use the same functions for this (`engine/values.ts`).
 - What an input's state means is decided in one place, `settle`, for the browser and the server: hidden =
   empty and not saved, also when computed, with its kept label; disabled = keeps its saved or default value, unless an effect fills it (`set`, or
   a `call` that names it in `fills`); computed = always calculated. A shown value is a saved value.
+  `settleLabels` does the same with the kept labels, which can decide other fields.
 - Values from the browser and from operations must have the input's real type; nothing is converted.
 - A field that changes the outcome of an operation must `clear` that result in its `on.change`. The
   server applies the same `clear`, so a result is never saved next to inputs it was not calculated from.
@@ -141,7 +142,7 @@ new screen looks right with config only:
 | Endpoint                         | Purpose                                                    |
 | -------------------------------- | ---------------------------------------------------------- |
 | `POST/GET/PUT /api/v1/instances` | work in progress; `version` gives optimistic locking (409) |
-| `POST /api/v1/operations/{name}` | named business logic: one Spring bean per operation        |
+| `POST /api/v1/operations/{name}` | named business logic, one bean each; same `key` = repeated |
 | `GET /api/v1/lookups/{name}`     | option lists: one Spring bean per lookup                   |
 
 Requests and answers between browser and portal are typed in `engine/contracts.ts`; backend answers

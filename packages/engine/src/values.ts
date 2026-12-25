@@ -124,6 +124,28 @@ export function settle(tree: Tree, values: Input, start: Input, context: Input):
 }
 
 /**
+ * `settle` with the labels of the chosen options. A label can decide what another field is or shows, whose
+ * own label can decide the next one, so it repeats until the labels stay the same (at most once per component).
+ */
+export function settleLabels(
+    tree: Tree,
+    values: Input,
+    start: Input,
+    context: Input,
+    before: Input,
+    options: Readonly<Record<string, Option[]>>,
+): { values: Values; labels: Values } {
+    let labels: Values = {};
+    for (let round = 0; ; round++) {
+        const settled = settle(tree, { ...values, ...labels }, start, context).values;
+        const next = labelsOf(tree, settled, before, options);
+        const same = Object.keys(next).every((id) => next[id] === labels[id]);
+        if (same || round > tree.nodes.size) return { values: { ...settled, ...next }, labels: next };
+        labels = next;
+    }
+}
+
+/**
  * The saved values a screen uses: those of its inputs and what its texts, rules and effects read. The
  * browser gets only these, however much the work holds from other screens.
  */
@@ -185,9 +207,15 @@ export function acceptValues(
         inputs.filter((c) => !wrongType.includes(c.id)).map((c) => [c.id, sent[c.id] ?? null]),
     );
 
-    const settled = settle(tree, { ...start, ...entered }, start, context).values;
-    const labels = labelsOf(tree, settled, saved.data, options);
-    const input = { ...settled, ...labels, ...context };
+    const { values: settled, labels } = settleLabels(
+        tree,
+        { ...start, ...entered },
+        start,
+        context,
+        saved.data,
+        options,
+    );
+    const input = { ...settled, ...context };
     const results = { ...saved.results };
     // A hidden field counts as empty but was not changed by the user.
     for (const c of visibleInputs(tree, input)) {

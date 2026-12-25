@@ -9,9 +9,9 @@ import {
     forBrowser,
     isInput,
     isValid,
-    labelsOf,
     savedFor,
     settle,
+    settleLabels,
     startValues,
     unknownChoices,
     validateScreen,
@@ -30,7 +30,7 @@ import {
     setCurrentInstance,
 } from '@/server/current.ts';
 import { fail, guarded, refuse, returnedValues, type Params } from '@/server/http.ts';
-import { chosenOptions, type Asked } from '@/server/options.ts';
+import { acceptWithOptions, chosenOptions, type Asked } from '@/server/options.ts';
 
 /**
  * The one endpoint every screen action posts to. The server repeats every check the browser did:
@@ -69,19 +69,26 @@ export const POST = (request: Request, { params }: Params) =>
         const before = instance?.data ?? {};
         const saved = { data: before, results: instance?.results ?? {} };
         const sent = body.data.data;
-        const accepted = acceptValues(screen, sent, saved, context);
+        const place = { tenant, product };
+        const asked: Asked = new Map();
+        const accepted = await acceptWithOptions(
+            screen,
+            sent,
+            saved,
+            context,
+            place,
+            asked,
+            !!action?.validate,
+        );
         const { wrongType } = accepted;
-        let { values, results } = accepted;
+        let { values, results, options } = accepted;
         if (wrongType.length)
             return refuse({ fields: Object.fromEntries(wrongType.map((id) => [id, 'Invalid value'])) });
         if (!action || action.kind !== 'submit') return fail(404, 'Action not available');
 
-        const place = { tenant, product };
-        const asked: Asked = new Map();
-        let options = await chosenOptions(screen, { ...values, ...context }, place, asked, action.validate);
         const unknown = action.validate ? {} : unknownChoices(screen, values, before, context, options);
-        // Again with the choices known, because rules and computed fields may read a chosen label.
-        ({ values, results } = acceptValues(screen, { ...sent, ...unknown }, saved, context, options));
+        if (Object.keys(unknown).length)
+            ({ values, results } = acceptValues(screen, { ...sent, ...unknown }, saved, context, options));
         const input = { ...values, ...context };
         if (!evaluate(action.visible, input, true) || evaluate(action.disabled, input))
             return fail(404, 'Action not available');
@@ -93,7 +100,13 @@ export const POST = (request: Request, { params }: Params) =>
         let data = dataToSave(screen, values, before, context, options);
         for (const id of Object.keys(data)) delete results[id];
         const { values: returned } = action.operation
-            ? await backend.operation(action.operation, { tenant, product, data: { ...data, ...results } })
+            ? await backend.operation(action.operation, {
+                  tenant,
+                  product,
+                  data: { ...data, ...results },
+                  // The same for a repeated request on the same saved work, so the backend can tell.
+                  key: instance && `${instance.id}:${instance.version}`,
+              })
             : { values: {} };
         // A returned value that fills an input is data the user may change; anything else is a result.
         const { inputs, others } = returnedValues(screen, returned);
@@ -101,8 +114,7 @@ export const POST = (request: Request, { params }: Params) =>
             const start = startValues(screen, { ...data, ...inputs }, context);
             values = settle(screen, { ...values, ...inputs }, start, context).values;
             options = await chosenOptions(screen, { ...values, ...context }, place, asked, false);
-            values = { ...values, ...labelsOf(screen, values, data, options) };
-            values = settle(screen, values, start, context).values;
+            ({ values } = settleLabels(screen, values, start, context, data, options));
             data = dataToSave(screen, values, data, context, options);
         }
         for (const [id, value] of Object.entries(others)) (id in data ? data : results)[id] = value;
