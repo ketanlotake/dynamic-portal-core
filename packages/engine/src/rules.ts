@@ -61,6 +61,9 @@ export function evaluate(rule: Rule | undefined, input: Input, fallback = false)
     return true;
 }
 
+/** `{{field}}` in a text, replaced by the field's value. */
+export const textField = /\{\{\s*([\w$.-]+)\s*\}\}/g;
+
 /**
  * Field ids a rule, expression or text reads: every `{ "var": id }`, every `{{id}}` in text and
  * every `field` of a list item. Context values ($tenant…) are left out; they never change on a
@@ -70,7 +73,7 @@ export function fieldsRead(...items: unknown[]): string[] {
     const found = new Set<string>();
     const visit = (item: unknown): void => {
         if (typeof item === 'string') {
-            for (const m of item.matchAll(/\{\{\s*([\w$.-]+)\s*\}\}/g)) found.add(m[1]!);
+            for (const m of item.matchAll(textField)) found.add(m[1]!);
         } else if (Array.isArray(item)) item.forEach(visit);
         else if (item && typeof item === 'object') {
             const o = item as Values;

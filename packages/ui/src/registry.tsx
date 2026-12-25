@@ -26,7 +26,7 @@ import {
     TaskAltOutlined,
     VerifiedUserOutlined,
 } from '@mui/icons-material';
-import { fieldsRead, type ComponentType, type TreeNode, type Values } from '@portal/engine';
+import { fieldsRead, textField, type ComponentType, type TreeNode, type Values } from '@portal/engine';
 import { InputField, RadioField, SelectField, ToggleField, str, type RenderProps } from './inputs.tsx';
 
 type Renderer = (props: RenderProps) => ReactNode;
@@ -39,8 +39,8 @@ export function gridSize(node: TreeNode) {
 }
 
 /** `{{field}}` → current value (form data, saved data or $tenant / $product). */
-const fill = (text: string, values: Values) =>
-    text.replace(/\{\{\s*([\w$.-]+)\s*\}\}/g, (_, key: string) => display(values[key]));
+const fillText = (text: string, values: Values) =>
+    text.replace(textField, (_, key: string) => display(values[key]));
 
 function display(value: unknown): string {
     if (value === undefined || value === null || value === '') return '—';
@@ -177,13 +177,13 @@ export const registry: Readonly<Record<ComponentType, Renderer>> = {
     ),
     heading: ({ node, values }) => (
         <Typography variant="h6" component="h2">
-            {fill(node.label ?? '', values)}
+            {fillText(node.label ?? '', values)}
         </Typography>
     ),
-    paragraph: ({ node, values }) => <Typography>{fill(str(node.text) ?? '', values)}</Typography>,
+    paragraph: ({ node, values }) => <Typography>{fillText(str(node.text) ?? '', values)}</Typography>,
     alert: ({ node, values }) => (
         <Alert severity={(node.severity as AlertColor | undefined) ?? 'info'}>
-            {fill(str(node.text) ?? '', values)}
+            {fillText(str(node.text) ?? '', values)}
         </Alert>
     ),
     divider: () => <Divider />,
@@ -196,7 +196,7 @@ export const registry: Readonly<Record<ComponentType, Renderer>> = {
                     {node.label}
                 </Typography>
                 <Typography variant="h5" component="p" role="status">
-                    {empty ? (str(node.empty) ?? '—') : fill(text, values)}
+                    {empty ? (str(node.empty) ?? '—') : fillText(text, values)}
                 </Typography>
             </Box>
         );

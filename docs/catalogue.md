@@ -91,7 +91,7 @@ Label / value list of data, e.g. on a confirmation screen. true/false show as Ye
 
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `items` | `{ field: string, label: string }[]` | yes | Data keys to show, in order. |
+| `items` | `summaryItem[]` | yes | Data keys to show, in order: [{ "field": "…", "label": "…" }]. |
 
 ## Input types
 
@@ -102,7 +102,7 @@ Single-line text.
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `maxLength` | `number` |  | Maximum number of characters. |
-| `pattern` | `string` |  | Regular expression the value must match. |
+| `pattern` | `regex` |  | Regular expression the value must match. |
 | `patternMessage` | `string` |  | Error shown when `pattern` does not match. |
 
 ### `textarea`
@@ -112,7 +112,7 @@ Multi-line text.
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `maxLength` | `number` |  | Maximum number of characters. |
-| `pattern` | `string` |  | Regular expression the value must match. |
+| `pattern` | `regex` |  | Regular expression the value must match. |
 | `patternMessage` | `string` |  | Error shown when `pattern` does not match. |
 
 ### `email`
@@ -140,7 +140,7 @@ Drop-down with one choice.
 
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `options` | `{ value: string, label: string }[]` |  | Fixed choices. Use this or optionsFrom. |
+| `options` | `option[]` |  | Fixed choices: [{ "value": "…", "label": "…" }]. Use this or optionsFrom. |
 | `optionsFrom` | `optionsFrom` |  | Choices from a backend lookup: { "lookup": "plans", "params": { "product": { "var": "$product" } } }. Reloads when a parameter changes. |
 | `keepLabel` | `boolean` |  | Also save the chosen option label as "<id>Label", e.g. for a summary. |
 
@@ -150,7 +150,7 @@ Radio buttons with one choice (best for 2–4 options).
 
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
-| `options` | `{ value: string, label: string }[]` |  | Fixed choices. Use this or optionsFrom. |
+| `options` | `option[]` |  | Fixed choices: [{ "value": "…", "label": "…" }]. Use this or optionsFrom. |
 | `optionsFrom` | `optionsFrom` |  | Choices from a backend lookup: { "lookup": "plans", "params": { "product": { "var": "$product" } } }. Reloads when a parameter changes. |
 | `keepLabel` | `boolean` |  | Also save the chosen option label as "<id>Label", e.g. for a summary. |
 

@@ -39,8 +39,9 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    never in a URL, request body or response. One browser has one work in progress per tenant and product.
    The work remembers the screen it has reached and the ones before it. A `needsInstance` screen opens
    only when it is one of those; otherwise the user is sent to the screen the work has reached.
-5. **Render** (`ui/ScreenRenderer`): the page adds the progress bar from the screen's `flow` and sends the
-   browser only what it draws (`forBrowser`) and the saved values this screen uses (`savedFor`). The component tree through the registry. Rules (`visible`,
+5. **Render**: the page adds the progress bar from the screen's `flow` and sends the browser only what it
+   draws (`forBrowser`) and the saved values this screen uses (`savedFor`). `ui/ScreenRenderer.tsx` draws the
+   component tree through the registry; `ui/useScreenForm.ts` runs the form (steps 6 and 8). Rules (`visible`,
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
    through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called. `sends`
@@ -61,6 +62,18 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    the work as the server saved it, which comes with the answer (`work`), so the page is not loaded again. The browser's own Back reloads the saved data too.
 
 There is no fixed list of steps anywhere. The order of screens is only what actions' `next` say.
+
+### When something fails
+
+| What                                              | Limit | User sees                                            | Log                         |
+| ------------------------------------------------- | ----- | ---------------------------------------------------- | --------------------------- |
+| one backend call (`server/backend.ts`)            | 10 s  | the reason, at the field or at the top of the screen | reason and correlation id   |
+| lookup or `call` in the browser (`ui/request.ts`) | 15 s  | "Try again", or a message at the field               | the backend call's own line |
+| action in the browser                             | 60 s  | asked to reload the page: it may have been saved     | the backend call's own line |
+| rejected value (400, 422) or newer save (409)     |       | the backend's message                                | nothing: a normal answer    |
+| config file invalid, unreadable or missing        |       | the error page; the portal never goes on without it  | the file and the reason     |
+
+Only two things may be missing: a folder of `config/` with nothing in it, and an override file.
 
 ## Who owns which value
 
@@ -90,7 +103,7 @@ Browser and server use the same functions for this (`engine/values.ts`).
 - **Screen**: components (tree), actions, cross-field validations, availability.
 - **Offering** (`config/offerings/<tenant>.json`): products a tenant sells, in order, with its own
   names and optional `from`/`until` sale dates. A sub-tenant without a file uses its parent's.
-- **Menu** (`config/menu.json`): entries `{screen, label, order, group, fresh, when}`; `fresh` starts new work; `when` can read
+- **Menu** (`config/menu.json`): entries `{screen, label, order, fresh, when}`; `fresh` starts new work; `when` can read
   the context. `check:config` fails when an entry shows where its screen does not open.
 - **Component**: `type` from the catalogue (`docs/catalogue.md`), plus rules, expressions, effects.
 - **Rule** (one format everywhere): `{ "var": "age", "gte": 18, "lte": 75 }`, `all` / `any` / `not`.
@@ -181,7 +194,7 @@ JavaScript is 252 KB compressed; the registration page is 16 KB compressed.
 - 50 screens: one folder each, owned via CODEOWNERS; adding one needs no code. Start from a
   similar screen (`pnpm new:screen <id> "<Title>" --from <screen>`), `use` shared sections for repeated parts, and add the screen to its flow.
 - `pnpm check:config` with 50 screens, 10 products and 36 tenants (17,578 views): 12 s when every view read its
-  own files, under 2 s now that each file is read once per run. A page or endpoint reads only its own files, so
+  own files, about 2 s now that each file is read once per run. A page or endpoint reads only its own files, so
   its time does not change with the number of screens, products and tenants. Set `PORTAL_TENANT` in
   production: without it, `/` reads every tenant file to find the first main tenant.
 - 36+ tenants: one file each; sub-tenants inherit, so a branch file is usually 3 lines.

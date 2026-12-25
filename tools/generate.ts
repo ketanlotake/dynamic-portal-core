@@ -18,55 +18,23 @@ import {
     catalogue,
     commonProps,
     inputProps,
+    propSchema,
+    propsOf,
     type ComponentSpec,
+    type ComponentType,
     type PropSpec,
 } from '@portal/engine';
 import { repo } from './lib.ts';
 
 type Json = Record<string, unknown>;
 
-const ref = (id: string) => `#/$defs/${id}`;
+/** How the catalogue names what a property holds. */
+const typeText = (p: PropSpec) => p.type ?? p.oneOf.map((v) => `"${v}"`).join(' | ');
 
-/** JSON Schema of one property, from its catalogue type text. */
-function propSchema(prop: PropSpec): Json {
-    const base: Json = { description: prop.description };
-    const t = prop.type;
-    if (t === 'string') return { ...base, type: 'string' };
-    if (t === 'number') return { ...base, type: 'number' };
-    if (t === 'string[]') return { ...base, type: 'array', items: { type: 'string' } };
-    if (t === 'boolean') return { ...base, type: 'boolean' };
-    if (t === 'rule') return { ...base, $ref: ref('Rule') };
-    if (t === 'expression') return { ...base, $ref: ref('Expression') };
-    if (t === 'events') return { ...base, $ref: ref('Events') };
-    if (t === 'optionsFrom') return { ...base, $ref: ref('OptionsFrom') };
-    if (t === 'validation[]') return { ...base, type: 'array', items: { $ref: ref('Validation') } };
-    if (t === 'component[]') return { ...base, type: 'array', items: { $ref: ref('Component') } };
-    if (t.startsWith('"')) return { ...base, enum: t.split('|').map((v) => JSON.parse(v.trim())) };
-    if (t.startsWith('{ value')) {
-        return {
-            ...base,
-            type: 'array',
-            items: {
-                type: 'object',
-                properties: { value: { type: 'string' }, label: { type: 'string' } },
-                required: ['value', 'label'],
-                additionalProperties: false,
-            },
-        };
-    }
-    if (t.startsWith('{ field')) {
-        return {
-            ...base,
-            type: 'array',
-            items: {
-                type: 'object',
-                properties: { field: { type: 'string' }, label: { type: 'string' } },
-                required: ['field', 'label'],
-                additionalProperties: false,
-            },
-        };
-    }
-    return base;
+/** JSON Schema of one property. Shared parts (Rule, Expression…) stay `$ref`s to the file's own `$defs`. */
+function propJson(prop: PropSpec): Json {
+    const { properties } = z.toJSONSchema(z.object({ prop: propSchema(prop) }), { io: 'input' });
+    return { description: prop.description, ...(properties!.prop as Json) };
 }
 
 /** One strict JSON Schema branch per component type, so editors suggest only valid properties. */
@@ -74,29 +42,22 @@ function componentSchema(): Json {
     return {
         description: 'A component. `type` picks one of the catalogue entries (docs/catalogue.md).',
         oneOf: Object.entries(catalogue).map(([type, spec]: [string, ComponentSpec]) => {
-            const props: Record<string, PropSpec> = {
-                ...commonProps,
-                ...(spec.kind === 'input' ? inputProps : {}),
-                ...(spec.children
-                    ? { children: { type: 'component[]', description: 'Nested components.' } }
-                    : {}),
-                ...spec.props,
+            const props = Object.entries(propsOf(type as ComponentType));
+            const children: Json = {
+                description: 'Nested components.',
+                type: 'array',
+                items: { $ref: '#/$defs/Component' },
             };
             return {
                 title: type,
                 description: spec.description,
                 type: 'object',
                 properties: {
-                    ...Object.fromEntries(Object.entries(props).map(([k, p]) => [k, propSchema(p)])),
+                    ...Object.fromEntries(props.map(([k, p]) => [k, propJson(p)])),
+                    ...(spec.children ? { children } : {}),
                     type: { const: type },
                 },
-                required: [
-                    'id',
-                    'type',
-                    ...Object.entries(spec.props)
-                        .filter(([, p]) => p.required)
-                        .map(([k]) => k),
-                ],
+                required: props.filter(([, p]) => p.required).map(([k]) => k),
                 additionalProperties: false,
             };
         }),
@@ -139,7 +100,7 @@ await writeFile(
 
 // docs/catalogue.md
 const row = (k: string, p: PropSpec) =>
-    `| \`${k}\` | \`${p.type.replace(/\|/g, '\\|')}\` | ${p.required ? 'yes' : ''} | ${p.description.replace(/\|/g, '\\|')} |`;
+    `| \`${k}\` | \`${typeText(p).replace(/\|/g, '\\|')}\` | ${p.required ? 'yes' : ''} | ${p.description.replace(/\|/g, '\\|')} |`;
 const head = ['| Property | Type | Required | Meaning |', '| --- | --- | --- | --- |'];
 const md = [
     '# Component catalogue',

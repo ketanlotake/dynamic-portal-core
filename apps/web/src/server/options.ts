@@ -14,7 +14,7 @@ type Place = { tenant: string; product: string };
 /** Lookups already asked for by this request, so one with the same parameters is not asked twice. */
 export type Asked = Map<string, ReturnType<typeof backend.lookup>>;
 
-/** Options of these lookup fields, by id. A failed lookup is left out unless `strict`. */
+/** Options of these lookup fields, by id. A failed lookup is left out (backend.ts logs it) unless `strict`. */
 async function load(
     fields: readonly TreeNode[],
     input: Input,

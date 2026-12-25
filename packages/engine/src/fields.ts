@@ -14,8 +14,12 @@ const textCheck: Check = (value, c) => {
     return undefined;
 };
 
+/** Whether a value is one of the options. */
+export const isChoice = (options: readonly Option[], value: unknown) =>
+    options.some((o) => o.value === value);
+
 const optionCheck: Check = (v, c) =>
-    c.options && !c.options.some((o) => o.value === v) ? 'Choose one of the options' : undefined;
+    c.options && !isChoice(c.options, v) ? 'Choose one of the options' : undefined;
 
 /** How each input type's value is checked. TypeScript requires one entry per catalogue input. */
 const fieldTypes: Readonly<Record<InputType, Check>> = {

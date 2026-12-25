@@ -2,7 +2,7 @@
   "name": "@portal/web",
   "private": true,
   "type": "module",
-  "description": "Next.js host: one page route, one action endpoint, one lookup endpoint, server access checks, backend client.",
+  "description": "Next.js host: two pages (tenant home, screen), action / call / lookup endpoints, server access checks, backend client.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -11,7 +11,16 @@ import { z } from 'zod';
 /** Id of a tenant, product, screen or flow; also its file name. */
 export const Id = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
-export const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+
+/** A regular expression that compiles, so a wrong one fails when the file is read, not when it is used. */
+export const Regex = z.string().refine((text) => {
+    try {
+        return !!new RegExp(text);
+    } catch {
+        return false;
+    }
+}, 'not a valid regular expression');
 
 /** A test on one value. `var` reads form data or context ($tenant, $tenants, $product, $today). */
 const Condition = z
@@ -26,7 +35,7 @@ const Condition = z
         in: z.array(Scalar).optional(),
         has: Scalar.optional(),
         filled: z.boolean().optional(),
-        matches: z.string().optional(),
+        matches: Regex.optional(),
     })
     .strict();
 

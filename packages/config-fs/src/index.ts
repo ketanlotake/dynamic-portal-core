@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { z } from 'zod';
@@ -15,8 +16,8 @@ import {
 
 /**
  * ConfigSource over a config folder, used by the portal server and the tools. Reads fresh on every
- * call (no caching, by design) and only the files a request needs, in parallel. Every file is checked by its schema and an invalid
- * file fails with its path.
+ * call (no caching, by design) and only the files a request needs, in parallel. Every file is checked
+ * by its schema. A file that is invalid or cannot be read fails with its path.
  *
  *   config/menu.json
  *   config/tenants/<tenant>.json             main tenant (or config/tenants/<tenant>/<tenant>.json)
@@ -51,9 +52,19 @@ export function fileConfigSource(root: string): ConfigSource {
         return parsed.data;
     }
 
+    /** What a folder that may be missing holds. Any other failure is an error: never go on without the files. */
+    async function entriesOf(dir: string, recursive = false): Promise<Dirent[]> {
+        try {
+            return await readdir(dir, { recursive, withFileTypes: true });
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+            throw error;
+        }
+    }
+
     /** All `*.json` files under a folder, any depth. */
     async function jsonFiles(dir: string): Promise<string[]> {
-        const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
+        const entries = await entriesOf(dir, true);
         return entries
             .filter((e) => e.isFile() && e.name.endsWith('.json'))
             .map((e) => path.join(e.parentPath, e.name));
@@ -99,7 +110,11 @@ export function fileConfigSource(root: string): ConfigSource {
         products: () => readAll('products', ProductSchema, 'id'),
         offering: (tenantId) => readOne('offerings', tenantId, OfferingSchema, 'tenant'),
         offerings: () => readAll('offerings', OfferingSchema, 'tenant'),
-        menu: async () => (await readJson(path.join(root, 'menu.json'), MenuFileSchema)) ?? [],
+        async menu() {
+            const menu = await readJson(path.join(root, 'menu.json'), MenuFileSchema);
+            if (!menu) throw new Error('menu.json not found (for no menu, write [])');
+            return menu;
+        },
         async screenIds() {
             const entries = await readdir(path.join(root, 'screens'), { withFileTypes: true });
             return entries
@@ -119,10 +134,10 @@ export function fileConfigSource(root: string): ConfigSource {
         },
         async overrideScopes(screenId) {
             if (!safe(screenId)) return [];
-            const files = await readdir(path.join(root, 'screens', screenId, 'overrides')).catch(
-                () => [] as string[],
-            );
-            return files.filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -'.json'.length));
+            const entries = await entriesOf(path.join(root, 'screens', screenId, 'overrides'));
+            return entries
+                .filter((e) => e.name.endsWith('.json'))
+                .map((e) => e.name.slice(0, -'.json'.length));
         },
         async override(screenId, scope) {
             if (!safe(screenId) || !safe(scope)) return undefined;

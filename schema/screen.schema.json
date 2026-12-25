@@ -337,6 +337,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -348,15 +349,9 @@
               "description": "Why it exists, for people and AI. Not shown to users.",
               "type": "string"
             },
-            "children": {
-              "description": "Nested components.",
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Component"
-              }
-            },
             "icon": {
               "description": "Icon before the title.",
+              "type": "string",
               "enum": [
                 "person",
                 "mail",
@@ -370,6 +365,7 @@
             },
             "variant": {
               "description": "highlight: tinted card for a key figure.",
+              "type": "string",
               "enum": [
                 "plain",
                 "highlight"
@@ -377,10 +373,18 @@
             },
             "area": {
               "description": "Top-level only. aside: side panel on the right (below the form on phones).",
+              "type": "string",
               "enum": [
                 "main",
                 "aside"
               ]
+            },
+            "children": {
+              "description": "Nested components.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Component"
+              }
             }
           },
           "required": [
@@ -411,6 +415,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -458,6 +463,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -498,6 +504,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -543,6 +550,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -560,6 +568,7 @@
             },
             "severity": {
               "description": "Colour. Default info.",
+              "type": "string",
               "enum": [
                 "info",
                 "success",
@@ -597,6 +606,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -637,6 +647,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -686,6 +697,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -726,6 +738,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -738,7 +751,7 @@
               "type": "string"
             },
             "items": {
-              "description": "Data keys to show, in order.",
+              "description": "Data keys to show, in order: [{ \"field\": \"…\", \"label\": \"…\" }].",
               "type": "array",
               "items": {
                 "type": "object",
@@ -787,6 +800,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -874,6 +888,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -961,6 +976,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -1036,6 +1052,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -1127,6 +1144,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -1202,6 +1220,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -1249,7 +1268,7 @@
               }
             },
             "options": {
-              "description": "Fixed choices. Use this or optionsFrom.",
+              "description": "Fixed choices: [{ \"value\": \"…\", \"label\": \"…\" }]. Use this or optionsFrom.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -1305,6 +1324,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -1352,7 +1372,7 @@
               }
             },
             "options": {
-              "description": "Fixed choices. Use this or optionsFrom.",
+              "description": "Fixed choices: [{ \"value\": \"…\", \"label\": \"…\" }]. Use this or optionsFrom.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -1408,6 +1428,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
@@ -1483,6 +1504,7 @@
             },
             "width": {
               "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
               "enum": [
                 "full",
                 "half",
