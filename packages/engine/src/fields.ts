@@ -40,6 +40,9 @@ const fieldTypes: Readonly<Record<InputType, Check>> = {
     switch: () => undefined,
 };
 
+/** Why an input does not take this value, e.g. not one of its options; undefined = it does. */
+export const checkValue = (value: unknown, c: ComponentProps) => fieldTypes[c.type as InputType](value, c);
+
 export const isInput = (c: ComponentProps) => isComponentType(c.type) && catalogue[c.type].kind === 'input';
 export const isToggle = (c: ComponentProps) => c.type === 'checkbox' || c.type === 'switch';
 

@@ -10,10 +10,12 @@ import path from 'node:path';
 import {
     buildTree,
     catalogue,
+    checkValue,
     expandSections,
     fieldsRead,
     inherit,
     inputsInOrder,
+    isFilled,
     isComponentType,
     isInput,
     menuFor,
@@ -23,6 +25,7 @@ import {
     propsOf,
     readChain,
     resolveScreen,
+    textField,
     today,
     toType,
     walk,
@@ -59,9 +62,13 @@ function add(problem: string, view?: Pick<View, 'screen' | 'name'>) {
     if (view) screens.set(view.screen, (screens.get(view.screen) ?? new Set()).add(view.name));
 }
 
-/** Mistakes in resolved screens. Their files are looked up at the end, so a check without mistakes stays fast. */
-const inViews: { view: View; place: Place; text: string }[] = [];
-const report = (view: View, place: Place, text: string) => inViews.push({ view, place, text });
+/**
+ * Mistakes in resolved screens. Their files are looked up at the end, so a check without mistakes stays fast.
+ * `only` = in this view alone, not in the others built from the same files.
+ */
+const inViews: { view: View; place: Place; text: string; only?: boolean }[] = [];
+const report = (view: View, place: Place, text: string, only?: boolean) =>
+    inViews.push({ view, place, text, only });
 
 const messages = (error: unknown) =>
     (error instanceof AggregateError ? error.errors : [error]).flatMap((e) => {
@@ -99,7 +106,8 @@ const [tenants = [], products = [], offerings = [], menu = [], screenIds = [], s
         safely(() => source.flows()),
     ]);
 
-const tenantIds = new Set(tenants.map((t) => t.id));
+const idOf = ({ id }: { id: string }) => id;
+const tenantIds = new Set(tenants.map(idOf));
 const productIds = new Set(products.map((p) => p.id));
 const scopes = new Set([
     ...productIds,
@@ -117,8 +125,10 @@ for (const id of screenIds)
         baseScreens.set(id, screen);
         overrideNames.set(id, await source.overrideScopes(id));
     });
+/** Every override as one text, to find what refers to a file. */
+let overrideTexts = '';
 for (const [id, names] of overrideNames)
-    for (const name of names) await safely(() => source.override(id, name));
+    for (const name of names) overrideTexts += JSON.stringify(await safely(() => source.override(id, name)));
 
 // One broken file would make every screen, tenant or product that uses it look wrong too.
 if (problems.size)
@@ -170,7 +180,13 @@ function checkSectionsAndFlows() {
     const sectionsById = new Map(sections.map((s) => [s.id, s]));
     for (const { id } of sections)
         try {
-            buildTree(expandSections([{ use: id } as Component], sectionsById));
+            const tree = buildTree(expandSections([{ use: id } as Component], sectionsById));
+            for (const c of walk(tree))
+                checkComponent(c, (property, text) =>
+                    add(
+                        `config/sections/${id}.json: component "${c.id}"${property ? `, "${property}"` : ''}: ${text}`,
+                    ),
+                );
         } catch (error) {
             add(`config/sections/${id}.json: ${(error as Error).message}`);
         }
@@ -205,6 +221,35 @@ async function checkScreenFiles() {
     }
 }
 
+/** Every file in config/ has a name and a folder that the portal reads (see config-fs). */
+async function checkFiles() {
+    const id = '[a-z][a-z0-9-]*';
+    const known = new RegExp(
+        `^(README\\.md|menu\\.json|(products|offerings|sections|flows)/${id}\\.json|tenants/(${id}/)?${id}\\.json|` +
+            `screens/${id}/(screen\\.json|overrides/${id}(\\.${id})?\\.json))$`,
+    );
+    for (const entry of await readdir(path.join(repo, 'config'), { recursive: true, withFileTypes: true })) {
+        const file = path.relative(repo, path.join(entry.parentPath, entry.name)).replaceAll('\\', '/');
+        if (entry.isFile() && !entry.name.startsWith('.') && !known.test(file.slice('config/'.length)))
+            add(`${file}: the portal does not read this file; see config/README.md for names and folders`);
+    }
+}
+
+/** Files that nothing refers to. Allowed, because a pull request may prepare them, so only listed. */
+function notUsed() {
+    const text = JSON.stringify([...baseScreens.values(), sections, menu, products, tenants, offerings]);
+    const unused = (kind: string, ids: Iterable<string>, ...keys: string[]) =>
+        [...ids]
+            .filter((id) => !keys.some((key) => (text + overrideTexts).includes(`"${key}":"${id}"`)))
+            .map((id) => `${kind} "${id}"`);
+    return [
+        ...unused('section', sections.map(idOf), 'use'),
+        ...unused('flow', flows.map(idOf), 'flow'),
+        ...unused('screen', screenIds, 'to', 'home', 'screen'),
+        ...unused('product', productIds, 'product'),
+    ];
+}
+
 function checkOverrideNames() {
     for (const [id, names] of overrideNames)
         for (const scope of names)
@@ -235,10 +280,22 @@ const beans = (kind: string) => {
 const operations = beans('Operation');
 const lookups = beans('Lookup');
 
-/** Fields that hold a value somewhere: inputs of any screen, and values named in the backend (results). */
-const fields = new Set([...java.matchAll(/"([A-Za-z][\w-]*)"/g)].map((m) => m[1]!));
-/** Field a rule, expression, text or `clear` names → where. Checked once all fields are known. */
-const named = new Map<string, { view: View; place: Place; verb: string }[]>();
+/** Texts in the backend's code; the names of results (e.g. a premium) are among them. */
+const backendNames = new Set([...java.matchAll(/"([A-Za-z][\w-]*)"/g)].map((m) => m[1]!));
+/** What a screen has and names, once for all views built from the same files. */
+type Names = {
+    fields: Set<string>;
+    /** Fields that a rule, expression, text or `clear` names. */
+    named: { id: string; place: Place; verb: string }[];
+};
+const namesIn = new Map<string, Names>();
+/** Views of one tenant and product, whose fields can name each other. */
+const together: View[][] = [];
+/** Views of overrides for products not sold: their fields may be on any screen. */
+const notSold: View[] = [];
+/** Fixed options of an input in any view, and the rules that compare it with a value. */
+const choices = new Map<string, Set<unknown>>();
+const compared: { id: string; to: unknown; view: View; place: Place }[] = [];
 
 const contextIds: Record<string, ReadonlySet<string> | undefined> = {
     $tenant: tenantIds,
@@ -249,6 +306,10 @@ const contextNames = [...Object.keys(contextIds), '$today', '$products'];
 
 /** Every `{ "var": "$…" }` must name a context value and compare it with ids that exist. */
 function checkContext(item: unknown, report: (text: string) => void) {
+    if (typeof item === 'string')
+        for (const [, name] of item.matchAll(textField))
+            if (name!.startsWith('$') && !contextNames.includes(name!))
+                report(`unknown context value "${name}"`);
     if (!item || typeof item !== 'object') return;
     const { var: name, eq, ne, has, in: list } = item as Record<string, unknown>;
     if (typeof name === 'string' && name.startsWith('$')) {
@@ -261,11 +322,30 @@ function checkContext(item: unknown, report: (text: string) => void) {
     for (const inner of Object.values(item)) checkContext(inner, report);
 }
 
+/** Reports a rule that compares an input of this screen with a value it can never have. */
+function checkCompared(item: unknown, screen: ResolvedScreen, view: View, place: Place) {
+    if (!item || typeof item !== 'object') return;
+    const { var: id, eq, ne, in: list } = item as Record<string, unknown>;
+    const node = typeof id === 'string' ? screen.nodes.get(id) : undefined;
+    for (const to of node && isInput(node) ? [eq, ne, ...(Array.isArray(list) ? list : [])] : []) {
+        if (to === undefined || to === null) continue;
+        if (toType(node!.type as InputType, to) !== to) report(view, place, neverIs(node!.id, to));
+        // Another tenant may have more options, so these are compared once all are known.
+        else if (node!.options) compared.push({ id: node!.id, to, view, place });
+    }
+    for (const inner of Object.values(item)) checkCompared(inner, screen, view, place);
+}
+const neverIs = (id: string, to: unknown) =>
+    `compares "${id}" with ${JSON.stringify(to)}, which it can never be`;
+
 /** Notes the fields a screen has and names, and checks its context rules. */
 function checkNames(screen: ResolvedScreen, view: View) {
-    const note = (id: string, verb: string, place: Place) =>
-        named.set(id, [...(named.get(id) ?? []), { view, place, verb }]);
+    const { fields, named }: Names = { fields: new Set(), named: [] };
+    namesIn.set(filesOf(view), { fields, named });
+    const note = (path: string, verb: string, place: Place) =>
+        named.push({ id: path.split('.')[0]!, place, verb });
     const visit = (value: unknown, place: Place) => {
+        checkCompared(value, screen, view, place);
         checkContext(value, (text) => report(view, place, text));
         for (const id of fieldsRead(value)) note(id, 'reads', place);
     };
@@ -275,6 +355,8 @@ function checkNames(screen: ResolvedScreen, view: View) {
             for (const id of 'clear' in effect ? effect.clear : [])
                 note(id, 'clears', { component: c.id, property: 'on' });
         if (isInput(c)) fields.add(c.id);
+        if (c.options)
+            choices.set(c.id, new Set([...(choices.get(c.id) ?? []), ...c.options.map((o) => o.value)]));
         if (c.keepLabel) fields.add(`${c.id}Label`);
     }
     for (const a of screen.actions)
@@ -333,9 +415,13 @@ function checkScreen(screen: ResolvedScreen, view: View) {
         if (c.optionsFrom && !lookups.has(c.optionsFrom.lookup))
             at('optionsFrom', `unknown lookup "${c.optionsFrom.lookup}" (no such @Bean in backend/)`);
         checkComponent(c, at);
-        const literal = c.default !== null && typeof c.default !== 'object' ? c.default : undefined;
+        const literal = typeof c.default !== 'object' ? c.default : undefined;
         if (isInput(c) && literal !== undefined && toType(c.type as InputType, literal) !== literal)
             at('default', `${JSON.stringify(literal)} is not a value for a ${c.type}`);
+        else if (isInput(c) && isFilled(literal)) {
+            const wrong = checkValue(literal, c);
+            if (wrong) at('default', `is ${JSON.stringify(literal)}: ${wrong}`);
+        }
         if (c.area !== undefined && c.parentId) at('area', 'only works on top-level sections');
         // The server finds a call by its operation, so one operation has one "sends" per component.
         const sends = new Map<string, string>();
@@ -414,8 +500,6 @@ async function checkViews() {
             add(`${fileOf(tenant)}: ${(error as Error).message}`);
             continue;
         }
-        if (!(await source.tenant(tenant.id)))
-            add(`${fileOf(tenant)}: put the file in config/tenants/ or in its main tenant's folder there`);
         if (!chain.length) continue;
         chains.set(tenant.id, chain);
         if (!inherit(chain).home) add(`${fileOf(tenant)}: no home screen (set "home" on it or its parent)`);
@@ -439,11 +523,18 @@ async function checkViews() {
                 const place = list && { component: list.id, property: 'type' };
                 if (place) report(result.view, place, 'product-list is only for tenant-level screens');
             }
+            together.push([...opened.values()].map((o) => o.view));
             const opens = (id: string) => opened.has(id) || broken.has(id) || !screenIds.includes(id);
+            const home = product ? products.find((p) => p.id === product)?.home : inherit(chain).home;
+            const homeFile = product ? `config/products/${product}.json` : fileOf(tenant);
+            if (home && !opens(home))
+                add(`${homeFile}: home "${home}" does not open there`, { screen: home, name });
+            const needsWork = (id: string) => baseScreens.get(id)?.needsInstance;
+            if (home && needsWork(home)) add(`${homeFile}: home "${home}" needs data from earlier screens`);
             // Opening the next screen would answer 404.
             for (const { screen, view } of opened.values())
-                for (const { id: action, next } of screen.actions)
-                    for (const { to } of next.filter((n) => !opens(n.to)))
+                for (const { id: action, next, fresh } of screen.actions)
+                    for (const { to } of next.filter((n) => !opens(n.to) || (fresh && needsWork(n.to))))
                         report(
                             view,
                             { action, property: 'next' },
@@ -451,7 +542,7 @@ async function checkViews() {
                         );
             // The menu is built without reading screens, so prove every shown entry opens here.
             for (const item of product ? menuFor(menu, scope) : [])
-                if (!opens(item.id))
+                if (!opens(item.id) || needsWork(item.id))
                     add(
                         `config/menu.json: "${item.label}" is shown where screen "${item.id}" does not open; narrow its "when"`,
                         { screen: item.id, name },
@@ -474,21 +565,32 @@ async function checkUnusedOverrides() {
             const [tenant, product] = productIds.has(name) ? ['', name] : name.split('.');
             const chain = chains.get(tenant!) ?? [];
             const scope = { tenant: tenant!, product, tenants: chain.map((t) => t.id), today: today() };
-            await checkView(id, scope, `${name} (not sold)`);
+            const { view } = await checkView(id, scope, `${name} (not sold)`);
+            if (view) notSold.push(view);
         }
 }
 
+/** Every field a screen names is an input this tenant and product have, or a result of the backend. */
 function checkFieldsNamed() {
     // A screen that failed above has not shown its fields, and a component of an unknown type is no input.
     if (problems.size || inViews.some(({ place }) => place.property === 'type')) return;
-    for (const [id, places] of named)
-        if (!fields.has(id.split('.')[0]!))
-            for (const { view, place, verb } of places)
-                report(
-                    view,
-                    place,
-                    `${verb} "${id}", which is no input on any screen and no value named in backend/`,
-                );
+    const fieldsOf = (views: readonly View[]) =>
+        new Set(views.flatMap((view) => [...namesIn.get(filesOf(view))!.fields]));
+    const anywhere = new Set([...namesIn.values()].flatMap(({ fields }) => [...fields]));
+    const check = (views: readonly View[], fields: ReadonlySet<string>) => {
+        for (const view of views)
+            for (const { id, place, verb } of namesIn.get(filesOf(view))!.named) {
+                if (fields.has(id) || (backendNames.has(id) && !anywhere.has(id))) continue;
+                const where = anywhere.has(id)
+                    ? 'which this tenant and product have on no screen'
+                    : 'which is no input on any screen and no value named in backend/';
+                report(view, place, `${verb} "${id}", ${where}`, true);
+            }
+    };
+    for (const views of together) check(views, fieldsOf(views));
+    check(notSold, anywhere);
+    for (const { id, to, view, place } of compared)
+        if (!choices.get(id)!.has(to)) report(view, place, neverIs(id, to));
 }
 
 /** Business names belong in config/, never in code: a tenant or product id in source is a bug. */
@@ -507,7 +609,7 @@ async function checkCode() {
 /** Adds the mistakes found in resolved screens, each with the file it is in. */
 async function addProblemsInViews() {
     const traces = new Map<string, Trace>();
-    for (const { view, place, text } of inViews) {
+    for (const { view, place, text, only } of inViews) {
         const files = filesOf(view);
         const trace = traces.get(files) ?? (await traceScreen(source, view.scope, view.screen));
         traces.set(files, trace);
@@ -528,7 +630,7 @@ async function addProblemsInViews() {
         const cause = removedBy ? ` (removed by ${removedBy})` : '';
         const at = where.filter(Boolean).join(', ');
         const problem = at + (at && !text.startsWith('is ') ? ': ' : ' ') + text;
-        for (const { screen, name } of alike.get(files) ?? [view])
+        for (const { screen, name } of (!only && alike.get(files)) || [view])
             add(`${file}: ${problem}${cause}`, { screen, name });
     }
 }
@@ -557,6 +659,7 @@ checkOfferings();
 checkSectionsAndFlows();
 await checkScreenFiles();
 checkOverrideNames();
+await checkFiles();
 await checkContextRules();
 await checkViews();
 await checkUnusedOverrides();
@@ -569,3 +672,5 @@ console.log(
     `Config OK: ${tenants.length} tenants (${tenants.filter((t) => t.parent).length} sub-tenants), ${products.length} products, ` +
         `${screenIds.length} screens, ${views} resolved views.`,
 );
+const unused = notUsed();
+if (unused.length) console.log(`Not used yet: ${unused.join(', ')}.`);

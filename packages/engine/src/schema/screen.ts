@@ -120,15 +120,15 @@ const componentFields = Object.fromEntries(
         .map(([key, prop]) => [key, propSchema(prop)]),
 );
 
+/** Id of a component; for an input also its data key. */
+export const componentId = /^[A-Za-z][\w-]*$/;
+
 export const ComponentSchema: z.ZodType<Component> = z
     .lazy(() =>
         z
             .object({
                 /** Optional with `use`: then the shared section's id. */
-                id: z
-                    .string()
-                    .regex(/^[A-Za-z][\w-]*$/, 'ids are letters, digits, _ or -')
-                    .optional(),
+                id: z.string().regex(componentId, 'ids are letters, digits, _ or -').optional(),
                 /** Omitted when `use` names a shared section. */
                 type: z.string().min(1).optional(),
                 /** A shared section from config/sections/<use>.json; other keys here replace its own. */

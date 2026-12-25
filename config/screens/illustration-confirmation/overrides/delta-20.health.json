@@ -1,0 +1,11 @@
+{
+  "description": "Branch 20 does not offer dental cover.",
+  "patch": {
+    "planItems": {
+      "items": [
+        { "field": "healthPlanLabel", "label": "Plan" },
+        { "field": "hospitalDaysLabel", "label": "Hospital days" }
+      ]
+    }
+  }
+}

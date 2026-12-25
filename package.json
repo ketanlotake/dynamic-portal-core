@@ -12,7 +12,7 @@
     "start": "pnpm --filter @portal/web start",
     "check": "pnpm check:config && pnpm format:check && pnpm lint && pnpm typecheck",
     "check:config": "node --experimental-strip-types tools/check-config.ts",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -p packages/engine && tsc -p packages/config-fs && tsc -p packages/ui && tsc -p apps/web && tsc -p tools",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
