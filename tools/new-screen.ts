@@ -6,11 +6,11 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ScreenSchema } from '@portal/engine';
-import { args, configRoot, fail, isId, source, writeConfig, writeFormatted } from './lib.ts';
+import { args, configRoot, fail, isId, source, writeConfig, writeFormatted, text } from './lib.ts';
 
 const usage = 'Usage: pnpm new:screen <id-in-kebab-case> "<Title>" [--from <screen>] [--menu "Label"]';
-const { positional, options } = args(usage, { options: ['from', 'menu'] });
-const [id, title] = positional;
+const { positionals, values: options } = args(usage, { from: text, menu: text });
+const [id, title] = positionals;
 if (!id || !title || !isId(id)) fail(usage);
 const dir = path.join(configRoot, 'screens', id);
 if (existsSync(dir)) fail(`config/screens/${id} already exists`);

@@ -31,12 +31,12 @@ import {
     type Rule,
     type TreeNode,
 } from '@portal/engine';
-import { args, fail, source } from './lib.ts';
+import { args, fail, flag, source, text } from './lib.ts';
 import { traceScreen, winner, type Origins, type Trace } from './trace.ts';
 
 const usage = 'Usage: pnpm explain <tenant> [product|-] [screen] [component] [--data field=value,…] [--json]';
-const { positional, options } = args(usage, { options: ['data'], flags: ['json'] });
-const [tenant, productArg, screenId, componentId] = positional;
+const { positionals, values: options } = args(usage, { data: text, json: flag });
+const [tenant, productArg, screenId, componentId] = positionals;
 if (!tenant) fail(usage);
 const product = productArg === '-' ? undefined : productArg;
 
@@ -153,13 +153,18 @@ function hiddenParent(screen: ResolvedScreen, node: TreeNode, input: Input): Tre
 
 function explainParts(screen: ResolvedScreen, trace: Trace, input: Input) {
     const short = (file: string) => file.replace(`config/screens/${screen.id}/`, '').replace('config/', '');
+    /** The file, and the properties that come from another one, e.g. `← screen.json; label ← overrides/life.json`. */
+    const from = (origins: Origins, file: string) =>
+        `← ${short(file)}` +
+        [...origins]
+            .map(([key, files]) => (files.at(-1) === file ? '' : `; ${key} ← ${short(files.at(-1)!)}`))
+            .join('');
     console.log(`"${screen.title}"  ← ${short(winner(trace.screen, 'title')!)}\n`);
     console.log(`Files, weakest first; a later one wins:\n${trace.files.map((f) => `   ${f}`).join('\n')}\n`);
 
     console.log(`Components, ${withData}:`);
     for (const node of walk(screen)) {
         const origins = trace.components.get(node.id)!;
-        const from = winner(origins, 'type')!;
         let depth = 1;
         for (let p = node.parentId; p !== undefined; p = screen.nodes.get(p)!.parentId) depth++;
         const states = [
@@ -170,7 +175,7 @@ function explainParts(screen: ResolvedScreen, trace: Trace, input: Input) {
         ].filter(Boolean);
         const label = node.label ? ` "${node.label}"` : '';
         console.log(
-            `${'   '.repeat(depth)}${node.id} (${node.type})${label}${states.length ? ` [${states.join(', ')}]` : ''}  ← ${short(from)}${changes(origins, from, short)}`,
+            `${'   '.repeat(depth)}${node.id} (${node.type})${label}${states.length ? ` [${states.join(', ')}]` : ''}  ${from(origins, winner(origins, 'type')!)}`,
         );
     }
     for (const [id, file] of trace.removed) console.log(`   ${id}: removed by ${short(file)}`);
@@ -178,18 +183,11 @@ function explainParts(screen: ResolvedScreen, trace: Trace, input: Input) {
     console.log('\nActions:');
     for (const action of screen.actions) {
         const origins = trace.actions.get(action.id)!;
-        const from = origins.get('label')![0]!;
-        console.log(`   ${actionText(action)}  ← ${short(from)}${changes(origins, from, short)}`);
+        console.log(`   ${actionText(action)}  ${from(origins, origins.get('label')![0]!)}`);
     }
     if (screen.validations.length) console.log('\nCross-field checks:');
     screen.validations.forEach((v, i) => console.log(`   "${v.message}"  ← ${short(trace.validations[i]!)}`));
     console.log('\nOne component: add its id. The final JSON: add --json.');
-}
-
-/** Properties that come from another file than the item itself, e.g. `; label ← overrides/life.json`. */
-function changes(origins: Origins, from: string, short: (file: string) => string): string {
-    const other = [...origins].filter(([, files]) => files.at(-1) !== from);
-    return other.map(([key, files]) => `; ${key} ← ${short(files.at(-1)!)}`).join('');
 }
 
 // ---------------------------------------------------------------------------------------------- one component

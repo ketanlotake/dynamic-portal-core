@@ -4,11 +4,11 @@
  * tenants that sell it and put product-specific screen parts in config/screens/<screen>/overrides/<id>.json.
  */
 import { ProductSchema } from '@portal/engine';
-import { args, fail, isId, screensAt, source, writeConfig } from './lib.ts';
+import { args, fail, isId, screensAt, source, writeConfig, text } from './lib.ts';
 
 const usage = 'Usage: pnpm new:product <id> "<Name>" [--home screen]';
-const { positional, options } = args(usage, { options: ['home'] });
-const [id, name] = positional;
+const { positionals, values: options } = args(usage, { home: text });
+const [id, name] = positionals;
 if (!id || !name || !isId(id)) fail(usage);
 if ((await source.products()).some((p) => p.id === id)) fail(`Product "${id}" already exists`);
 if ((await source.tenants()).some((t) => t.id === id)) fail(`"${id}" is already a tenant`);

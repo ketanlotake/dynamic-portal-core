@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { fileConfigSource } from '@portal/config-fs';
 import { Id, type ConfigSource, type Screen } from '@portal/engine';
 import prettier from 'prettier';
@@ -29,24 +29,17 @@ export function readOnce(from: ConfigSource): ConfigSource {
     return Object.fromEntries(Object.entries(from).map(once)) as ConfigSource;
 }
 
+/** Kinds of options for `args`. */
+export const text = { type: 'string' } as const;
+export const flag = { type: 'boolean' } as const;
+
 /**
- * Positional arguments, `--name value` or `--name=value` options, and `--name` flags. An option that is
- * not listed, or has no value, ends the command: a typing mistake must never be ignored.
+ * Positional arguments and `--name value`, `--name=value` or `--flag` options. An option that is not
+ * listed, or has no value, ends the command: a typing mistake must never be ignored.
  */
-export function args<Option extends string = never, Flag extends string = never>(
-    usage: string,
-    { options = [], flags = [] }: { options?: Option[]; flags?: Flag[] } = {},
-) {
-    const named = (names: string[], type: 'string' | 'boolean') => names.map((name) => [name, { type }]);
+export function args<T extends ParseArgsOptionsConfig>(usage: string, options: T) {
     try {
-        const { positionals, values } = parseArgs({
-            allowPositionals: true,
-            options: Object.fromEntries([...named(options, 'string'), ...named(flags, 'boolean')]),
-        });
-        return {
-            positional: positionals,
-            options: values as Partial<Record<Option, string> & Record<Flag, boolean>>,
-        };
+        return parseArgs({ allowPositionals: true, options });
     } catch (error) {
         return fail(`${(error as Error).message}\n${usage}`);
     }

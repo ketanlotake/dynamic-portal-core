@@ -40,9 +40,10 @@ export async function traceScreen(source: ConfigSource, scope: Scope, screenId: 
     };
     const parents = new Map<string, string | undefined>();
 
-    const note = (origins: Origins, item: object, from: string) => {
+    const note = (origins: Origins = new Map(), item: object, from: string) => {
         for (const key of Object.keys(item))
             if (!structure.includes(key)) origins.set(key, [...(origins.get(key) ?? []), from]);
+        return origins;
     };
 
     /** A component with its shared section (which may use others) underneath its own properties. */
@@ -50,11 +51,9 @@ export async function traceScreen(source: ConfigSource, scope: Scope, screenId: 
     async function read(component: Component, from: string): Promise<Read> {
         const section = component.use && (await source.section(component.use));
         const shared = section ? await read(section, `config/sections/${component.use}.json`) : undefined;
-        const origins = shared?.origins ?? new Map();
-        note(origins, component, from);
         return {
             id: component.id ?? shared!.id,
-            origins,
+            origins: note(shared?.origins, component, from),
             children: component.children ?? shared?.children ?? [],
             childrenFrom: component.children || !shared ? from : shared.childrenFrom,
         };
@@ -75,32 +74,21 @@ export async function traceScreen(source: ConfigSource, scope: Scope, screenId: 
         trace.removed.set(id, from);
     }
     async function apply(override: Override, from: string) {
-        const { title, available } = override;
-        note(
-            trace.screen,
-            { ...(title !== undefined && { title }), ...(available !== undefined && { available }) },
-            from,
-        );
+        note(trace.screen, override, from);
         for (const id of override.remove ?? []) remove(id, from);
         for (const { component, into } of override.add ?? []) await add([component], from, into);
         for (const [id, props] of Object.entries(override.patch ?? {}))
             note(trace.components.get(id)!, props, from);
         for (const [id, { remove: gone, ...change }] of Object.entries(override.actions ?? {})) {
-            const origins = trace.actions.get(id) ?? new Map();
-            note(origins, change, from);
             if (gone) trace.actions.delete(id);
-            else trace.actions.set(id, origins);
+            else trace.actions.set(id, note(trace.actions.get(id), change, from));
         }
         trace.validations.push(...(override.validations ?? []).map(() => from));
     }
 
     note(trace.screen, screen, file);
     await add(screen.components, file);
-    for (const action of screen.actions) {
-        const origins: Origins = new Map();
-        note(origins, action, file);
-        trace.actions.set(action.id, origins);
-    }
+    for (const action of screen.actions) trace.actions.set(action.id, note(undefined, action, file));
     for (const name of overrideScopes(scope).filter((s) => existing.includes(s))) {
         const from = `config/screens/${screenId}/overrides/${name}.json`;
         const override = await source.override(screenId, name);

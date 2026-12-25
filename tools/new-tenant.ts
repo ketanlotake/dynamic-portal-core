@@ -5,12 +5,17 @@
  * its home is the tenant-level screen, and --home is only needed when there are several.
  */
 import { OfferingSchema, TenantSchema } from '@portal/engine';
-import { args, fail, isId, screensAt, source, writeConfig } from './lib.ts';
+import { args, fail, isId, screensAt, source, writeConfig, text } from './lib.ts';
 
 const usage =
     'Usage: pnpm new:tenant <id> "<Name>" [--parent p] [--products a,b] [--home screen] [--primary #rrggbb]';
-const { positional, options } = args(usage, { options: ['parent', 'products', 'home', 'primary'] });
-const [id, name] = positional;
+const { positionals, values: options } = args(usage, {
+    parent: text,
+    products: text,
+    home: text,
+    primary: text,
+});
+const [id, name] = positionals;
 if (!id || !name || !isId(id)) fail(usage);
 const [tenants, products] = await Promise.all([source.tenants(), source.products()]);
 if (tenants.some((t) => t.id === id)) fail(`Tenant "${id}" already exists`);
