@@ -25,6 +25,7 @@
         "change": [
           {
             "call": "address.lookup",
+            "sends": ["postcode"],
             "when": {
               "var": "postcode",
               "matches": "^\\d{3}-\\d{4}$"

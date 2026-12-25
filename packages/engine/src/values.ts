@@ -3,7 +3,7 @@ import { compute } from './expressions.ts';
 import { filledByEffects, isInput, isToggle, visibleInputs } from './fields.ts';
 import { evaluate, fieldsRead, isFilled, toNumber, type Input, type Values } from './rules.ts';
 import type { Option } from './schema/screen.ts';
-import { walk, type Tree, type TreeNode } from './tree.ts';
+import { walk, type BrowserScreen, type Tree, type TreeNode } from './tree.ts';
 
 /**
  * Who owns which value. Browser and server use these same functions.
@@ -121,6 +121,40 @@ export function settle(tree: Tree, values: Input, start: Input, context: Input):
         hidden = nowHidden;
         locked = nowLocked;
     }
+}
+
+/**
+ * The saved values a screen uses: those of its inputs and what its texts, rules and effects read. The
+ * browser gets only these, however much the work holds from other screens.
+ */
+export function savedFor(screen: BrowserScreen, { data, results }: Saved): Values {
+    const nodes = walk(screen);
+    const used = new Set([
+        ...nodes.flatMap((c) => [c.id, `${c.id}Label`]),
+        ...fieldsRead(nodes, screen.validations, screen.actions).map((id) => id.split('.')[0]!),
+    ]);
+    return Object.fromEntries(Object.entries({ ...data, ...results }).filter(([id]) => used.has(id)));
+}
+
+/**
+ * The inputs the server needs to know what `ids` really are: they, and every input that decides
+ * whether they are shown, disabled or how they are calculated (see `settle`). Without `ids`: all.
+ * Computed inputs are left out, because the server calculates them.
+ */
+export function inputsToSend(tree: Tree, ids: readonly string[] = [...tree.nodes.keys()]): string[] {
+    const needed = new Set<string>();
+    const visit = (id: string | undefined) => {
+        const node = id === undefined ? undefined : tree.nodes.get(id);
+        if (!node || needed.has(node.id)) return;
+        needed.add(node.id);
+        for (const read of fieldsRead(node.visible, node.disabled, node.value)) visit(read.split('.')[0]);
+        visit(node.parentId);
+    };
+    ids.forEach(visit);
+    return [...needed].filter((id) => {
+        const node = tree.nodes.get(id)!;
+        return isInput(node) && node.value === undefined;
+    });
 }
 
 /**

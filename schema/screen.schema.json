@@ -1748,6 +1748,12 @@
                   "call": {
                     "type": "string"
                   },
+                  "sends": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
                   "fills": {
                     "type": "array",
                     "items": {

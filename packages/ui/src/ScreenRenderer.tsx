@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import {
@@ -22,6 +22,7 @@ import {
     compute,
     evaluate,
     fieldsRead,
+    inputsToSend,
     isInput,
     isValid,
     settle,
@@ -29,36 +30,35 @@ import {
     toType,
     validateScreen,
     walk,
-    type Action,
     type ActionAnswer,
     type ActionRequest,
+    type BrowserAction,
+    type BrowserScreen,
     type CallAnswer,
     type CallRequest,
     type Effect,
     type Failure,
     type InputType,
-    type ResolvedScreen,
+    type ShownWork,
     type TreeNode,
     type Values,
 } from '@portal/engine';
-import { ScreenContext, useValues, type LoadedOptions } from './context.tsx';
+import { CallingContext, HiddenContext, ScreenContext, useValues, type LoadedOptions } from './context.tsx';
 import { patience } from './inputs.tsx';
 import { Nodes, Settle } from './Node.tsx';
 
 type CallEffect = Extract<Effect, { call: string }>;
 
 type Props = {
-    screen: ResolvedScreen;
+    screen: BrowserScreen;
     /** `/api/<tenant>/<product>` */
     api: string;
     /** `/<tenant>/<product>` */
     base: string;
     /** Rule context ($tenant, $product, $today…). Never sent back. */
     context: Values;
-    /** Saved data and results of the instance. */
-    saved: Values;
-    /** When `saved` was saved; the server refuses an action on data that changed since. */
-    savedAt?: string;
+    /** The saved work; the server refuses an action on data that changed since `savedAt`. */
+    work: ShownWork;
     /** Lookup options loaded with the page, by component id. */
     options?: Readonly<Record<string, LoadedOptions>>;
 };
@@ -66,6 +66,8 @@ type Props = {
 /** Messages of an answer that is not 200, at the top of the screen. */
 const messages = ({ error, form = [] }: Failure, fallback: string) =>
     form.length ? form : [error ?? fallback];
+
+const noOptions = {};
 
 /** The browser's Back and Forward show a remembered page, which may be older than the last save. */
 let restored = false;
@@ -76,16 +78,21 @@ if (typeof window !== 'undefined') window.addEventListener('popstate', () => (re
  * change effects, lookups, validation and actions. It knows no tenant, product or screen.
  *
  * Typing never re-draws the whole form: each component subscribes only to the fields it reads
- * (Node.tsx), and this component watches nothing.
+ * (Node.tsx), and this component watches nothing. Its own state (busy, messages, dialog) re-draws no
+ * component either, because the context keeps the same value.
  *
  * One thing at a time: an action waits for running `call` effects, and the form is locked from then
  * until the answer (or the next screen) is shown.
  */
-export function ScreenRenderer({ screen, api, base, context, saved, savedAt, options = {} }: Props) {
+export function ScreenRenderer({ screen, api, base, context, work, options = noOptions }: Props) {
     const router = useRouter();
     const inputs = useMemo(() => walk(screen).filter(isInput), [screen]);
     const ruled = useMemo(() => walk(screen).filter((c) => isInput(c) || c.visible !== undefined), [screen]);
-    const fixed = { ...context, ...saved };
+    // The work as the page sent it, until an action on this screen answers with a newer one.
+    const [shown, setShown] = useState({ page: work, work });
+    if (shown.page !== work) setShown({ page: work, work });
+    const { saved, savedAt } = shown.work;
+    const fixed = useMemo(() => ({ ...context, ...saved }), [context, saved]);
     const start = useMemo(() => startValues(screen, saved, context), [screen, saved, context]);
     const { control, getValues, getFieldState, setValue, setError, clearErrors, reset } = useForm<Values>({
         defaultValues: start,
@@ -95,7 +102,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
     const [moving, startMove] = useTransition();
     const [calling, setCalling] = useState<string[]>([]);
     const [banner, setBanner] = useState<string[]>([]);
-    const [confirming, setConfirming] = useState<Action>();
+    const [confirming, setConfirming] = useState<BrowserAction>();
     const busy = !!running || moving;
 
     /** Counts changes, to know which of two is newer. */
@@ -151,8 +158,9 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
 
     /** The screen's values now: hidden ones empty, computed fields included. */
     const current = () => settle(screen, getValues(), start, context).values;
-    /** What the server accepts: the values of this screen's inputs. */
-    const inputsOnly = (values: Values) => Object.fromEntries(inputs.map(({ id }) => [id, values[id]]));
+    /** What a request sends: this screen's inputs, or only those `ids` depend on. */
+    const toSend = (values: Values, ids?: readonly string[]) =>
+        Object.fromEntries(inputsToSend(screen, ids).map((id) => [id, values[id]]));
 
     async function post<T>(
         path: string,
@@ -181,8 +189,11 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
         );
         const crossField = screen.validations.filter((v) => fieldsRead(v.rule).includes(id));
         const shown = [id, ...reading.map((c) => c.id), ...crossField.flatMap((v) => v.field ?? [])];
-        // Clearing re-draws every field, so only when there is something to clear.
-        const wrong = shown.filter((name) => getFieldState(name).error);
+        clearShown(shown);
+    }
+    /** Clearing re-draws every field, so only when there is something to clear. */
+    function clearShown(ids: string[]) {
+        const wrong = ids.filter((id) => getFieldState(id).error);
         if (wrong.length) clearErrors(wrong);
     }
 
@@ -206,7 +217,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
                 screen: screen.id,
                 component: node.id,
                 operation: effect.call,
-                data: inputsOnly(current()),
+                data: toSend(current(), effect.sends),
             };
             const answer = await post<CallAnswer>('call', request, controller.signal);
             if (!isLatest(node, controller)) return true;
@@ -273,10 +284,10 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
     }
 
     /** Validates first, then asks for confirmation (if configured), then runs. */
-    async function run(action: Action, confirmed = false) {
+    async function run(action: BrowserAction, confirmed = false) {
         open.current = true;
         setConfirming(undefined);
-        clearErrors();
+        clearShown([...screen.nodes.keys()]);
         setBanner([]);
         if (action.kind === 'submit' && calls.current.size) {
             setRunning(action.id);
@@ -304,7 +315,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
                 screen: screen.id,
                 action: action.id,
                 savedAt,
-                data: inputsOnly(values),
+                data: toSend(values),
             };
             const answer = await post<ActionAnswer>('action', request);
             // The user left while it ran: stay where they are.
@@ -316,8 +327,15 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
             // Locked until the next screen is there.
             if (body.next && body.next !== screen.id)
                 return startMove(() => router.push(`${base}/${body.next}`));
-            // Same screen: show the new values now, then everything as the server saved it.
-            for (const [id, value] of Object.entries(body.values)) setValue(id, value);
+            // Same screen: show the work as the server saved it.
+            if (body.work) {
+                stopCalls();
+                shownAt.current = body.work.savedAt;
+                setShown({ page: work, work: body.work });
+                return reset(startValues(screen, body.work.saved, context));
+            }
+            // The screen has no work any more, so the server decides what to show.
+            for (const [id, value] of Object.entries(body.values ?? {})) setValue(id, value);
             startMove(() => router.refresh());
         } catch {
             if (open.current) setBanner(['Network error, please try again']);
@@ -326,84 +344,95 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
         }
     }
 
+    // Components call the newest functions through this, so the context value need not change with them.
+    const latest = useRef({ changed, fill, clearMessages });
+    // Before the effects of the components, which may call them.
+    useLayoutEffect(() => {
+        latest.current = { changed, fill, clearMessages };
+    });
+    const value = useMemo(
+        () => ({
+            api,
+            screen,
+            control,
+            setValue,
+            getValues,
+            start,
+            setHidden,
+            context,
+            fixed,
+            options,
+            changed: (node: TreeNode) => latest.current.changed(node),
+            fill: (id: string, to: unknown) => latest.current.fill(id, to),
+            clearMessages: (id: string) => latest.current.clearMessages(id),
+        }),
+        [api, screen, control, setValue, getValues, start, context, fixed, options],
+    );
+
     // Top-level sections with `area: "aside"` form the side panel.
     const isAside = (id: string) => screen.nodes.get(id)?.area === 'aside';
     const aside = screen.rootIds.filter(isAside);
     const main = screen.rootIds.filter((id) => !isAside(id));
 
     return (
-        <ScreenContext.Provider
-            value={{
-                api,
-                screen,
-                control,
-                setValue,
-                getValues,
-                start,
-                hidden,
-                setHidden,
-                calling,
-                context,
-                fixed,
-                options,
-                changed,
-                fill,
-                clearMessages,
-            }}
-        >
-            <Stack
-                spacing={3}
-                component="form"
-                noValidate
-                onSubmit={(e) => e.preventDefault()}
-                aria-busy={busy}
-            >
-                <Box>
-                    <Typography variant="h4" component="h1">
-                        {screen.title}
-                    </Typography>
-                    <Typography color="text.secondary">
-                        {screen.subtitle} <Typography variant="caption">{screen.code}</Typography>
-                    </Typography>
-                    {screen.progress && (
-                        <Stepper activeStep={screen.progress.current - 1} sx={{ mt: 3 }}>
-                            {screen.progress.steps.map((step) => (
-                                <Step key={step}>
-                                    <StepLabel>{step}</StepLabel>
-                                </Step>
-                            ))}
-                        </Stepper>
-                    )}
-                </Box>
-                {banner.length > 0 && (
-                    <Alert severity="error" role="alert">
-                        {banner.map((m) => (
-                            <div key={m}>{m}</div>
-                        ))}
-                    </Alert>
-                )}
-                {ruled.length > 0 && <Settle nodes={ruled} />}
-                <Box
-                    inert={busy}
-                    sx={{
-                        display: 'grid',
-                        gap: 2,
-                        alignItems: 'start',
-                        gridTemplateColumns: { md: aside.length ? '2fr 1fr' : '1fr' },
-                    }}
-                >
-                    {[main, aside]
-                        .filter((ids) => ids.length)
-                        .map((ids, i) => (
-                            <Grid key={i} container spacing={2}>
-                                <Nodes ids={ids} />
-                            </Grid>
-                        ))}
-                </Box>
-                <Actions actions={screen.actions} busy={busy} running={running} run={run} />
-            </Stack>
-            <ConfirmDialog action={confirming} close={() => setConfirming(undefined)} run={run} />
-        </ScreenContext.Provider>
+        <ScreenContext value={value}>
+            <HiddenContext value={hidden}>
+                <CallingContext value={calling}>
+                    <Stack
+                        spacing={3}
+                        component="form"
+                        noValidate
+                        onSubmit={(e) => e.preventDefault()}
+                        aria-busy={busy}
+                    >
+                        <Box>
+                            <Typography variant="h4" component="h1">
+                                {screen.title}
+                            </Typography>
+                            <Typography color="text.secondary">
+                                {screen.subtitle} <Typography variant="caption">{screen.code}</Typography>
+                            </Typography>
+                            {screen.progress && (
+                                <Stepper activeStep={screen.progress.current - 1} sx={{ mt: 3 }}>
+                                    {screen.progress.steps.map((step) => (
+                                        <Step key={step}>
+                                            <StepLabel>{step}</StepLabel>
+                                        </Step>
+                                    ))}
+                                </Stepper>
+                            )}
+                        </Box>
+                        {banner.length > 0 && (
+                            <Alert severity="error" role="alert">
+                                {banner.map((m) => (
+                                    <div key={m}>{m}</div>
+                                ))}
+                            </Alert>
+                        )}
+                        {ruled.length > 0 && <Settle nodes={ruled} />}
+                        <Box
+                            inert={busy}
+                            sx={{
+                                display: 'grid',
+                                gap: 2,
+                                alignItems: 'start',
+                                gridTemplateColumns: { md: aside.length ? '2fr 1fr' : '1fr' },
+                            }}
+                        >
+                            {[main, aside]
+                                .filter((ids) => ids.length)
+                                .map((ids, i) => (
+                                    <Grid key={i} container spacing={2}>
+                                        <Nodes ids={ids} />
+                                    </Grid>
+                                ))}
+                        </Box>
+                        <Actions actions={screen.actions} busy={busy} running={running} run={run} />
+                    </Stack>
+                    <ConfirmDialog action={confirming} close={() => setConfirming(undefined)} run={run} />
+                </CallingContext>
+            </HiddenContext>
+        </ScreenContext>
     );
 }
 
@@ -414,11 +443,11 @@ function Actions({
     running,
     run,
 }: {
-    actions: readonly Action[];
+    actions: readonly BrowserAction[];
     busy: boolean;
     /** Id of the action being run. */
     running?: string;
-    run: (action: Action) => void;
+    run: (action: BrowserAction) => void;
 }) {
     const values = useValues(fieldsRead(actions.map((a) => [a.visible, a.disabled])));
     return (
@@ -458,9 +487,9 @@ function ConfirmDialog({
     close,
     run,
 }: {
-    action?: Action;
+    action?: BrowserAction;
     close: () => void;
-    run: (action: Action, confirmed: boolean) => void;
+    run: (action: BrowserAction, confirmed: boolean) => void;
 }) {
     return (
         <Dialog open={!!action} onClose={close} aria-labelledby="confirm-title">

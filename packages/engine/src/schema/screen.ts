@@ -9,10 +9,16 @@ const EffectSchema = z.union([
     z.object({ clear: z.array(z.string()), when: RuleSchema.optional() }).strict(),
     /**
      * Runs a backend operation; returned values fill inputs of this screen (other values are not saved).
-     * `fills` names the disabled inputs it may fill too.
+     * `fills` names the disabled inputs it may fill too. `sends` names the only inputs the operation
+     * gets; omitted = everything entered so far.
      */
     z
-        .object({ call: z.string(), fills: z.array(z.string()).optional(), when: RuleSchema.optional() })
+        .object({
+            call: z.string(),
+            sends: z.array(z.string()).optional(),
+            fills: z.array(z.string()).optional(),
+            when: RuleSchema.optional(),
+        })
         .strict(),
 ]);
 export type Effect = z.infer<typeof EffectSchema>;
@@ -209,7 +215,7 @@ export const ScreenSchema = z
         layout: z.enum(['standard', 'focused']).default('standard'),
         /** Flow this screen belongs to (config/flows/<flow>.json); its steps become the progress bar. */
         flow: z.string().optional(),
-        /** Filled from `flow` when the screen is resolved; not written by hand. */
+        /** Filled from `flow` when the page is opened; not written by hand. */
         progress: ProgressSchema.optional(),
         /**
          * product: opened at /<tenant>/<product>/<screen> (default).

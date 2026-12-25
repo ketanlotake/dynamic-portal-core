@@ -6,12 +6,15 @@ import {
     dataToSave,
     decideNext,
     evaluate,
+    forBrowser,
     isValid,
+    savedFor,
     settle,
     startValues,
     unknownChoices,
     validateScreen,
     type ActionAnswer,
+    type ShownWork,
 } from '@portal/engine';
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
@@ -24,7 +27,7 @@ import {
     setCurrentInstance,
 } from '@/server/current.ts';
 import { fail, guarded, refuse, returnedValues, type Params } from '@/server/http.ts';
-import { chosenOptions } from '@/server/options.ts';
+import { chosenOptions, type Asked } from '@/server/options.ts';
 
 /**
  * The one endpoint every screen action posts to. The server repeats every check the browser did:
@@ -73,7 +76,8 @@ export const POST = (request: Request, { params }: Params) =>
         )
             return fail(404, 'Action not available');
 
-        let options = await chosenOptions(screen, input, { tenant, product }, action.validate);
+        const asked: Asked = new Map();
+        let options = await chosenOptions(screen, input, { tenant, product }, asked, action.validate);
         if (action.validate) {
             const result = validateScreen(screen, values, context, action.id, options);
             if (!isValid(result)) return refuse(result);
@@ -93,7 +97,13 @@ export const POST = (request: Request, { params }: Params) =>
         if (Object.keys(inputs).length) {
             const start = startValues(screen, { ...data, ...inputs }, context);
             values = settle(screen, { ...values, ...inputs }, start, context).values;
-            options = await chosenOptions(screen, { ...values, ...context }, { tenant, product }, false);
+            options = await chosenOptions(
+                screen,
+                { ...values, ...context },
+                { tenant, product },
+                asked,
+                false,
+            );
             data = dataToSave(screen, values, data, context, options);
         }
         for (const [id, value] of Object.entries(others)) (id in data ? data : results)[id] = value;
@@ -103,6 +113,7 @@ export const POST = (request: Request, { params }: Params) =>
         if (next === '@back') next = history.pop() ?? workspace.product?.home;
         else if (next && next !== screen.id) history.push(screen.id);
 
+        let stored = instance;
         // Finished work is locked, and leaving without any work leaves nothing to save.
         if (instance ? !instance.finalScreen : !action.fresh) {
             const reached = next ?? screen.id;
@@ -113,12 +124,22 @@ export const POST = (request: Request, { params }: Params) =>
                 history,
                 finalScreen: action.final ? reached : null,
             };
-            const saved = instance
+            stored = instance
                 ? await backend.saveInstance(instance, work)
                 : await backend.createInstance(tenant, product, work);
-            await setCurrentInstance(tenant, product, saved.id);
+            await setCurrentInstance(tenant, product, stored.id);
         }
         if (action.fresh) await leaveCurrentInstance(tenant, product);
 
-        return NextResponse.json<ActionAnswer>({ next: next ?? null, values: { ...others, ...inputs } });
+        if (next && next !== screen.id) return NextResponse.json<ActionAnswer>({ next });
+        // The screen stays open: it shows the work as it is saved now, without loading the page again.
+        const kept = action.fresh ? undefined : instanceFor(screen, stored);
+        const work: ShownWork | undefined = kept && {
+            saved: savedFor(forBrowser(screen), kept),
+            savedAt: kept.updatedAt,
+        };
+        return NextResponse.json<ActionAnswer>({
+            next: null,
+            ...(work ? { work } : { values: { ...others, ...inputs } }),
+        });
     });

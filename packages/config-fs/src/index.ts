@@ -76,10 +76,17 @@ export function fileConfigSource(root: string): ConfigSource {
 
     return {
         async tenant(id) {
-            // Sub-tenants are in a folder, so find the file by name.
-            const files = await jsonFiles(path.join(root, 'tenants'));
-            const file = files.find((f) => path.basename(f) === `${id}.json`);
-            return file ? readNamed(file, TenantSchema, 'id') : undefined;
+            // A main tenant is found by its name. A sub-tenant is in the folder of its main tenant, so only
+            // the folders are listed (one per main tenant), never the sub-tenants.
+            const main = await Promise.all([
+                readOne('tenants', id, TenantSchema, 'id'),
+                readOne(path.join('tenants', id), id, TenantSchema, 'id'),
+            ]);
+            if (!safe(id) || main[0] || main[1]) return main[0] ?? main[1];
+            const entries = await readdir(path.join(root, 'tenants'), { withFileTypes: true });
+            const folders = entries.filter((e) => e.isDirectory()).map((e) => path.join('tenants', e.name));
+            const found = await Promise.all(folders.map((f) => readOne(f, id, TenantSchema, 'id')));
+            return found.find((t) => !!t);
         },
         tenants: () => readAll('tenants', TenantSchema, 'id'),
         product: (id) => readOne('products', id, ProductSchema, 'id'),
