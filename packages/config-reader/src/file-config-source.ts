@@ -57,11 +57,11 @@ function describeIssue(issue: z.core.$ZodIssue, json: unknown): string {
  *   config/screens/<screen>/screen.json
  *   config/screens/<screen>/overrides/<scope>.json
  */
-const safe = (name: string) => /^[a-z0-9][a-z0-9.-]*$/.test(name);
+const isSafeFileName = (name: string) => /^[a-z0-9][a-z0-9.-]*$/.test(name);
 
-export function fileConfigSource(root: string): ConfigSource {
+export function createFileConfigSource(root: string): ConfigSource {
     /** A file as errors name it: from the config folder, with `/` on every system. */
-    const nameOf = (file: string) => path.relative(root, file).replaceAll('\\', '/');
+    const displayPath = (file: string) => path.relative(root, file).replaceAll('\\', '/');
 
     async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T | undefined> {
         let text: string;
@@ -75,18 +75,18 @@ export function fileConfigSource(root: string): ConfigSource {
         try {
             json = JSON.parse(text);
         } catch (error) {
-            throw new Error(`${nameOf(file)}: ${(error as Error).message}`);
+            throw new Error(`${displayPath(file)}: ${(error as Error).message}`);
         }
         const parsed = schema.safeParse(json);
         if (!parsed.success)
             throw new Error(
-                `${nameOf(file)}: ${parsed.error.issues.map((i) => describeIssue(i, json)).join('\n')}`,
+                `${displayPath(file)}: ${parsed.error.issues.map((i) => describeIssue(i, json)).join('\n')}`,
             );
         return parsed.data;
     }
 
     /** What a folder that may be missing holds. Any other failure is an error: never go on without the files. */
-    async function entriesOf(dir: string, recursive = false): Promise<Dirent[]> {
+    async function listEntries(dir: string, recursive = false): Promise<Dirent[]> {
         try {
             return await readdir(dir, { recursive, withFileTypes: true });
         } catch (error) {
@@ -96,29 +96,35 @@ export function fileConfigSource(root: string): ConfigSource {
     }
 
     /** All `*.json` files under a folder, any depth. */
-    async function jsonFiles(dir: string): Promise<string[]> {
-        const entries = await entriesOf(dir, true);
+    async function listJsonFiles(dir: string): Promise<string[]> {
+        const entries = await listEntries(dir, true);
         return entries
             .filter((e) => e.isFile() && e.name.endsWith('.json'))
             .map((e) => path.join(e.parentPath, e.name));
     }
 
     /** One file whose `key` (id or tenant) must equal its name. */
-    async function readNamed<T>(file: string, schema: z.ZodType<T>, key: keyof T): Promise<T | undefined> {
+    async function readFileWithKey<T>(
+        file: string,
+        schema: z.ZodType<T>,
+        key: keyof T,
+    ): Promise<T | undefined> {
         const item = await readJson(file, schema);
         if (item && item[key] !== path.basename(file, '.json'))
-            throw new Error(`${nameOf(file)}: ${String(key)} must equal the file name`);
+            throw new Error(`${displayPath(file)}: ${String(key)} must equal the file name`);
         return item;
     }
 
-    async function readOne<T>(dir: string, id: string, schema: z.ZodType<T>, key: keyof T) {
-        return safe(id) ? readNamed(path.join(root, dir, `${id}.json`), schema, key) : undefined;
+    async function readById<T>(dir: string, id: string, schema: z.ZodType<T>, key: keyof T) {
+        return isSafeFileName(id)
+            ? readFileWithKey(path.join(root, dir, `${id}.json`), schema, key)
+            : undefined;
     }
 
     /** Every file of a folder, sorted by `key`. */
     async function readAll<T>(dir: string, schema: z.ZodType<T>, key: keyof T): Promise<T[]> {
-        const files = await jsonFiles(path.join(root, dir));
-        const read = await Promise.allSettled(files.map((f) => readNamed(f, schema, key)));
+        const files = await listJsonFiles(path.join(root, dir));
+        const read = await Promise.allSettled(files.map((f) => readFileWithKey(f, schema, key)));
         const errors = read.flatMap((r) => (r.status === 'rejected' ? [r.reason as Error] : []));
         if (errors.length) throw new AggregateError(errors, errors.map((e) => e.message).join('\n'));
         const items: (T | undefined)[] = read.map((r) => (r.status === 'fulfilled' ? r.value : undefined));
@@ -128,55 +134,55 @@ export function fileConfigSource(root: string): ConfigSource {
     }
 
     return {
-        async tenant(id) {
+        async getTenant(id) {
             // A main tenant is found by its name. A sub-tenant is in the folder of its main tenant, so only
             // the folders are listed (one per main tenant), never the sub-tenants.
             const main = await Promise.all([
-                readOne('tenants', id, TenantSchema, 'id'),
-                readOne(path.join('tenants', id), id, TenantSchema, 'id'),
+                readById('tenants', id, TenantSchema, 'id'),
+                readById(path.join('tenants', id), id, TenantSchema, 'id'),
             ]);
-            if (!safe(id) || main[0] || main[1]) return main[0] ?? main[1];
+            if (!isSafeFileName(id) || main[0] || main[1]) return main[0] ?? main[1];
             const entries = await readdir(path.join(root, 'tenants'), { withFileTypes: true });
             const folders = entries.filter((e) => e.isDirectory()).map((e) => path.join('tenants', e.name));
-            const found = await Promise.all(folders.map((f) => readOne(f, id, TenantSchema, 'id')));
+            const found = await Promise.all(folders.map((f) => readById(f, id, TenantSchema, 'id')));
             return found.find((t) => !!t);
         },
-        tenants: () => readAll('tenants', TenantSchema, 'id'),
-        product: (id) => readOne('products', id, ProductSchema, 'id'),
-        products: () => readAll('products', ProductSchema, 'id'),
-        offering: (tenantId) => readOne('offerings', tenantId, OfferingSchema, 'tenant'),
-        offerings: () => readAll('offerings', OfferingSchema, 'tenant'),
-        async menu() {
+        listTenants: () => readAll('tenants', TenantSchema, 'id'),
+        getProduct: (id) => readById('products', id, ProductSchema, 'id'),
+        listProducts: () => readAll('products', ProductSchema, 'id'),
+        getOffering: (tenantId) => readById('offerings', tenantId, OfferingSchema, 'tenant'),
+        listOfferings: () => readAll('offerings', OfferingSchema, 'tenant'),
+        async getMenu() {
             const menu = await readJson(path.join(root, 'menu.json'), MenuFileSchema);
             if (!menu) throw new Error('menu.json not found (for no menu, write [])');
             return menu;
         },
-        async screenIds() {
+        async listScreenIds() {
             const entries = await readdir(path.join(root, 'screens'), { withFileTypes: true });
             return entries
                 .filter((e) => e.isDirectory())
                 .map((e) => e.name)
                 .sort();
         },
-        section: (id) => readOne('sections', id, ComponentSchema, 'id'),
-        sections: () => readAll('sections', ComponentSchema, 'id'),
-        flow: (id) => readOne('flows', id, FlowSchema, 'id'),
-        flows: () => readAll('flows', FlowSchema, 'id'),
-        async screen(id) {
-            if (!safe(id)) return undefined;
+        getSection: (id) => readById('sections', id, ComponentSchema, 'id'),
+        listSections: () => readAll('sections', ComponentSchema, 'id'),
+        getFlow: (id) => readById('flows', id, FlowSchema, 'id'),
+        listFlows: () => readAll('flows', FlowSchema, 'id'),
+        async getScreen(id) {
+            if (!isSafeFileName(id)) return undefined;
             const screen = await readJson(path.join(root, 'screens', id, 'screen.json'), ScreenSchema);
             if (screen && screen.id !== id) throw new Error(`screens/${id}/screen.json: id must be "${id}"`);
             return screen;
         },
-        async overrideScopes(screenId) {
-            if (!safe(screenId)) return [];
-            const entries = await entriesOf(path.join(root, 'screens', screenId, 'overrides'));
+        async listOverrideScopes(screenId) {
+            if (!isSafeFileName(screenId)) return [];
+            const entries = await listEntries(path.join(root, 'screens', screenId, 'overrides'));
             return entries
                 .filter((e) => e.name.endsWith('.json'))
                 .map((e) => e.name.slice(0, -'.json'.length));
         },
-        async override(screenId, scope) {
-            if (!safe(screenId) || !safe(scope)) return undefined;
+        async getOverride(screenId, scope) {
+            if (!isSafeFileName(screenId) || !isSafeFileName(scope)) return undefined;
             return readJson(
                 path.join(root, 'screens', screenId, 'overrides', `${scope}.json`),
                 OverrideSchema,

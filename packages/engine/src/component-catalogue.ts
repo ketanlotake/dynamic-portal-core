@@ -4,17 +4,17 @@
  * Schemas for editors, docs/catalogue.md and `pnpm check:config` all follow it. It is plain data,
  * without zod, because the browser loads it too.
  *
- * To add a type: one entry here, one renderer in packages/ui/src/registry.tsx and, for an input,
- * one validator in fields.ts. TypeScript fails until all of them exist.
+ * To add a type: one entry here, one renderer in packages/ui/src/componentRegistry.tsx and, for an input,
+ * one validator in input-validation.ts. TypeScript fails until all of them exist.
  */
-export type PropSpec = Readonly<
+export type PropertyDefinition = Readonly<
     { description: string; required?: boolean } & (
-        { type: PropType; oneOf?: undefined } | { type?: undefined; oneOf: readonly string[] }
+        { type: PropertyType; oneOf?: undefined } | { type?: undefined; oneOf: readonly string[] }
     )
 >;
 
-/** What a property holds. schema/screen.ts has the schema of each (`propTypes`). */
-export type PropType =
+/** What a property holds. schema/screen-schema.ts has the schema of each (`propertyTypeSchemas`). */
+export type PropertyType =
     | 'string'
     | 'number'
     | 'boolean'
@@ -27,15 +27,15 @@ export type PropType =
     | 'optionsFrom'
     | 'summaryItem[]';
 
-export type ComponentSpec = Readonly<{
+export type ComponentDefinition = Readonly<{
     kind: 'input' | 'layout' | 'display';
     description: string;
     children?: boolean;
-    props: Readonly<Record<string, PropSpec>>;
+    props: Readonly<Record<string, PropertyDefinition>>;
 }>;
 
 /** Properties every component accepts. */
-export const commonProps = {
+export const commonProperties = {
     id: {
         type: 'string',
         description: 'Unique id in the screen. For inputs it is also the data key.',
@@ -52,10 +52,10 @@ export const commonProps = {
         description: 'Share of the row on wide screens. Phones always use the full row.',
     },
     description: { type: 'string', description: 'Why it exists, for people and AI. Not shown to users.' },
-} as const satisfies Record<string, PropSpec>;
+} as const satisfies Record<string, PropertyDefinition>;
 
 /** Extra properties every input accepts. */
-export const inputProps = {
+export const inputProperties = {
     required: { type: 'rule', description: 'Must be filled when the rule is true. `true` = always.' },
     disabled: {
         type: 'rule',
@@ -77,16 +77,16 @@ export const inputProps = {
         type: 'validation[]',
         description: 'Extra checks: [{ "rule": …, "message": "…" }]; rule must be true.',
     },
-} as const satisfies Record<string, PropSpec>;
+} as const satisfies Record<string, PropertyDefinition>;
 
-const textProps = {
+const textProperties = {
     maxLength: { type: 'number', description: 'Maximum number of characters.' },
     pattern: { type: 'regex', description: 'Regular expression the value must match.' },
     patternMessage: { type: 'string', description: 'Error shown when `pattern` does not match.' },
 } as const;
 
 /** Extra properties of inputs with choices. */
-export const optionProps = {
+export const choiceProperties = {
     options: {
         type: 'option[]',
         description: 'Fixed choices: [{ "value": "…", "label": "…" }]. Use this or optionsFrom.',
@@ -104,7 +104,7 @@ export const optionProps = {
 
 const textTemplate = '`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.';
 
-export const catalogue = {
+export const componentCatalogue = {
     // ---------------------------------------------------------------- layout
     section: {
         kind: 'layout',
@@ -177,8 +177,8 @@ export const catalogue = {
         },
     },
     // ---------------------------------------------------------------- inputs
-    text: { kind: 'input', description: 'Single-line text.', props: textProps },
-    textarea: { kind: 'input', description: 'Multi-line text.', props: textProps },
+    text: { kind: 'input', description: 'Single-line text.', props: textProperties },
+    textarea: { kind: 'input', description: 'Multi-line text.', props: textProperties },
     email: { kind: 'input', description: 'Email address, format checked.', props: {} },
     number: {
         kind: 'input',
@@ -191,11 +191,11 @@ export const catalogue = {
         },
     },
     date: { kind: 'input', description: 'Date (YYYY-MM-DD).', props: {} },
-    select: { kind: 'input', description: 'Drop-down with one choice.', props: optionProps },
+    select: { kind: 'input', description: 'Drop-down with one choice.', props: choiceProperties },
     radio: {
         kind: 'input',
         description: 'Radio buttons with one choice (best for 2–4 options).',
-        props: optionProps,
+        props: choiceProperties,
     },
     checkbox: {
         kind: 'input',
@@ -207,17 +207,18 @@ export const catalogue = {
         description: 'On/off switch for a setting. `required` means it must be on.',
         props: {},
     },
-} as const satisfies Record<string, ComponentSpec>;
+} as const satisfies Record<string, ComponentDefinition>;
 
-export type ComponentType = keyof typeof catalogue;
+export type ComponentType = keyof typeof componentCatalogue;
 export type InputType = {
-    [K in ComponentType]: (typeof catalogue)[K]['kind'] extends 'input' ? K : never;
+    [K in ComponentType]: (typeof componentCatalogue)[K]['kind'] extends 'input' ? K : never;
 }[ComponentType];
 
-export const isComponentType = (type: string): type is ComponentType => Object.hasOwn(catalogue, type);
+export const isComponentType = (type: string): type is ComponentType =>
+    Object.hasOwn(componentCatalogue, type);
 
 /** Every property a component of this type may have. */
-export function propsOf(type: ComponentType): Readonly<Record<string, PropSpec>> {
-    const spec: ComponentSpec = catalogue[type];
-    return { ...commonProps, ...(spec.kind === 'input' ? inputProps : {}), ...spec.props };
+export function propertiesOf(type: ComponentType): Readonly<Record<string, PropertyDefinition>> {
+    const spec: ComponentDefinition = componentCatalogue[type];
+    return { ...commonProperties, ...(spec.kind === 'input' ? inputProperties : {}), ...spec.props };
 }

@@ -1,57 +1,63 @@
 import { NextResponse } from 'next/server';
 import {
-    acceptValues,
+    acceptSubmittedValues,
     ActionRequestSchema,
-    contextOf,
-    dataToSave,
-    decideNext,
-    evaluate,
-    forBrowser,
+    buildRuleContext,
+    buildDataToSave,
+    decideNextScreen,
+    evaluateRule,
+    toBrowserScreen,
     isInput,
     isValid,
-    savedFor,
-    settle,
-    settleLabels,
-    startValues,
-    unknownChoices,
+    selectSavedValues,
+    applyInputStates,
+    applyInputStatesWithLabels,
+    getInitialValues,
+    findInvalidChoices,
     validateScreen,
-    walk,
-    type ActionAnswer,
-    type ShownWork,
+    listComponents,
+    type ActionResponse,
+    type SavedWork,
 } from '@portal/engine';
 import { openScreen } from '@/server/screen-access.ts';
-import { backend } from '@/server/backend-client.ts';
+import { backendClient } from '@/server/backend-client.ts';
 import {
     currentInstance,
-    instanceFor,
-    leaveCurrentInstance,
-    pathTo,
-    redirectFor,
+    instanceForScreen,
+    clearCurrentInstance,
+    historyBefore,
+    findRequiredScreen,
     setCurrentInstance,
 } from '@/server/current-work.ts';
-import { fail, guarded, refuse, returnedValues, type Params } from '@/server/api-responses.ts';
-import { acceptWithOptions, chosenOptions, type Asked } from '@/server/lookup-options.ts';
+import {
+    errorResponse,
+    withErrorHandling,
+    validationErrorResponse,
+    readOperationResult,
+    type RouteContext,
+} from '@/server/api-responses.ts';
+import { acceptValuesWithOptions, loadChosenOptions, type LookupRequests } from '@/server/lookup-options.ts';
 
 /**
  * The one endpoint every screen action posts to. The server repeats every check the browser did:
  * access → action allowed → computed values → validation → backend operation → next screen → save.
- * From the browser it takes only the screen's own inputs (engine/values.ts).
+ * From the browser it takes only the screen's own inputs (engine/screen-values.ts).
  */
-export const POST = (request: Request, { params }: Params) =>
-    guarded(async () => {
+export const POST = (request: Request, { params }: RouteContext) =>
+    withErrorHandling(async () => {
         const { tenant, product } = await params;
         const body = ActionRequestSchema.safeParse(await request.json().catch(() => null));
-        if (!body.success) return fail(400, 'Invalid request');
+        if (!body.success) return errorResponse(400, 'Invalid request');
 
-        const opened = await openScreen(tenant, product, body.data.screen);
-        if (!opened) return fail(404, 'Screen not found');
-        const { workspace, screen } = opened;
+        const openedScreen = await openScreen(tenant, product, body.data.screen);
+        if (!openedScreen) return errorResponse(404, 'Screen not found');
+        const { workspace, screen } = openedScreen;
 
-        const instance = instanceFor(screen, await currentInstance(tenant, product));
-        const elsewhere = redirectFor(screen, instance);
-        if (elsewhere === null) return fail(409, 'Start from the first screen');
-        if (elsewhere !== undefined)
-            return fail(
+        const instance = instanceForScreen(screen, await currentInstance(tenant, product));
+        const requiredScreen = findRequiredScreen(screen, instance);
+        if (requiredScreen === null) return errorResponse(409, 'Start from the first screen');
+        if (requiredScreen !== undefined)
+            return errorResponse(
                 409,
                 instance?.finalScreen
                     ? 'This work is finished and can no longer be changed.'
@@ -60,47 +66,60 @@ export const POST = (request: Request, { params }: Params) =>
         const action = screen.actions.find((a) => a.id === body.data.action);
         // Another tab may have changed or replaced the work: never act on data the user has not seen.
         // An action that only leads on (e.g. from home) uses none, so it always works.
-        const usesWork =
-            screen.needsInstance || !!action?.operation || !!action?.final || walk(screen).some(isInput);
-        if (usesWork && instance?.updatedAt !== body.data.savedAt)
-            return fail(409, 'This data was changed elsewhere. Reload and try again.');
+        const usesSavedWork =
+            screen.needsInstance ||
+            !!action?.operation ||
+            !!action?.final ||
+            listComponents(screen).some(isInput);
+        if (usesSavedWork && instance?.updatedAt !== body.data.savedAt)
+            return errorResponse(409, 'This data was changed elsewhere. Reload and try again.');
 
-        const context = contextOf(workspace.scope);
-        const before = instance?.data ?? {};
-        const saved = { data: before, results: instance?.results ?? {} };
-        const sent = body.data.data;
-        const place = { tenant, product };
-        const asked: Asked = new Map();
-        const accepted = await acceptWithOptions(
+        const context = buildRuleContext(workspace.scope);
+        const savedData = instance?.data ?? {};
+        const saved = { data: savedData, results: instance?.results ?? {} };
+        const submitted = body.data.data;
+        const tenantProduct = { tenant, product };
+        const lookupRequests: LookupRequests = new Map();
+        const accepted = await acceptValuesWithOptions(
             screen,
-            sent,
+            submitted,
             saved,
             context,
-            place,
-            asked,
+            tenantProduct,
+            lookupRequests,
             !!action?.validate,
         );
         const { wrongType } = accepted;
         let { values, results, options } = accepted;
         if (wrongType.length)
-            return refuse({ fields: Object.fromEntries(wrongType.map((id) => [id, 'Invalid value'])) });
-        if (!action || action.kind !== 'submit') return fail(404, 'Action not available');
+            return validationErrorResponse({
+                fields: Object.fromEntries(wrongType.map((id) => [id, 'Invalid value'])),
+            });
+        if (!action || action.kind !== 'submit') return errorResponse(404, 'Action not available');
 
-        const unknown = action.validate ? {} : unknownChoices(screen, values, before, context, options);
-        if (Object.keys(unknown).length)
-            ({ values, results } = acceptValues(screen, { ...sent, ...unknown }, saved, context, options));
+        const invalidChoices = action.validate
+            ? {}
+            : findInvalidChoices(screen, values, savedData, context, options);
+        if (Object.keys(invalidChoices).length)
+            ({ values, results } = acceptSubmittedValues(
+                screen,
+                { ...submitted, ...invalidChoices },
+                saved,
+                context,
+                options,
+            ));
         const input = { ...values, ...context };
-        if (!evaluate(action.visible, input, true) || evaluate(action.disabled, input))
-            return fail(404, 'Action not available');
+        if (!evaluateRule(action.visible, input, true) || evaluateRule(action.disabled, input))
+            return errorResponse(404, 'Action not available');
         if (action.validate) {
             const result = validateScreen(screen, values, context, action.id, options);
-            if (!isValid(result)) return refuse(result);
+            if (!isValid(result)) return validationErrorResponse(result);
         }
 
-        let data = dataToSave(screen, values, before, context, options);
+        let data = buildDataToSave(screen, values, savedData, context, options);
         for (const id of Object.keys(data)) delete results[id];
         const { values: returned } = action.operation
-            ? await backend.operation(action.operation, {
+            ? await backendClient.runOperation(action.operation, {
                   tenant,
                   product,
                   data: { ...data, ...results },
@@ -109,48 +128,59 @@ export const POST = (request: Request, { params }: Params) =>
               })
             : { values: {} };
         // A returned value that fills an input is data the user may change; anything else is a result.
-        const { inputs, others } = returnedValues(screen, returned);
-        if (Object.keys(inputs).length) {
-            const start = startValues(screen, { ...data, ...inputs }, context);
-            values = settle(screen, { ...values, ...inputs }, start, context).values;
-            options = await chosenOptions(screen, { ...values, ...context }, place, asked, false);
-            ({ values } = settleLabels(screen, values, start, context, data, options));
-            data = dataToSave(screen, values, data, context, options);
+        const { inputs: returnedInputs, others: otherResults } = readOperationResult(screen, returned);
+        if (Object.keys(returnedInputs).length) {
+            const initialValues = getInitialValues(screen, { ...data, ...returnedInputs }, context);
+            values = applyInputStates(
+                screen,
+                { ...values, ...returnedInputs },
+                initialValues,
+                context,
+            ).values;
+            options = await loadChosenOptions(
+                screen,
+                { ...values, ...context },
+                tenantProduct,
+                lookupRequests,
+                false,
+            );
+            ({ values } = applyInputStatesWithLabels(screen, values, initialValues, context, data, options));
+            data = buildDataToSave(screen, values, data, context, options);
         }
-        for (const [id, value] of Object.entries(others)) (id in data ? data : results)[id] = value;
+        for (const [id, value] of Object.entries(otherResults)) (id in data ? data : results)[id] = value;
 
-        const history = pathTo(screen.id, instance);
-        let next = decideNext(action, { ...data, ...results, ...context });
+        const history = historyBefore(screen.id, instance);
+        let next = decideNextScreen(action, { ...data, ...results, ...context });
         if (next === '@back') next = history.pop() ?? workspace.product?.home;
         else if (next && next !== screen.id) history.push(screen.id);
 
-        let stored = instance;
+        let savedInstance = instance;
         // Finished work is locked, and leaving without any work leaves nothing to save.
         if (instance ? !instance.finalScreen : !action.fresh) {
-            const reached = next ?? screen.id;
+            const reachedScreen = next ?? screen.id;
             const work = {
                 data,
                 results,
-                screen: reached,
+                screen: reachedScreen,
                 history,
-                finalScreen: action.final ? reached : null,
+                finalScreen: action.final ? reachedScreen : null,
             };
-            stored = instance
-                ? await backend.saveInstance(instance, work)
-                : await backend.createInstance(tenant, product, work);
-            await setCurrentInstance(tenant, product, stored.id);
+            savedInstance = instance
+                ? await backendClient.saveInstance(instance, work)
+                : await backendClient.createInstance(tenant, product, work);
+            await setCurrentInstance(tenant, product, savedInstance.id);
         }
-        if (action.fresh) await leaveCurrentInstance(tenant, product);
+        if (action.fresh) await clearCurrentInstance(tenant, product);
 
-        if (next && next !== screen.id) return NextResponse.json<ActionAnswer>({ next });
+        if (next && next !== screen.id) return NextResponse.json<ActionResponse>({ next });
         // The screen stays open: it shows the work as it is saved now, without loading the page again.
-        const kept = action.fresh ? undefined : instanceFor(screen, stored);
-        const work: ShownWork | undefined = kept && {
-            saved: savedFor(forBrowser(screen), kept),
-            savedAt: kept.updatedAt,
+        const shownInstance = action.fresh ? undefined : instanceForScreen(screen, savedInstance);
+        const work: SavedWork | undefined = shownInstance && {
+            saved: selectSavedValues(toBrowserScreen(screen), shownInstance),
+            savedAt: shownInstance.updatedAt,
         };
-        return NextResponse.json<ActionAnswer>({
+        return NextResponse.json<ActionResponse>({
             next: null,
-            ...(work ? { work } : { values: { ...others, ...inputs } }),
+            ...(work ? { work } : { values: { ...otherResults, ...returnedInputs } }),
         });
     });

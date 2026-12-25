@@ -9,22 +9,22 @@ import type { MenuEntry, Offering, Product, Tenant } from './schema/tenant-schem
  * for the start page (/) and the tools.
  */
 export interface ConfigSource {
-    tenant(id: string): Promise<Tenant | undefined>;
-    tenants(): Promise<Tenant[]>;
-    product(id: string): Promise<Product | undefined>;
-    products(): Promise<Product[]>;
+    getTenant(id: string): Promise<Tenant | undefined>;
+    listTenants(): Promise<Tenant[]>;
+    getProduct(id: string): Promise<Product | undefined>;
+    listProducts(): Promise<Product[]>;
     /** What one tenant sells (config/offerings/<tenant>.json); undefined = inherits its parent's. */
-    offering(tenantId: string): Promise<Offering | undefined>;
-    offerings(): Promise<Offering[]>;
-    menu(): Promise<MenuEntry[]>;
-    screenIds(): Promise<string[]>;
+    getOffering(tenantId: string): Promise<Offering | undefined>;
+    listOfferings(): Promise<Offering[]>;
+    getMenu(): Promise<MenuEntry[]>;
+    listScreenIds(): Promise<string[]>;
     /** Shared section config/sections/<id>.json, used by screens with `{ "use": id }`. */
-    section(id: string): Promise<Component | undefined>;
-    sections(): Promise<Component[]>;
-    flow(id: string): Promise<Flow | undefined>;
-    flows(): Promise<Flow[]>;
-    screen(id: string): Promise<Screen | undefined>;
+    getSection(id: string): Promise<Component | undefined>;
+    listSections(): Promise<Component[]>;
+    getFlow(id: string): Promise<Flow | undefined>;
+    listFlows(): Promise<Flow[]>;
+    getScreen(id: string): Promise<Screen | undefined>;
     /** Scopes that have an override for this screen (e.g. ['product', 'tenant', 'tenant.product']). */
-    overrideScopes(screenId: string): Promise<string[]>;
-    override(screenId: string, scope: string): Promise<Override | undefined>;
+    listOverrideScopes(screenId: string): Promise<string[]>;
+    getOverride(screenId: string, scope: string): Promise<Override | undefined>;
 }

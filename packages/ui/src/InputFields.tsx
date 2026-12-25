@@ -16,21 +16,21 @@ import {
     TextField,
 } from '@mui/material';
 import {
-    filledByEffects,
-    isChoice,
+    inputsFilledByEffects,
+    isKnownOption,
     isFilled,
     lookupParams,
-    type LookupAnswer,
+    type LookupResponse,
     type Option,
-    type TreeNode,
+    type ComponentNode,
     type Values,
 } from '@portal/engine';
-import { useScreen } from './ScreenContext.tsx';
-import { request, requestTimeout } from './portalClient.ts';
+import { useScreenContext } from './ScreenContext.tsx';
+import { sendPortalRequest, requestTimeoutMs } from './portalClient.ts';
 
-/** What every renderer receives. Rules are already evaluated by Node.tsx. */
-export type RenderProps = {
-    node: TreeNode;
+/** What every renderer receives. Rules are already evaluated by ScreenComponents.tsx. */
+export type ComponentRendererProps = {
+    node: ComponentNode;
     /** Fixed values + the live values of the fields this component reads. */
     values: Values;
     required: boolean;
@@ -43,32 +43,36 @@ export type RenderProps = {
     children: ReactNode;
 };
 
-export const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
+export const textOrUndefined = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
-const labelOf = (options: Option[], value: unknown) => options.find((o) => o.value === value)?.label ?? null;
+const findOptionLabel = (options: Option[], value: unknown) =>
+    options.find((o) => o.value === value)?.label ?? null;
 
 /** Connects an input to the form: its current value, and `change`, which also runs its effects. */
-function useField(node: TreeNode) {
-    const { control, changed, setValue } = useScreen();
+function useFormField(node: ComponentNode) {
+    const { control, handleChange: runChangeEffects, setValue } = useScreenContext();
     const { field } = useController({ name: node.id, control });
-    const change = (value: unknown, options?: Option[]) => {
+    const handleChange = (value: unknown, options?: Option[]) => {
         field.onChange(value);
         // Before the effects, which may read the label of the new choice.
-        if (node.keepLabel && options) setValue(`${node.id}Label`, labelOf(options, value));
-        changed(node);
+        if (node.keepLabel && options) setValue(`${node.id}Label`, findOptionLabel(options, value));
+        runChangeEffects(node);
     };
-    return { field, change };
+    return { field, change: handleChange };
 }
 
-type Choices = { options: Option[]; loading: boolean; help?: ReactNode };
+type FieldOptions = { options: Option[]; loading: boolean; help?: ReactNode };
 
 /**
  * Choices of a select or radio: fixed `options`, or those of a backend lookup, loaded again when its
  * parameters change. A value that is no longer a choice is removed, unless the field is disabled;
  * choices that cannot be loaded show a message and "Try again".
  */
-function useChoices({ node, values, readOnly, disabled, help }: RenderProps, value: unknown): Choices {
-    const { api, screen, options, fill } = useScreen();
+function useFieldOptions(
+    { node, values, readOnly, disabled, help }: ComponentRendererProps,
+    value: unknown,
+): FieldOptions {
+    const { apiPath, screen, options, fillField } = useScreenContext();
     const params = lookupParams(node, values);
     const key = JSON.stringify(params);
     const [loaded, setLoaded] = useState<{ key: string; options?: Option[] } | undefined>(options[node.id]);
@@ -81,7 +85,7 @@ function useChoices({ node, values, readOnly, disabled, help }: RenderProps, val
         const finish = (options?: Option[]) => {
             if (current) setLoaded({ key, options });
         };
-        request<LookupAnswer>(`${api}/lookup?${query}`, controller, requestTimeout).then(
+        sendPortalRequest<LookupResponse>(`${apiPath}/lookup?${query}`, controller, requestTimeoutMs).then(
             (answer) => finish(answer.ok ? answer.body.options : undefined),
             () => finish(),
         );
@@ -91,18 +95,19 @@ function useChoices({ node, values, readOnly, disabled, help }: RenderProps, val
         };
         // `params` is new on every draw; `key` is its value.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [api, screen.id, node.id, key, loading]);
+    }, [apiPath, screen.id, node.id, key, loading]);
 
-    const known = node.optionsFrom ? (loading ? undefined : loaded?.options) : (node.options ?? []);
-    // `settle` keeps the value of a disabled field that no effect fills, so removing it here would never end.
-    const kept = readOnly || (disabled && !filledByEffects(screen).has(node.id));
-    const gone = !!known && !kept && isFilled(value) && !isChoice(known, value);
+    const knownOptions = node.optionsFrom ? (loading ? undefined : loaded?.options) : (node.options ?? []);
+    // `applyInputStates` keeps the value of a disabled field that no effect fills, so removing it here would never end.
+    const keepsValue = readOnly || (disabled && !inputsFilledByEffects(screen).has(node.id));
+    const isNoLongerAnOption =
+        !!knownOptions && !keepsValue && isFilled(value) && !isKnownOption(knownOptions, value);
     useEffect(() => {
-        if (gone) fill(node.id, null);
+        if (isNoLongerAnOption) fillField(node.id, null);
     });
-    useKeptLabel(node, known ?? [], values);
+    useSavedOptionLabel(node, knownOptions ?? [], values);
 
-    const failed = !loading && !known;
+    const failed = !loading && !knownOptions;
     const retry = (
         <>
             The choices could not be loaded.{' '}
@@ -111,37 +116,37 @@ function useChoices({ node, values, readOnly, disabled, help }: RenderProps, val
             </Link>
         </>
     );
-    return { options: known ?? [], loading, help: loading ? 'Loading…' : failed ? retry : help };
+    return { options: knownOptions ?? [], loading, help: loading ? 'Loading…' : failed ? retry : help };
 }
 
 /** For `keepLabel`: keeps "<id>Label" in step with the value, also for defaults and saved values. */
-function useKeptLabel(node: TreeNode, options: Option[], values: Values) {
-    const { setValue } = useScreen();
-    const label = labelOf(options, values[node.id]);
-    const kept = values[`${node.id}Label`];
-    const stale = !!node.keepLabel && options.length > 0 && kept !== label;
+function useSavedOptionLabel(node: ComponentNode, options: Option[], values: Values) {
+    const { setValue } = useScreenContext();
+    const label = findOptionLabel(options, values[node.id]);
+    const savedLabel = values[`${node.id}Label`];
+    const isOutdated = !!node.keepLabel && options.length > 0 && savedLabel !== label;
     useEffect(() => {
-        if (stale) setValue(`${node.id}Label`, label);
-    }, [stale, label, node.id, setValue]);
+        if (isOutdated) setValue(`${node.id}Label`, label);
+    }, [isOutdated, label, node.id, setValue]);
 }
 
-const inputTypes: Record<string, string> = { email: 'email', number: 'number', date: 'date' };
+const htmlInputTypes: Record<string, string> = { email: 'email', number: 'number', date: 'date' };
 
-export function InputField({ node, required, disabled, readOnly, error, help }: RenderProps) {
-    const { field, change } = useField(node);
+export function InputField({ node, required, disabled, readOnly, error, help }: ComponentRendererProps) {
+    const { field, change: handleChange } = useFormField(node);
     const isNumber = node.type === 'number';
     return (
         <TextField
             {...field}
             value={field.value ?? ''}
             onChange={({ target }) =>
-                change(!isNumber ? target.value : target.value === '' ? null : Number(target.value))
+                handleChange(!isNumber ? target.value : target.value === '' ? null : Number(target.value))
             }
-            type={inputTypes[node.type] ?? 'text'}
+            type={htmlInputTypes[node.type] ?? 'text'}
             multiline={node.type === 'textarea'}
             minRows={node.type === 'textarea' ? 3 : undefined}
             label={node.label}
-            placeholder={str(node.placeholder)}
+            placeholder={textOrUndefined(node.placeholder)}
             required={required}
             disabled={disabled}
             error={!!error}
@@ -152,10 +157,10 @@ export function InputField({ node, required, disabled, readOnly, error, help }: 
                 input: {
                     readOnly,
                     startAdornment: node.prefix ? (
-                        <InputAdornment position="start">{str(node.prefix)}</InputAdornment>
+                        <InputAdornment position="start">{textOrUndefined(node.prefix)}</InputAdornment>
                     ) : undefined,
                     endAdornment: node.suffix ? (
-                        <InputAdornment position="end">{str(node.suffix)}</InputAdornment>
+                        <InputAdornment position="end">{textOrUndefined(node.suffix)}</InputAdornment>
                     ) : undefined,
                 },
             }}
@@ -163,16 +168,16 @@ export function InputField({ node, required, disabled, readOnly, error, help }: 
     );
 }
 
-export function SelectField(props: RenderProps) {
+export function SelectField(props: ComponentRendererProps) {
     const { node, required, disabled, readOnly, error } = props;
-    const { field, change } = useField(node);
-    const { options, loading, help } = useChoices(props, field.value);
+    const { field, change: handleChange } = useFormField(node);
+    const { options, loading, help } = useFieldOptions(props, field.value);
     return (
         <TextField
             {...field}
             select
-            value={isChoice(options, field.value) ? field.value : ''}
-            onChange={(e) => change(e.target.value, options)}
+            value={isKnownOption(options, field.value) ? field.value : ''}
+            onChange={(e) => handleChange(e.target.value, options)}
             label={node.label}
             required={required}
             disabled={disabled || loading}
@@ -194,10 +199,10 @@ export function SelectField(props: RenderProps) {
     );
 }
 
-export function RadioField(props: RenderProps) {
+export function RadioField(props: ComponentRendererProps) {
     const { node, required, disabled, readOnly, error } = props;
-    const { field, change } = useField(node);
-    const { options, help } = useChoices(props, field.value);
+    const { field, change: handleChange } = useFormField(node);
+    const { options, help } = useFieldOptions(props, field.value);
     return (
         <FormControl error={!!error} required={required} disabled={disabled || readOnly}>
             <FormLabel>{node.label}</FormLabel>
@@ -205,7 +210,7 @@ export function RadioField(props: RenderProps) {
                 row
                 name={field.name}
                 value={field.value ?? ''}
-                onChange={(e) => change(e.target.value, options)}
+                onChange={(e) => handleChange(e.target.value, options)}
             >
                 {options.map((o) => (
                     <FormControlLabel key={o.value} value={o.value} control={<Radio />} label={o.label} />
@@ -217,8 +222,8 @@ export function RadioField(props: RenderProps) {
 }
 
 /** Checkbox or switch. */
-export function ToggleField({ node, required, disabled, readOnly, error, help }: RenderProps) {
-    const { field, change } = useField(node);
+export function ToggleField({ node, required, disabled, readOnly, error, help }: ComponentRendererProps) {
+    const { field, change: handleChange } = useFormField(node);
     const Toggle = node.type === 'switch' ? Switch : Checkbox;
     const hint = error ?? help;
     return (
@@ -229,7 +234,7 @@ export function ToggleField({ node, required, disabled, readOnly, error, help }:
                     <Toggle
                         name={field.name}
                         checked={field.value === true}
-                        onChange={(e) => change(e.target.checked)}
+                        onChange={(e) => handleChange(e.target.checked)}
                     />
                 }
             />

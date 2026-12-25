@@ -1,21 +1,21 @@
 import { z } from 'zod';
-import { Id, RuleSchema } from './rule-schema.ts';
+import { IdSchema, RuleSchema } from './rule-schema.ts';
 
-const Colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour is #rrggbb');
+const ColourSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour is #rrggbb');
 
 const BrandSchema = z
     .object({
         name: z.string(),
-        primary: Colour,
-        secondary: Colour,
+        primary: ColourSchema,
+        secondary: ColourSchema,
         radius: z.number().min(0).max(24),
         logoText: z.string(),
         /** Page background, card surface, text, secondary text and line colours. */
-        background: Colour,
-        surface: Colour,
-        text: Colour,
-        mutedText: Colour,
-        border: Colour,
+        background: ColourSchema,
+        surface: ColourSchema,
+        text: ColourSchema,
+        mutedText: ColourSchema,
+        border: ColourSchema,
         fontFamily: z.string(),
     })
     .partial()
@@ -25,7 +25,7 @@ export type Brand = z.infer<typeof BrandSchema>;
 /** One file per tenant. `parent` makes it a sub-tenant that inherits brand, home and offering. */
 export const TenantSchema = z
     .object({
-        id: Id,
+        id: IdSchema,
         parent: z
             .string()
             .optional()
@@ -42,7 +42,7 @@ export const TenantSchema = z
     .strict();
 export type Tenant = z.infer<typeof TenantSchema>;
 
-const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dates are YYYY-MM-DD');
+const IsoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dates are YYYY-MM-DD');
 
 /**
  * What one tenant sells: config/offerings/<tenant>.json. A sub-tenant without its own file sells
@@ -50,7 +50,7 @@ const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dates are YYYY-MM-DD');
  */
 export const OfferingSchema = z
     .object({
-        tenant: Id,
+        tenant: IdSchema,
         description: z.string().optional(),
         products: z
             .array(
@@ -62,8 +62,8 @@ export const OfferingSchema = z
                             .optional()
                             .describe("The tenant's own name for the product; default = the product's."),
                         description: z.string().optional(),
-                        from: IsoDate.optional().describe('First day it is sold.'),
-                        until: IsoDate.optional().describe('Last day it is sold.'),
+                        from: IsoDateSchema.optional().describe('First day it is sold.'),
+                        until: IsoDateSchema.optional().describe('Last day it is sold.'),
                     })
                     .strict(),
             )
@@ -75,7 +75,7 @@ export type Offering = z.infer<typeof OfferingSchema>;
 
 export const ProductSchema = z
     .object({
-        id: Id,
+        id: IdSchema,
         name: z.string(),
         description: z.string().optional(),
         home: z.string().describe('Screen opened when the product is chosen.'),

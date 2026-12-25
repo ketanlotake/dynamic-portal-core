@@ -4,14 +4,14 @@
 
 ## Before real use
 
-| ID    | Work                                                                                      | Requirement                      |
-| ----- | ----------------------------------------------------------------------------------------- | -------------------------------- |
-| TB-01 | Sign-in, users and permissions, checked in `openScreen` (`apps/web/src/server/access.ts`) | NFR-01, FR-01, FR-02             |
-| TB-02 | A database behind `InstanceRepository`, with the issued numbers and their keys            | NFR-03, NFR-05                   |
-| TB-03 | A list of saved work, and continuing it from another browser                              | FR-13, BF-25                     |
-| TB-04 | Approved prices, limits and rounding from the insurer                                     | BR-02                            |
-| TB-05 | Audit trail and retention                                                                 | NFR-04                           |
-| TB-06 | Deployment, secrets, targets, monitoring and load test                                    | NFR-02, NFR-06 to NFR-09, NFR-13 |
+| ID    | Work                                                                                             | Requirement                      |
+| ----- | ------------------------------------------------------------------------------------------------ | -------------------------------- |
+| TB-01 | Sign-in, users and permissions, checked in `openScreen` (`apps/web/src/server/screen-access.ts`) | NFR-01, FR-01, FR-02             |
+| TB-02 | A database behind `InstanceRepository`, with the issued numbers and their keys                   | NFR-03, NFR-05                   |
+| TB-03 | A list of saved work, and continuing it from another browser                                     | FR-13, BF-25                     |
+| TB-04 | Approved prices, limits and rounding from the insurer                                            | BR-02                            |
+| TB-05 | Audit trail and retention                                                                        | NFR-04                           |
+| TB-06 | Deployment, secrets, targets, monitoring and load test                                           | NFR-02, NFR-06 to NFR-09, NFR-13 |
 
 ## Gaps in today's logic
 

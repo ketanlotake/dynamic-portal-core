@@ -2,7 +2,7 @@
   "name": "@portal/ui",
   "private": true,
   "type": "module",
-  "description": "Generic React rendering: component registry, screen renderer, shell, theme. Knows no tenant, product or screen.",
+  "description": "Generic React rendering: component registry, screen renderer, page layout, theme. Knows no tenant, product or screen.",
   "exports": {
     ".": "./src/index.ts"
   },

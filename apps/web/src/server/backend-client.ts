@@ -9,19 +9,19 @@ import type { Values as Data } from '@portal/engine';
  */
 const baseUrl = process.env.BACKEND_URL ?? 'http://localhost:8080';
 const apiKey = process.env.BACKEND_API_KEY ?? 'local-dev-key';
-/** How long one backend call may take. Less than the browser waits (ui/request.ts), so the user gets the reason. */
-const timeout = 10_000;
+/** How long one backend call may take. Less than the browser waits (ui/portalClient.ts), so the user gets the reason. */
+const timeoutMs = 10_000;
 /** Answers that are the user's to solve (a rejected value, a newer save): shown on the screen, not logged. */
-const businessAnswers = [400, 409, 422];
+const businessErrorStatuses = [400, 409, 422];
 
-const Values = z.record(z.string(), z.unknown());
+const ValuesSchema = z.record(z.string(), z.unknown());
 
 /** What a save changes. */
 const WorkSchema = z.object({
     /** What users entered. */
-    data: Values,
+    data: ValuesSchema,
     /** What operations returned; the browser never decides these. */
-    results: Values,
+    results: ValuesSchema,
     /** Screen the work has reached; the next screen after an action. */
     screen: z.string(),
     /** Screens that led to it, oldest first (for @back). */
@@ -41,8 +41,8 @@ const InstanceSchema = WorkSchema.extend({
 });
 export type Instance = z.infer<typeof InstanceSchema>;
 
-const OperationAnswer = z.object({ values: Values });
-const LookupAnswerSchema = z.object({
+const OperationResponseSchema = z.object({ values: ValuesSchema });
+const LookupResponseSchema = z.object({
     options: z.array(z.object({ value: z.string(), label: z.string() })),
 });
 
@@ -55,12 +55,12 @@ export class BackendError extends Error {
     }
 }
 
-async function call<T>(
-    answer: z.ZodType<T>,
+async function sendBackendRequest<T>(
+    schema: z.ZodType<T>,
     method: string,
     path: string,
     body?: unknown,
-    expected: readonly number[] = businessAnswers,
+    expectedErrorStatuses: readonly number[] = businessErrorStatuses,
 ): Promise<T> {
     const correlationId = crypto.randomUUID();
     /** The backend writes the same id in its log. Parameters are left out: they may hold personal data. */
@@ -78,7 +78,7 @@ async function call<T>(
             },
             body: body === undefined ? undefined : JSON.stringify(body),
             cache: 'no-store',
-            signal: AbortSignal.timeout(timeout),
+            signal: AbortSignal.timeout(timeoutMs),
         });
         // Read here, so the time limit also covers the body. Not JSON = undefined.
         received = await response.json().catch((error: unknown) => {
@@ -86,40 +86,50 @@ async function call<T>(
             throw error;
         });
     } catch (error) {
-        const late = error instanceof Error && error.name === 'TimeoutError';
-        log(late ? `gave no answer in ${timeout} ms` : 'failed', late ? undefined : error);
-        throw new BackendError(502, late ? 'The backend did not answer in time' : 'Backend unavailable');
+        const timedOut = error instanceof Error && error.name === 'TimeoutError';
+        log(timedOut ? `gave no answer in ${timeoutMs} ms` : 'failed', timedOut ? undefined : error);
+        throw new BackendError(502, timedOut ? 'The backend did not answer in time' : 'Backend unavailable');
     }
     if (!response.ok) {
         const problem = (received ?? {}) as { detail?: string; title?: string };
         const message = problem.detail ?? problem.title ?? `Backend error ${response.status}`;
-        if (!expected.includes(response.status)) log(`answered ${response.status}`, message);
+        if (!expectedErrorStatuses.includes(response.status)) log(`answered ${response.status}`, message);
         throw new BackendError(response.status, message);
     }
-    const checked = answer.safeParse(received);
+    const checked = schema.safeParse(received);
     if (checked.success) return checked.data;
     log('gave an unexpected answer', checked.error.issues);
     throw new BackendError(502, 'Unexpected answer from the backend');
 }
 
-const q = encodeURIComponent;
+const encodePathPart = encodeURIComponent;
 
-export const backend = {
+export const backendClient = {
     createInstance: (tenant: string, product: string, work: Work) =>
-        call(InstanceSchema, 'POST', '/instances', { tenant, product, ...work }),
+        sendBackendRequest(InstanceSchema, 'POST', '/instances', { tenant, product, ...work }),
     async getInstance(id: string): Promise<Instance | undefined> {
         try {
-            return await call(InstanceSchema, 'GET', `/instances/${q(id)}`, undefined, [404]);
+            return await sendBackendRequest(
+                InstanceSchema,
+                'GET',
+                `/instances/${encodePathPart(id)}`,
+                undefined,
+                [404],
+            );
         } catch (error) {
             if (error instanceof BackendError && error.status === 404) return undefined;
             throw error;
         }
     },
     saveInstance: ({ id, version }: Instance, work: Work) =>
-        call(InstanceSchema, 'PUT', `/instances/${q(id)}`, { ...work, version }),
+        sendBackendRequest(InstanceSchema, 'PUT', `/instances/${encodePathPart(id)}`, { ...work, version }),
     /** Runs a named operation (e.g. illustration.calculate); returns its results. */
-    operation: (name: string, body: { tenant: string; product: string; data: Data; key?: string }) =>
-        call(OperationAnswer, 'POST', `/operations/${q(name)}`, body),
-    lookup: (name: string, params: Record<string, string>) =>
-        call(LookupAnswerSchema, 'GET', `/lookups/${q(name)}?${new URLSearchParams(params)}`),
+    runOperation: (name: string, body: { tenant: string; product: string; data: Data; key?: string }) =>
+        sendBackendRequest(OperationResponseSchema, 'POST', `/operations/${encodePathPart(name)}`, body),
+    getLookupOptions: (name: string, params: Record<string, string>) =>
+        sendBackendRequest(
+            LookupResponseSchema,
+            'GET',
+            `/lookups/${encodePathPart(name)}?${new URLSearchParams(params)}`,
+        ),
 };

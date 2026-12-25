@@ -1,5 +1,5 @@
 import { ActionSchema, type Component, type Override } from './schema/screen-schema.ts';
-import { addNode, patchNode, removeNode, type ResolvedScreen } from './component-tree.ts';
+import { addComponent, patchComponent, removeComponent, type ResolvedScreen } from './component-tree.ts';
 
 /**
  * Applies one override and returns the changed screen; the tree is changed in place, so pass a tree
@@ -11,10 +11,10 @@ export function applyOverride(
     override: Override,
     sections: ReadonlyMap<string, Component>,
 ): ResolvedScreen {
-    for (const id of override.remove ?? []) removeNode(screen, id);
+    for (const id of override.remove ?? []) removeComponent(screen, id);
     for (const { component, into, after } of override.add ?? [])
-        for (const added of expandSections([component], sections)) addNode(screen, added, into, after);
-    for (const [id, props] of Object.entries(override.patch ?? {})) patchNode(screen, id, props);
+        for (const added of expandSections([component], sections)) addComponent(screen, added, into, after);
+    for (const [id, props] of Object.entries(override.patch ?? {})) patchComponent(screen, id, props);
 
     const actions = new Map(screen.actions.map((a) => [a.id, a]));
     for (const [id, { remove, ...change }] of Object.entries(override.actions ?? {})) {
@@ -54,6 +54,6 @@ export function expandSections(
 }
 
 /** Ids of the shared sections used (not following into the sections themselves). */
-export function sectionsUsed(components: readonly Component[]): string[] {
-    return components.flatMap((c) => [...(c.use ? [c.use] : []), ...sectionsUsed(c.children ?? [])]);
+export function listUsedSections(components: readonly Component[]): string[] {
+    return components.flatMap((c) => [...(c.use ? [c.use] : []), ...listUsedSections(c.children ?? [])]);
 }

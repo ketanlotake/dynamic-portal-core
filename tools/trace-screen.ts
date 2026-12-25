@@ -1,9 +1,15 @@
-import { overrideScopes, type Component, type ConfigSource, type Override, type Scope } from '@portal/engine';
+import {
+    listOverrideScopes,
+    type Component,
+    type ConfigSource,
+    type Override,
+    type Scope,
+} from '@portal/engine';
 
 /** Property → the config files that set it, weakest first. The last one wins. */
 export type Origins = Map<string, string[]>;
 
-export type Trace = {
+export type ScreenTrace = {
     /** Files that make up the screen, weakest first (without the shared sections). */
     files: string[];
     /** `title`, `available`… */
@@ -17,20 +23,28 @@ export type Trace = {
 };
 
 /** What a component consists of: these say where it is, not how it looks or behaves. */
-const structure = ['id', 'use', 'children'];
+const structuralKeys = ['id', 'use', 'children'];
 
-export const winner = (origins: Origins | undefined, property: string) => origins?.get(property)?.at(-1);
+export const findDecidingFile = (origins: Origins | undefined, property: string) =>
+    origins?.get(property)?.at(-1);
 
 /**
  * Which file each part of a resolved screen comes from, for `pnpm explain` and `pnpm check:config`. The
  * portal never needs this, so it is kept out of the engine. It follows the same steps as `resolveScreen`:
  * shared sections, then per override remove → add → patch → actions. Call it only for a screen that resolves.
  */
-export async function traceScreen(source: ConfigSource, scope: Scope, screenId: string): Promise<Trace> {
-    const [screen, existing] = await Promise.all([source.screen(screenId), source.overrideScopes(screenId)]);
+export async function traceScreen(
+    source: ConfigSource,
+    scope: Scope,
+    screenId: string,
+): Promise<ScreenTrace> {
+    const [screen, existing] = await Promise.all([
+        source.getScreen(screenId),
+        source.listOverrideScopes(screenId),
+    ]);
     if (!screen) throw new Error(`screen "${screenId}" not found`);
     const file = `config/screens/${screenId}/screen.json`;
-    const trace: Trace = {
+    const trace: ScreenTrace = {
         files: [file],
         screen: new Map(),
         components: new Map(),
@@ -42,14 +56,14 @@ export async function traceScreen(source: ConfigSource, scope: Scope, screenId: 
 
     const note = (origins: Origins = new Map(), item: object, from: string) => {
         for (const key of Object.keys(item))
-            if (!structure.includes(key)) origins.set(key, [...(origins.get(key) ?? []), from]);
+            if (!structuralKeys.includes(key)) origins.set(key, [...(origins.get(key) ?? []), from]);
         return origins;
     };
 
     /** A component with its shared section (which may use others) underneath its own properties. */
     type Read = { id: string; origins: Origins; children: Component[]; childrenFrom: string };
     async function read(component: Component, from: string): Promise<Read> {
-        const section = component.use && (await source.section(component.use));
+        const section = component.use && (await source.getSection(component.use));
         const shared = section ? await read(section, `config/sections/${component.use}.json`) : undefined;
         return {
             id: component.id ?? shared!.id,
@@ -89,9 +103,9 @@ export async function traceScreen(source: ConfigSource, scope: Scope, screenId: 
     note(trace.screen, screen, file);
     await add(screen.components, file);
     for (const action of screen.actions) trace.actions.set(action.id, note(undefined, action, file));
-    for (const name of overrideScopes(scope).filter((s) => existing.includes(s))) {
+    for (const name of listOverrideScopes(scope).filter((s) => existing.includes(s))) {
         const from = `config/screens/${screenId}/overrides/${name}.json`;
-        const override = await source.override(screenId, name);
+        const override = await source.getOverride(screenId, name);
         trace.files.push(from);
         if (override) await apply(override, from);
     }

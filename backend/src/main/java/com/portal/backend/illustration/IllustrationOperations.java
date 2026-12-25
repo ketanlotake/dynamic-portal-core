@@ -37,22 +37,22 @@ class IllustrationOperations {
     /** illustration.calculate → { premium } */
     @Bean("illustration.calculate")
     Operation calculate() {
-        return r -> Map.of("premium", premium(r));
+        return request -> Map.of("premium", premium(request));
     }
 
     /** illustration.submit → { illustrationNumber, validUntil, premium } (recalculated, never trusted from the browser). */
     @Bean("illustration.submit")
     Operation submit() {
-        return r -> {
-            long next = r.key() == null
+        return request -> {
+            long next = request.key() == null
                     ? sequence.incrementAndGet()
-                    : issued.computeIfAbsent(r.key(), key -> sequence.incrementAndGet());
+                    : issued.computeIfAbsent(request.key(), key -> sequence.incrementAndGet());
             String number = "IL-%s-%s-%06d".formatted(
-                    r.tenant().toUpperCase(), r.product().toUpperCase(), next);
+                    request.tenant().toUpperCase(), request.product().toUpperCase(), next);
             return Map.of(
                     "illustrationNumber", number,
                     "validUntil", LocalDate.now(clock).plusDays(30).toString(),
-                    "premium", premium(r));
+                    "premium", premium(request));
         };
     }
 
@@ -63,15 +63,15 @@ class IllustrationOperations {
                 "100-0001", "Chiyoda, Chiyoda-ku, Tokyo",
                 "530-0001", "Umeda, Kita-ku, Osaka",
                 "060-0001", "Kita 1-jo Nishi, Chuo-ku, Sapporo");
-        return r -> Map.of("address", addresses.getOrDefault(Objects.requireNonNullElse(r.text("postcode"), ""), ""));
+        return request -> Map.of("address", addresses.getOrDefault(Objects.requireNonNullElse(request.text("postcode"), ""), ""));
     }
 
-    private Number premium(OperationRequest r) {
-        ProductPricing product = pricing.get(r.product());
-        if (product == null) throw ApiException.badRequest("No pricing for product " + r.product());
-        int age = age(r.text("birthDate"));
+    private Number premium(OperationRequest request) {
+        ProductPricing product = pricing.get(request.product());
+        if (product == null) throw ApiException.badRequest("No pricing for product " + request.product());
+        int age = age(request.text("birthDate"));
         if (age < 18 || age > 75) throw ApiException.badRequest("The insured must be 18 to 75 years old");
-        return product.monthlyPremium(r, age);
+        return product.monthlyPremium(request, age);
     }
 
     private int age(String birthDate) {

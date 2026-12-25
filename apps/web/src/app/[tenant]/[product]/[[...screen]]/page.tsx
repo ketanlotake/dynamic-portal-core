@@ -1,9 +1,22 @@
 import { notFound, redirect } from 'next/navigation';
-import { contextOf, forBrowser, menuFor, progressOf, savedFor, settle, startValues } from '@portal/engine';
-import { ScreenRenderer, Shell } from '@portal/ui';
-import { config, openScreen, portalName } from '@/server/screen-access.ts';
-import { currentInstance, instanceFor, leaveCurrentInstance, redirectFor } from '@/server/current-work.ts';
-import { pageOptions } from '@/server/lookup-options.ts';
+import {
+    buildRuleContext,
+    toBrowserScreen,
+    buildMenu,
+    getScreenProgress,
+    selectSavedValues,
+    applyInputStates,
+    getInitialValues,
+} from '@portal/engine';
+import { ScreenRenderer, PageLayout } from '@portal/ui';
+import { configSource, openScreen, portalName } from '@/server/screen-access.ts';
+import {
+    currentInstance,
+    instanceForScreen,
+    clearCurrentInstance,
+    findRequiredScreen,
+} from '@/server/current-work.ts';
+import { loadPageOptions } from '@/server/lookup-options.ts';
 
 type Props = {
     params: Promise<{ tenant: string; product: string; screen?: string[] }>;
@@ -17,55 +30,59 @@ export default async function ScreenPage({ params }: Props) {
     const { tenant, product, screen: segments } = await params;
     if (segments && segments.length > 1) notFound();
 
-    const [opened, current] = await Promise.all([
+    const [openedScreen, currentWork] = await Promise.all([
         openScreen(tenant, product, segments?.[0]),
         currentInstance(tenant, product),
     ]);
-    if (!opened) notFound();
-    const { workspace, screen } = opened;
-    const instance = instanceFor(screen, current);
-    const elsewhere = redirectFor(screen, instance);
-    if (elsewhere !== undefined) redirect(`/${tenant}/${product}${elsewhere ? `/${elsewhere}` : ''}`);
+    if (!openedScreen) notFound();
+    const { workspace, screen } = openedScreen;
+    const instance = instanceForScreen(screen, currentWork);
+    const requiredScreen = findRequiredScreen(screen, instance);
+    if (requiredScreen !== undefined)
+        redirect(`/${tenant}/${product}${requiredScreen ? `/${requiredScreen}` : ''}`);
 
-    const context = contextOf(workspace.scope);
-    const start = startValues(screen, { ...instance?.data, ...instance?.results }, context);
-    const { values } = settle(screen, start, start, context);
+    const context = buildRuleContext(workspace.scope);
+    const initialValues = getInitialValues(screen, { ...instance?.data, ...instance?.results }, context);
+    const { values } = applyInputStates(screen, initialValues, initialValues, context);
     const focused = screen.layout === 'focused';
     const [options, progress, menu] = await Promise.all([
-        pageOptions(screen, { ...values, ...context }, { tenant, product }),
-        progressOf(config, screen),
+        loadPageOptions(screen, { ...values, ...context }, { tenant, product }),
+        getScreenProgress(configSource, screen),
         // A focused screen has no menu.
-        focused ? [] : config.menu(),
+        focused ? [] : configSource.getMenu(),
     ]);
-    const shown = forBrowser(screen, progress);
+    const browserScreen = toBrowserScreen(screen, progress);
 
     /** A menu entry with `fresh`: leave the work in progress, then open the screen. */
-    async function openFresh(screenId: string) {
+    async function startNewWork(screenId: string) {
         'use server';
-        await leaveCurrentInstance(tenant, product);
+        await clearCurrentInstance(tenant, product);
         redirect(`/${tenant}/${product}/${encodeURIComponent(screenId)}`);
     }
 
     return (
-        <Shell
-            portal={portalName}
+        <PageLayout
+            portalName={portalName}
             focused={focused}
             brand={workspace.brand}
             tenant={tenant}
             product={workspace.product}
-            menu={menuFor(menu, workspace.scope)}
-            openFresh={openFresh}
-            current={screen.id}
+            menu={buildMenu(menu, workspace.scope)}
+            startNewWork={startNewWork}
+            currentScreenId={screen.id}
         >
             <ScreenRenderer
                 key={screen.id}
-                screen={shown}
-                api={`/api/${tenant}/${product}`}
-                base={`/${tenant}/${product}`}
+                screen={browserScreen}
+                apiPath={`/api/${tenant}/${product}`}
+                basePath={`/${tenant}/${product}`}
                 context={context}
                 options={options}
-                work={{ saved: instance ? savedFor(shown, instance) : {}, savedAt: instance?.updatedAt }}
+                work={{
+                    saved: instance ? selectSavedValues(browserScreen, instance) : {},
+                    savedAt: instance?.updatedAt,
+                }}
             />
-        </Shell>
+        </PageLayout>
     );
 }

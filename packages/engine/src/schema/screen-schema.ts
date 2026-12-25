@@ -1,23 +1,30 @@
 import { z } from 'zod';
 import {
-    catalogue,
-    commonProps,
-    inputProps,
-    optionProps,
-    type PropSpec,
-    type PropType,
+    componentCatalogue,
+    commonProperties,
+    inputProperties,
+    choiceProperties,
+    type PropertyDefinition,
+    type PropertyType,
 } from '../component-catalogue.ts';
-import { ExprSchema, Id, Regex, RuleSchema, type Expr, type Rule } from './rule-schema.ts';
+import {
+    ExpressionSchema,
+    IdSchema,
+    RegexSchema,
+    RuleSchema,
+    type Expression,
+    type Rule,
+} from './rule-schema.ts';
 
 /** A shared schema with its own description. `describe` alone would copy the id of its definition. */
-const described = (schema: z.ZodType<Rule>, text: string) => schema.optional().describe(text);
+const describedRule = (schema: z.ZodType<Rule>, text: string) => schema.optional().describe(text);
 
 // ---------------------------------------------------------------------------------------- effects
 
 /** What happens when a component event fires. `when` makes an effect conditional. */
 const EffectSchema = z.union(
     [
-        z.object({ set: z.string(), to: ExprSchema, when: RuleSchema.optional() }).strict(),
+        z.object({ set: z.string(), to: ExpressionSchema, when: RuleSchema.optional() }).strict(),
         z.object({ clear: z.array(z.string()), when: RuleSchema.optional() }).strict(),
         /**
          * Runs a backend operation; returned values fill inputs of this screen (other values are not saved).
@@ -67,18 +74,18 @@ export type Option = z.infer<typeof OptionSchema>;
 
 /** Options loaded from a backend lookup, re-loaded when a parameter value changes. */
 const OptionsFromSchema = z
-    .object({ lookup: z.string(), params: z.record(z.string(), ExprSchema).optional() })
+    .object({ lookup: z.string(), params: z.record(z.string(), ExpressionSchema).optional() })
     .strict()
     .meta({ id: 'OptionsFrom' });
 
 /** The schema of each property type in the catalogue. */
-const propTypes: Readonly<Record<PropType, z.ZodType>> = {
+const propertyTypeSchemas: Readonly<Record<PropertyType, z.ZodType>> = {
     string: z.string(),
     number: z.number(),
     boolean: z.boolean(),
-    regex: Regex,
+    regex: RegexSchema,
     rule: RuleSchema,
-    expression: ExprSchema,
+    expression: ExpressionSchema,
     events: EventsSchema,
     'validation[]': z.array(ValidationSchema),
     'option[]': z.array(OptionSchema),
@@ -87,15 +94,15 @@ const propTypes: Readonly<Record<PropType, z.ZodType>> = {
 };
 
 /** The schema of one catalogue property. */
-export const propSchema = (prop: PropSpec): z.ZodType =>
-    prop.oneOf ? z.enum(prop.oneOf) : propTypes[prop.type];
+export const propertySchema = (prop: PropertyDefinition): z.ZodType =>
+    prop.oneOf ? z.enum(prop.oneOf) : propertyTypeSchemas[prop.type];
 
 /**
- * A node of the screen tree. `type` picks the renderer (see catalogue.ts). Type-specific
+ * A node of the screen tree. `type` picks the renderer (see component-catalogue.ts). Type-specific
  * properties are checked against the catalogue by pnpm check:config. Only the properties that code
  * reads by name are typed here.
  */
-export type ComponentProps = {
+export type ComponentConfig = {
     id: string;
     type: string;
     use?: string;
@@ -103,32 +110,32 @@ export type ComponentProps = {
     visible?: Rule;
     required?: Rule;
     disabled?: Rule;
-    default?: Expr;
-    value?: Expr;
+    default?: Expression;
+    value?: Expression;
     on?: z.infer<typeof EventsSchema>;
     validations?: Validation[];
     options?: Option[];
     optionsFrom?: z.infer<typeof OptionsFromSchema>;
     [key: string]: unknown;
 };
-export type Component = ComponentProps & { children?: Component[] };
+export type Component = ComponentConfig & { children?: Component[] };
 
 /** Properties that mean the same in every component type that has them, from the catalogue. */
 const componentFields = Object.fromEntries(
-    Object.entries({ ...commonProps, ...inputProps, ...optionProps })
+    Object.entries({ ...commonProperties, ...inputProperties, ...choiceProperties })
         .filter(([key]) => key !== 'id' && key !== 'type')
-        .map(([key, prop]) => [key, propSchema(prop)]),
+        .map(([key, prop]) => [key, propertySchema(prop)]),
 );
 
 /** Id of a component; for an input also its data key. */
-export const componentId = /^[A-Za-z][\w-]*$/;
+export const componentIdPattern = /^[A-Za-z][\w-]*$/;
 
 export const ComponentSchema: z.ZodType<Component> = z
     .lazy(() =>
         z
             .object({
                 /** Optional with `use`: then the shared section's id. */
-                id: z.string().regex(componentId, 'ids are letters, digits, _ or -').optional(),
+                id: z.string().regex(componentIdPattern, 'ids are letters, digits, _ or -').optional(),
                 /** Omitted when `use` names a shared section. */
                 type: z.string().min(1).optional(),
                 /** A shared section from config/sections/<use>.json; other keys here replace its own. */
@@ -143,17 +150,21 @@ export const ComponentSchema: z.ZodType<Component> = z
     .meta({ id: 'Component' }) as z.ZodType<Component>;
 
 /** Where a component is in the screen and which one it is; a patch cannot change these. */
-const isFixed = (key: string) => ['id', 'use', 'children', 'parentId', 'childIds'].includes(key);
+const isFixedProperty = (key: string) => ['id', 'use', 'children', 'parentId', 'childIds'].includes(key);
 
 /**
  * Properties a patch may change, with each way they are specified (types may use one name differently).
  * A patch does not name the type; check:config checks the result against its type.
  */
-export const patchProps = new Map<string, PropSpec[]>();
-for (const props of [commonProps, inputProps, ...Object.values(catalogue).map((spec) => spec.props)])
-    for (const [key, prop] of Object.entries<PropSpec>(props))
+export const patchableProperties = new Map<string, PropertyDefinition[]>();
+for (const props of [
+    commonProperties,
+    inputProperties,
+    ...Object.values(componentCatalogue).map((spec) => spec.props),
+])
+    for (const [key, prop] of Object.entries<PropertyDefinition>(props))
         if (key !== 'id' && key !== 'type')
-            patchProps.set(key, [...new Set([...(patchProps.get(key) ?? []), prop])]);
+            patchableProperties.set(key, [...new Set([...(patchableProperties.get(key) ?? []), prop])]);
 
 /** New property values of one component. `null` removes the property. */
 const PatchSchema = z
@@ -161,15 +172,18 @@ const PatchSchema = z
         {
             type: z.string().min(1),
             ...Object.fromEntries(
-                [...patchProps].map(([key, specs]) => [
+                [...patchableProperties].map(([key, specs]) => [
                     key,
-                    (specs.length > 1 ? z.union(specs.map(propSchema)) : propSchema(specs[0]!)).nullable(),
+                    (specs.length > 1
+                        ? z.union(specs.map(propertySchema))
+                        : propertySchema(specs[0]!)
+                    ).nullable(),
                 ]),
             ),
         },
         {
             error: (issue) => {
-                const fixed = issue.code === 'unrecognized_keys' ? issue.keys.filter(isFixed) : [];
+                const fixed = issue.code === 'unrecognized_keys' ? issue.keys.filter(isFixedProperty) : [];
                 return fixed.length
                     ? `a patch cannot change "${fixed.join('", "')}"; use add / remove`
                     : undefined;
@@ -205,8 +219,8 @@ const actionFields = {
         .boolean()
         .describe('Finishes the work: its data is locked and only the next screen still shows it.'),
     variant: z.enum(['contained', 'outlined', 'text']).describe('Look of the button. Default contained.'),
-    visible: described(RuleSchema, 'Shown only when the rule is true. Default: shown.'),
-    disabled: described(RuleSchema, 'Cannot be used while the rule is true.'),
+    visible: describedRule(RuleSchema, 'Shown only when the rule is true. Default: shown.'),
+    disabled: describedRule(RuleSchema, 'Cannot be used while the rule is true.'),
     description: z.string().describe('Why it exists, for people and AI. Not shown to users.'),
 };
 
@@ -243,7 +257,7 @@ const ProgressSchema = z
  */
 export const FlowSchema = z
     .object({
-        id: Id,
+        id: IdSchema,
         steps: z.array(z.object({ label: z.string(), screens: z.array(z.string()).min(1) }).strict()).min(2),
     })
     .strict();
@@ -251,7 +265,7 @@ export type Flow = z.infer<typeof FlowSchema>;
 
 export const ScreenSchema = z
     .object({
-        id: Id.describe('Same as the folder name.'),
+        id: IdSchema.describe('Same as the folder name.'),
         code: z
             .string()
             .regex(/^[A-Z]\d{3}$/, 'a code is a capital letter and three digits, e.g. A100')
@@ -303,7 +317,7 @@ export const OverrideSchema = z
     .object({
         description: z.string().describe('What this scope does differently and why.'),
         title: z.string().describe('Replaces the title.'),
-        available: described(RuleSchema, 'Replaces whether the screen exists.'),
+        available: describedRule(RuleSchema, 'Replaces whether the screen exists.'),
         patch: z
             .record(z.string(), PatchSchema)
             .describe(

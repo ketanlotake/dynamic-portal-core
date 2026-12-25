@@ -1,14 +1,20 @@
 import 'server-only';
 import path from 'node:path';
-import { fileConfigSource } from '@portal/config-reader';
-import { openWorkspace, resolveScreen, today, type ResolvedScreen, type Workspace } from '@portal/engine';
+import { createFileConfigSource } from '@portal/config-reader';
+import {
+    openWorkspace,
+    resolveScreen,
+    getBusinessDate,
+    type ResolvedScreen,
+    type Workspace,
+} from '@portal/engine';
 
 /** Configuration, read fresh on every request. PORTAL_CONFIG_DIR overrides the default <repo>/config. */
-export const config = fileConfigSource(
+export const configSource = createFileConfigSource(
     process.env.PORTAL_CONFIG_DIR ?? path.join(process.cwd(), '..', '..', 'config'),
 );
 
-/** Portal name in the top and bottom bands of every page. */
+/** Portal name in the top and bottom banners of every page. */
 export const portalName = process.env.PORTAL_NAME ?? 'Insurance.';
 
 /**
@@ -22,13 +28,13 @@ export async function openScreen(
     screenId?: string,
 ): Promise<{ workspace: Workspace; screen: ResolvedScreen } | undefined> {
     const workspace = await openWorkspace(
-        config,
+        configSource,
         tenant,
         product,
-        today(process.env.PORTAL_TIME_ZONE || undefined),
+        getBusinessDate(process.env.PORTAL_TIME_ZONE || undefined),
     );
     const id = screenId ?? (product ? workspace?.product?.home : workspace?.home);
     if (!workspace || !id) return undefined;
-    const resolved = await resolveScreen(config, workspace.scope, id);
+    const resolved = await resolveScreen(configSource, workspace.scope, id);
     return resolved && { workspace, screen: resolved.screen };
 }

@@ -1,8 +1,8 @@
-import { evaluate, isDate, read, toNumber, type Input } from './rule-evaluator.ts';
-import type { Expr } from './schema/rule-schema.ts';
-import type { ComponentProps } from './schema/screen-schema.ts';
+import { evaluateRule, isDate, readValue, toNumber, type RuleInput } from './rule-evaluator.ts';
+import type { Expression } from './schema/rule-schema.ts';
+import type { ComponentConfig } from './schema/screen-schema.ts';
 
-const arithmetic = {
+const arithmeticOperators = {
     add: (a: number, b: number) => a + b,
     sub: (a: number, b: number) => a - b,
     mul: (a: number, b: number) => a * b,
@@ -27,24 +27,28 @@ function round(v: number, digits: number): number {
  * Computes a value. Arithmetic on a missing operand gives null (not NaN), so computed fields
  * stay empty until their inputs are filled.
  */
-export function compute(expr: Expr | undefined, input: Input): unknown {
+export function evaluateExpression(expr: Expression | undefined, input: RuleInput): unknown {
     if (expr === undefined || expr === null || typeof expr !== 'object') return expr;
-    if ('var' in expr) return read(input, expr.var);
-    if ('concat' in expr) return expr.concat.map((e) => compute(e, input) ?? '').join('');
-    if ('ageFrom' in expr) return ageFrom(compute(expr.ageFrom, input), input.$today);
-    if ('if' in expr) return compute(evaluate(expr.if[0], input) ? expr.if[1] : expr.if[2], input);
+    if ('var' in expr) return readValue(input, expr.var);
+    if ('concat' in expr) return expr.concat.map((e) => evaluateExpression(e, input) ?? '').join('');
+    if ('ageFrom' in expr) return ageFrom(evaluateExpression(expr.ageFrom, input), input.$today);
+    if ('if' in expr)
+        return evaluateExpression(evaluateRule(expr.if[0], input) ? expr.if[1] : expr.if[2], input);
     if ('round' in expr) {
-        const v = toNumber(compute(expr.round[0], input));
+        const v = toNumber(evaluateExpression(expr.round[0], input));
         return Number.isNaN(v) ? null : round(v, expr.round[1]);
     }
-    const [op, parts] = Object.entries(expr)[0] as [keyof typeof arithmetic, Expr[]];
-    const values = parts.map((e) => toNumber(compute(e, input)));
-    const result = values.length ? values.reduce(arithmetic[op]) : 0;
+    const [op, parts] = Object.entries(expr)[0] as [keyof typeof arithmeticOperators, Expression[]];
+    const values = parts.map((e) => toNumber(evaluateExpression(e, input)));
+    const result = values.length ? values.reduce(arithmeticOperators[op]) : 0;
     return Number.isFinite(result) ? result : null;
 }
 
 /** Parameters of a component's `optionsFrom` lookup, computed from the current values. */
-export const lookupParams = (c: ComponentProps, input: Input): Record<string, string> =>
+export const lookupParams = (c: ComponentConfig, input: RuleInput): Record<string, string> =>
     Object.fromEntries(
-        Object.entries(c.optionsFrom?.params ?? {}).map(([k, e]) => [k, String(compute(e, input) ?? '')]),
+        Object.entries(c.optionsFrom?.params ?? {}).map(([k, e]) => [
+            k,
+            String(evaluateExpression(e, input) ?? ''),
+        ]),
     );

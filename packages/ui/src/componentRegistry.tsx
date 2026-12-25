@@ -26,23 +26,36 @@ import {
     TaskAltOutlined,
     VerifiedUserOutlined,
 } from '@mui/icons-material';
-import { fieldsRead, textField, type ComponentType, type TreeNode, type Values } from '@portal/engine';
-import { InputField, RadioField, SelectField, ToggleField, str, type RenderProps } from './InputFields.tsx';
+import {
+    referencedFields,
+    fieldPlaceholder,
+    type ComponentType,
+    type ComponentNode,
+    type Values,
+} from '@portal/engine';
+import {
+    InputField,
+    RadioField,
+    SelectField,
+    ToggleField,
+    textOrUndefined,
+    type ComponentRendererProps,
+} from './InputFields.tsx';
 
-type Renderer = (props: RenderProps) => ReactNode;
+type ComponentRenderer = (props: ComponentRendererProps) => ReactNode;
 
 /** `width` → responsive grid size; phones always get the full row. */
-const widths = { full: 12, half: 6, third: 4, quarter: 3 } as const;
-export function gridSize(node: TreeNode) {
-    const w = widths[(node.width as keyof typeof widths) ?? 'full'] ?? 12;
+const gridColumns = { full: 12, half: 6, third: 4, quarter: 3 } as const;
+export function gridSize(node: ComponentNode) {
+    const w = gridColumns[(node.width as keyof typeof gridColumns) ?? 'full'] ?? 12;
     return { xs: 12, sm: w >= 6 ? 12 : 6, md: w };
 }
 
 /** `{{field}}` → current value (form data, saved data or $tenant / $product). */
-const fillText = (text: string, values: Values) =>
-    text.replace(textField, (_, key: string) => display(values[key]));
+const replacePlaceholders = (text: string, values: Values) =>
+    text.replace(fieldPlaceholder, (_, key: string) => formatValue(values[key]));
 
-function display(value: unknown): string {
+function formatValue(value: unknown): string {
     if (value === undefined || value === null || value === '') return '—';
     if (value === true) return 'Yes';
     if (value === false) return 'No';
@@ -50,7 +63,7 @@ function display(value: unknown): string {
     return String(value);
 }
 
-function Summary({ node, values }: RenderProps) {
+function Summary({ node, values }: ComponentRendererProps) {
     const items = (node.items as { field: string; label: string }[] | undefined) ?? [];
     return (
         <Box
@@ -69,7 +82,7 @@ function Summary({ node, values }: RenderProps) {
                         {label}
                     </Typography>
                     <Typography component="dd" sx={{ m: 0, fontWeight: 500 }}>
-                        {display(values[field])}
+                        {formatValue(values[field])}
                     </Typography>
                 </Box>
             ))}
@@ -77,7 +90,7 @@ function Summary({ node, values }: RenderProps) {
     );
 }
 
-const icons = {
+const sectionIcons = {
     person: PersonOutline,
     mail: MailOutline,
     shield: VerifiedUserOutlined,
@@ -85,8 +98,8 @@ const icons = {
 };
 
 /** Card with optional icon; `collapsible` = accordion, `highlight` = tinted. Styling comes from the theme. */
-function Section({ node, children }: RenderProps) {
-    const Icon = icons[node.icon as keyof typeof icons];
+function Section({ node, children }: ComponentRendererProps) {
+    const Icon = sectionIcons[node.icon as keyof typeof sectionIcons];
     const header = node.label && (
         <CardHeader
             avatar={
@@ -131,7 +144,7 @@ function Section({ node, children }: RenderProps) {
 type ProductCard = { id: string; name: string; description?: string };
 
 /** Products offered by the tenant (context value `$products`); each card opens /<tenant>/<product>. */
-function ProductList({ values }: RenderProps) {
+function ProductList({ values }: ComponentRendererProps) {
     const products = (values.$products as ProductCard[] | undefined) ?? [];
     const tenant = String(values.$tenant ?? '');
     if (products.length === 0)
@@ -165,10 +178,10 @@ function ProductList({ values }: RenderProps) {
 }
 
 /**
- * Component type → renderer, one per catalogue entry (packages/engine/src/catalogue.ts).
+ * Component type → renderer, one per catalogue entry (packages/engine/src/component-catalogue.ts).
  * TypeScript fails when a catalogue type has no renderer. Screens never import React code.
  */
-export const registry: Readonly<Record<ComponentType, Renderer>> = {
+export const componentRegistry: Readonly<Record<ComponentType, ComponentRenderer>> = {
     section: (p) => <Section {...p} />,
     group: ({ children }) => (
         <Grid container spacing={2}>
@@ -177,26 +190,28 @@ export const registry: Readonly<Record<ComponentType, Renderer>> = {
     ),
     heading: ({ node, values }) => (
         <Typography variant="h6" component="h2">
-            {fillText(node.label ?? '', values)}
+            {replacePlaceholders(node.label ?? '', values)}
         </Typography>
     ),
-    paragraph: ({ node, values }) => <Typography>{fillText(str(node.text) ?? '', values)}</Typography>,
+    paragraph: ({ node, values }) => (
+        <Typography>{replacePlaceholders(textOrUndefined(node.text) ?? '', values)}</Typography>
+    ),
     alert: ({ node, values }) => (
         <Alert severity={(node.severity as AlertColor | undefined) ?? 'info'}>
-            {fillText(str(node.text) ?? '', values)}
+            {replacePlaceholders(textOrUndefined(node.text) ?? '', values)}
         </Alert>
     ),
     divider: () => <Divider />,
     stat: ({ node, values }) => {
-        const text = str(node.text) ?? '';
-        const empty = fieldsRead(text).some((f) => values[f] == null || values[f] === '');
+        const text = textOrUndefined(node.text) ?? '';
+        const empty = referencedFields(text).some((f) => values[f] == null || values[f] === '');
         return (
             <Box sx={{ p: 2, borderRadius: 1, bgcolor: 'background.paper' }}>
                 <Typography variant="body2" color="text.secondary">
                     {node.label}
                 </Typography>
                 <Typography variant="h5" component="p" role="status">
-                    {empty ? (str(node.empty) ?? '—') : fillText(text, values)}
+                    {empty ? (textOrUndefined(node.empty) ?? '—') : replacePlaceholders(text, values)}
                 </Typography>
             </Box>
         );

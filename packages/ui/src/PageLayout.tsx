@@ -3,27 +3,27 @@ import Link from 'next/link';
 import { startTransition, type ReactNode } from 'react';
 import { AppBar, Box, Button, Chip, Container, Toolbar, Typography } from '@mui/material';
 import type { Brand, MenuItem, Product } from '@portal/engine';
-import { ThemeRoot } from './TenantThemeProvider.tsx';
+import { TenantThemeProvider } from './TenantThemeProvider.tsx';
 
 /**
  * Page frame: tenant brand, menu (config/menu.json) and the selected product only.
- * "Change product" returns to the tenant's product selection screen. A band in the brand colour
+ * "Change product" returns to the tenant's product selection screen. A banner in the brand colour
  * with the portal name runs along the top and bottom. Focused screens (a task) show only Home
  * instead of the menu.
  */
-export function Shell({
-    portal,
+export function PageLayout({
+    portalName,
     focused = false,
     brand,
     tenant,
     product,
     menu,
-    openFresh,
-    current,
+    startNewWork,
+    currentScreenId,
     children,
 }: {
-    /** Portal name in the top and bottom bands. */
-    portal: string;
+    /** Portal name in the top and bottom banners. */
+    portalName: string;
     /** Screen `layout: "focused"`. */
     focused?: boolean;
     brand: Brand;
@@ -32,13 +32,13 @@ export function Shell({
     product?: Pick<Product, 'id' | 'name'>;
     menu: MenuItem[];
     /** Opens a `fresh` menu entry without the work in progress. */
-    openFresh?: (screen: string) => Promise<void>;
-    current?: string;
+    startNewWork?: (screen: string) => Promise<void>;
+    currentScreenId?: string;
     children: ReactNode;
 }) {
     return (
-        <ThemeRoot brand={brand}>
-            <Band text={portal} top />
+        <TenantThemeProvider brand={brand}>
+            <PortalBanner text={portalName} top />
             <AppBar
                 position="static"
                 elevation={0}
@@ -67,12 +67,12 @@ export function Shell({
                             menu.map((m) => (
                                 <Button
                                     key={m.id}
-                                    {...(m.fresh && openFresh
-                                        ? { onClick: () => startTransition(() => openFresh(m.id)) }
+                                    {...(m.fresh && startNewWork
+                                        ? { onClick: () => startTransition(() => startNewWork(m.id)) }
                                         : { component: Link, href: `/${tenant}/${product.id}/${m.id}` })}
                                     color="inherit"
-                                    aria-current={m.id === current ? 'page' : undefined}
-                                    sx={{ fontWeight: m.id === current ? 700 : 400 }}
+                                    aria-current={m.id === currentScreenId ? 'page' : undefined}
+                                    sx={{ fontWeight: m.id === currentScreenId ? 700 : 400 }}
                                 >
                                     {m.label}
                                 </Button>
@@ -100,12 +100,12 @@ export function Shell({
             <Container component="main" sx={{ py: 4, minHeight: '70dvh' }}>
                 {children}
             </Container>
-            <Band text={portal} />
-        </ThemeRoot>
+            <PortalBanner text={portalName} />
+        </TenantThemeProvider>
     );
 }
 
-function Band({ text, top = false }: { text: string; top?: boolean }) {
+function PortalBanner({ text, top = false }: { text: string; top?: boolean }) {
     return (
         <Box
             component={top ? 'header' : 'footer'}

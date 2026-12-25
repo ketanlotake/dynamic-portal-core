@@ -26,21 +26,21 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    whose `product-list` shows the products the tenant sells today (`config/offerings/`, in that
    order, with the tenant's own names). Choosing one opens `/<tenant>/<product>`.
 1. **URL** `/<tenant>/<product>/<screen>` → the product page route.
-2. **Workspace** (`engine/resolve.ts#openWorkspace`): tenant chain
+2. **Workspace** (`engine/screen-resolver.ts#openWorkspace`): tenant chain
    (`delta → delta-20`), inherited brand, and the offering (own file or nearest parent's). Product not sold today → 404.
 3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json` with each `{ "use": … }` replaced by its
    shared section (`config/sections/`), then the overrides that exist for this
    scope, weakest first: `product → tenant → tenant.product → sub-tenant → sub-tenant.product`.
    `available` false → 404. The result is a tree of ids (`rootIds`, `childIds`) plus one map
-   `nodes` from id to component (`engine/tree.ts`), so an override, an endpoint or the renderer finds
+   `nodes` from id to component (`engine/component-tree.ts`), so an override, an endpoint or the renderer finds
    any component directly by id. The JSON files stay nested.
 4. **Instance**: saved data of the work in progress, read from the backend for every screen. An http-only
-   cookie (one per tenant and product, `apps/web/src/server/current.ts`) says which instance; its id is
+   cookie (one per tenant and product, `apps/web/src/server/current-work.ts`) says which instance; its id is
    never in a URL, request body or response. One browser has one work in progress per tenant and product.
    The work remembers the screen it has reached and the ones before it. A `needsInstance` screen opens
    only when it is one of those; otherwise the user is sent to the screen the work has reached.
 5. **Render**: the page adds the progress bar from the screen's `flow` and sends the browser only what it
-   draws (`forBrowser`) and the saved values this screen uses (`savedFor`). `ui/ScreenRenderer.tsx` draws the
+   draws (`toBrowserScreen`) and the saved values this screen uses (`selectSavedValues`). `ui/ScreenRenderer.tsx` draws the
    component tree through the registry; `ui/useScreenForm.ts` runs the form (steps 6 and 8). Rules (`visible`,
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
@@ -67,19 +67,19 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
 
 ### When something fails
 
-| What                                              | Limit | User sees                                            | Log                         |
-| ------------------------------------------------- | ----- | ---------------------------------------------------- | --------------------------- |
-| one backend call (`server/backend.ts`)            | 10 s  | the reason, at the field or at the top of the screen | reason and correlation id   |
-| lookup or `call` in the browser (`ui/request.ts`) | 25 s  | "Try again", or a message at the field               | the backend call's own line |
-| action in the browser                             | 60 s  | asked to reload the page: it may have been saved     | the backend call's own line |
-| rejected value (400, 422) or newer save (409)     |       | the backend's message                                | nothing: a normal answer    |
-| config file invalid, unreadable or missing        |       | the error page; the portal never goes on without it  | the file and the reason     |
+| What                                                   | Limit | User sees                                            | Log                         |
+| ------------------------------------------------------ | ----- | ---------------------------------------------------- | --------------------------- |
+| one backend call (`server/backend-client.ts`)          | 10 s  | the reason, at the field or at the top of the screen | reason and correlation id   |
+| lookup or `call` in the browser (`ui/portalClient.ts`) | 25 s  | "Try again", or a message at the field               | the backend call's own line |
+| action in the browser                                  | 60 s  | asked to reload the page: it may have been saved     | the backend call's own line |
+| rejected value (400, 422) or newer save (409)          |       | the backend's message                                | nothing: a normal answer    |
+| config file invalid, unreadable or missing             |       | the error page; the portal never goes on without it  | the file and the reason     |
 
 Only two things may be missing: a folder of `config/` with nothing in it, and an override file.
 
 ## Who owns which value
 
-Browser and server use the same functions for this (`engine/values.ts`).
+Browser and server use the same functions for this (`engine/screen-values.ts`).
 
 | Kind     | Examples                                    | Decided by                                                                             |
 | -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -89,10 +89,10 @@ Browser and server use the same functions for this (`engine/values.ts`).
 | labels   | `<id>Label` of `keepLabel` fields           | the server, from the chosen option; a value that is not an option is refused           |
 | results  | premium, illustration number                | the backend operation; saved apart from data, dropped when a changed field clears them |
 
-- What an input's state means is decided in one place, `settle`, for the browser and the server: hidden =
+- What an input's state means is decided in one place, `applyInputStates`, for the browser and the server: hidden =
   empty and not saved, also when computed, with its kept label; disabled = keeps its saved or default value, unless an effect fills it (`set`, or
   a `call` that names it in `fills`); computed = always calculated. A shown value is a saved value.
-  `settleLabels` does the same with the kept labels, which can decide other fields.
+  `applyInputStatesWithLabels` does the same with the kept labels, which can decide other fields.
 - Values from the browser and from operations must have the input's real type; nothing is converted.
 - A field that changes the outcome of an operation must `clear` that result in its `on.change`. The
   server applies the same `clear`, so a result is never saved next to inputs it was not calculated from.
@@ -110,7 +110,7 @@ Browser and server use the same functions for this (`engine/values.ts`).
   the context. `check:config` fails when an entry shows where its screen does not open.
 - **Component**: `type` from the catalogue (`docs/catalogue.md`), plus rules, expressions, effects.
 - **Which file decides**: `pnpm explain … <screen> [component]` follows the same steps as `resolveScreen` and
-  names the file of every part (`tools/trace.ts`); `check:config` uses it to name the file of a mistake.
+  names the file of every part (`tools/trace-screen.ts`); `check:config` uses it to name the file of a mistake.
 - **Rule** (one format everywhere): `{ "var": "age", "gte": 18, "lte": 75 }`, `all` / `any` / `not`.
   `var` reads data or context: `$tenant`, `$tenants`, `$product`, `$today`.
 - **Expression**: `{ "ageFrom": { "var": "birthDate" } }`, `add`, `sub`, `mul`, `div`, `round`, `concat`, `if`.
@@ -125,12 +125,12 @@ Browser and server use the same functions for this (`engine/values.ts`).
 
 ## Look and feel
 
-All styling is in one place, `packages/ui/src/ThemeRoot.tsx` (`brandTheme`): colours, font and
+All styling is in one place, `packages/ui/src/TenantThemeProvider.tsx` (`createTenantTheme`): colours, font and
 text styles, radius, and MUI component overrides (cards, accordions, buttons, fields). Components
 use plain MUI parts (Card, CardHeader, Accordion, Stepper, icons) and carry almost no styles, so a
 new screen looks right with config only:
 
-- Portal band top and bottom (`PORTAL_NAME`), tenant header (brand · product, change
+- Portal banner top and bottom (`PORTAL_NAME`), tenant header (brand · product, change
   product) and the menu from `menu.json`.
 - `layout: "focused"` screens (a task such as the illustration) get a slim header without the menu.
 - Screen header: large `title`, `subtitle`, business `code`, progress steps from the screen's `flow`.
@@ -145,8 +145,8 @@ new screen looks right with config only:
 | `POST /api/v1/operations/{name}` | named business logic, one bean each; same `key` = repeated |
 | `GET /api/v1/lookups/{name}`     | option lists: one Spring bean per lookup                   |
 
-Requests and answers between browser and portal are typed in `engine/contracts.ts`; backend answers
-are checked in `apps/web/src/server/backend.ts`.
+Requests and answers between browser and portal are typed in `engine/api-contracts.ts`; backend answers
+are checked in `apps/web/src/server/backend-client.ts`.
 
 Every call carries `X-Api-Key` (BFF only, browsers never call the backend) and `X-Correlation-Id`
 (in every log line). Errors are RFC 9457 problem+json. A 400 from an operation is shown on the
@@ -168,7 +168,7 @@ Caching is deliberately not used (decision 0002). Instead:
 - The menu is one file (`menu.json`); no screen is read or resolved to build it, so it costs the
   same at 5 or 500 screens.
 - In the browser, typing re-draws only the components that read the changed field (their rules,
-  expressions and `{{texts}}` are scanned once per screen with `fieldsRead`), not the whole form. A running
+  expressions and `{{texts}}` are scanned once per screen with `referencedFields`), not the whole form. A running
   `call` re-draws only its own component, and a finished action re-draws each component once.
 - The browser bundle contains the engine and the registry only, not any configuration.
 - If config moves to a database, `ConfigSource` is the only thing that changes.

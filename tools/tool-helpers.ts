@@ -3,20 +3,20 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
-import { fileConfigSource } from '@portal/config-reader';
-import { Id, type ConfigSource, type Screen } from '@portal/engine';
+import { createFileConfigSource } from '@portal/config-reader';
+import { IdSchema, type ConfigSource, type Screen } from '@portal/engine';
 import prettier from 'prettier';
 import { z } from 'zod';
 
-export const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const configRoot = path.join(repo, 'config');
-export const source = fileConfigSource(configRoot);
+export const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const configRoot = path.join(repoRoot, 'config');
+export const configSource = createFileConfigSource(configRoot);
 
 /**
  * The same source, but each read is done once and its answer used again. Only for a command that reads
  * everything and then ends (check:config); the portal itself reads fresh on every request (ADR 0002).
  */
-export function readOnce(from: ConfigSource): ConfigSource {
+export function createReadOnceSource(from: ConfigSource): ConfigSource {
     const answers = new Map<string, unknown>();
     const once = ([name, read]: [string, (...ids: string[]) => unknown]) => [
         name,
@@ -30,31 +30,31 @@ export function readOnce(from: ConfigSource): ConfigSource {
 }
 
 /** Kinds of options for `args`. */
-export const text = { type: 'string' } as const;
-export const flag = { type: 'boolean' } as const;
+export const textOption = { type: 'string' } as const;
+export const flagOption = { type: 'boolean' } as const;
 
 /**
  * Positional arguments and `--name value`, `--name=value` or `--flag` options. An option that is not
  * listed, or has no value, ends the command: a typing mistake must never be ignored.
  */
-export function args<T extends ParseArgsOptionsConfig>(usage: string, options: T) {
+export function parseCommandArguments<T extends ParseArgsOptionsConfig>(usage: string, options: T) {
     try {
         return parseArgs({ allowPositionals: true, options });
     } catch (error) {
-        return fail(`${(error as Error).message}\n${usage}`);
+        return exitWithError(`${(error as Error).message}\n${usage}`);
     }
 }
 
 /** Writes a new config file if it is valid, in the format CI checks. Returns its name for messages. */
-export async function writeConfig<T>(parts: string[], schema: z.ZodType<T>, content: unknown) {
+export async function writeConfigFile<T>(parts: string[], schema: z.ZodType<T>, content: unknown) {
     const name = ['config', ...parts].join('/');
     const wrong = schema.safeParse(content).error;
-    if (wrong) fail(`${name} was not created:\n${z.prettifyError(wrong)}`);
-    await writeFormatted(parts, JSON.stringify(content, null, 2));
+    if (wrong) exitWithError(`${name} was not created:\n${z.prettifyError(wrong)}`);
+    await writeFormattedJson(parts, JSON.stringify(content, null, 2));
     return name;
 }
 
-export async function writeFormatted(parts: string[], json: string) {
+export async function writeFormattedJson(parts: string[], json: string) {
     const file = path.join(configRoot, ...parts);
     await mkdir(path.dirname(file), { recursive: true });
     const style = await prettier.resolveConfig(file);
@@ -62,15 +62,17 @@ export async function writeFormatted(parts: string[], json: string) {
 }
 
 /** Ids are file names: lower-case letters, digits and dashes. */
-export const isId = (id?: string) => Id.safeParse(id).success;
+export const isId = (id?: string) => IdSchema.safeParse(id).success;
 
 /** Screens that open at one level: before a product is chosen, or in a product. */
-export async function screensAt(level: Screen['level']): Promise<string[]> {
-    const screens = await Promise.all((await source.screenIds()).map((id) => source.screen(id)));
+export async function listScreensAtLevel(level: Screen['level']): Promise<string[]> {
+    const screens = await Promise.all(
+        (await configSource.listScreenIds()).map((id) => configSource.getScreen(id)),
+    );
     return screens.flatMap((s) => (s?.level === level ? [s.id] : []));
 }
 
-export function fail(message: string): never {
+export function exitWithError(message: string): never {
     console.error(message);
     process.exit(1);
 }

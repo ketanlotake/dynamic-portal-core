@@ -1,2 +1,2 @@
 /** @portal/config-reader — reads the config/ folder. Node only; used by the portal server and the tools. */
-export { fileConfigSource } from './file-config-source.ts';
+export { createFileConfigSource } from './file-config-source.ts';

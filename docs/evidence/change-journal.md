@@ -4,6 +4,7 @@ Merged changes, newest first. Older entries describe the state at that time.
 
 | Date       | PR                                                               | Change                                                                               |
 | ---------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 2026-12-25 | [18](https://github.com/ketanlotake/dynamic-portal-core/pull/18) | Clearer names for files, folders and code; no change of behaviour                    |
 | 2026-12-25 | [16](https://github.com/ketanlotake/dynamic-portal-core/pull/16) | Labels that depend on each other, field id clashes, one number for a repeated submit |
 | 2026-12-25 | [15](https://github.com/ketanlotake/dynamic-portal-core/pull/15) | Hidden values, kept labels, effect conditions and fast clicks                        |
 | 2026-12-25 | [14](https://github.com/ketanlotake/dynamic-portal-core/pull/14) | Stricter configuration and import checks; two teams                                  |

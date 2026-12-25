@@ -9,12 +9,12 @@ export type Scope = Readonly<{
     tenant: string;
     product?: string;
     tenants: readonly string[];
-    /** The business date of this request (see `today`). */
+    /** The business date of this request (see `getBusinessDate`). */
     today: string;
 }>;
 
 /** Brand and home inherited down the chain; each level overrides only what it sets. */
-export function inherit(chain: readonly Tenant[]): { brand: Brand; home?: string } {
+export function inheritTenantSettings(chain: readonly Tenant[]): { brand: Brand; home?: string } {
     let brand: Brand = {};
     let home: string | undefined;
     for (const t of chain) {
@@ -28,7 +28,7 @@ export function inherit(chain: readonly Tenant[]): { brand: Brand; home?: string
 export type OfferedProduct = Product & { from?: string; until?: string };
 
 /** The offering that applies: the tenant's own file, else the nearest parent's. */
-export function offeringFor(chain: readonly Tenant[], offerings: readonly Offering[]): Offering | undefined {
+export function findOffering(chain: readonly Tenant[], offerings: readonly Offering[]): Offering | undefined {
     for (const t of [...chain].reverse()) {
         const own = offerings.find((o) => o.tenant === t.id);
         if (own) return own;
@@ -40,13 +40,13 @@ export function offeringFor(chain: readonly Tenant[], offerings: readonly Offeri
  * Products a tenant sells on `today` (YYYY-MM-DD), in offering order. Pass `today` undefined to
  * ignore sale dates (tools check every listed product).
  */
-export function offered(
+export function listOfferedProducts(
     chain: readonly Tenant[],
     offerings: readonly Offering[],
     products: readonly Product[],
     today?: string,
 ): OfferedProduct[] {
-    const offering = offeringFor(chain, offerings);
+    const offering = findOffering(chain, offerings);
     return (offering?.products ?? []).flatMap((o) => {
         const product = products.find((p) => p.id === o.product);
         if (!product) return [];
@@ -67,7 +67,7 @@ export function offered(
  * The business date as YYYY-MM-DD: the same on every machine, whatever its own time zone. The server
  * decides it (PORTAL_TIME_ZONE, also used by the backend); the browser receives it as `$today`.
  */
-export const today = (timeZone = 'Asia/Tokyo', now = new Date()) =>
+export const getBusinessDate = (timeZone = 'Asia/Tokyo', now = new Date()) =>
     // Swedish dates are written YYYY-MM-DD.
     new Intl.DateTimeFormat('sv-SE', { timeZone }).format(now);
 
@@ -75,7 +75,7 @@ export const today = (timeZone = 'Asia/Tokyo', now = new Date()) =>
  * Override files that apply, weakest first (the screen file itself is "common"):
  * product → tenant → tenant.product → sub-tenant → sub-tenant.product, for any depth.
  */
-export function overrideScopes(scope: Scope): string[] {
+export function listOverrideScopes(scope: Scope): string[] {
     if (!scope.product) return [...scope.tenants];
     const names = [scope.product];
     for (const t of scope.tenants) names.push(t, `${t}.${scope.product}`);
@@ -83,7 +83,7 @@ export function overrideScopes(scope: Scope): string[] {
 }
 
 /** Context values rules and expressions can read next to form data. */
-export function contextOf(scope: Scope): Values {
+export function buildRuleContext(scope: Scope): Values {
     return {
         $tenant: scope.tenant,
         $tenants: scope.tenants,

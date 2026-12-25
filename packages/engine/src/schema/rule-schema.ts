@@ -9,12 +9,12 @@ import { z } from 'zod';
 // ------------------------------------------------------------------------------------------ rules
 
 /** Id of a tenant, product, screen or flow; also its file name. */
-export const Id = z.string().regex(/^[a-z][a-z0-9-]*$/, 'ids are lower-case letters, digits and -');
+export const IdSchema = z.string().regex(/^[a-z][a-z0-9-]*$/, 'ids are lower-case letters, digits and -');
 
-const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const ScalarSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
 /** A regular expression that compiles, so a wrong one fails when the file is read, not when it is used. */
-export const Regex = z.string().refine((text) => {
+export const RegexSchema = z.string().refine((text) => {
     try {
         return !!new RegExp(text);
     } catch {
@@ -23,19 +23,19 @@ export const Regex = z.string().refine((text) => {
 }, 'not a valid regular expression');
 
 /** A test on one value. `var` reads form data or context ($tenant, $tenants, $product, $today). */
-const Condition = z
+const ConditionSchema = z
     .strictObject({
         var: z.string().min(1),
-        eq: Scalar.optional(),
-        ne: Scalar.optional(),
+        eq: ScalarSchema.optional(),
+        ne: ScalarSchema.optional(),
         gt: z.number().optional(),
         gte: z.number().optional(),
         lt: z.number().optional(),
         lte: z.number().optional(),
-        in: z.array(Scalar).optional(),
-        has: Scalar.optional(),
+        in: z.array(ScalarSchema).optional(),
+        has: ScalarSchema.optional(),
         filled: z.boolean().optional(),
-        matches: Regex.optional(),
+        matches: RegexSchema.optional(),
     })
     // Without a test it would always be true. minProperties says the same to editors.
     .refine(
@@ -44,7 +44,8 @@ const Condition = z
     )
     .meta({ minProperties: 2 });
 
-export type Rule = boolean | z.infer<typeof Condition> | { all: Rule[] } | { any: Rule[] } | { not: Rule };
+export type Rule =
+    boolean | z.infer<typeof ConditionSchema> | { all: Rule[] } | { any: Rule[] } | { not: Rule };
 
 /** The one rule format: visible, required, disabled, available, validations, next, effects. */
 export const RuleSchema: z.ZodType<Rule> = z
@@ -55,7 +56,7 @@ export const RuleSchema: z.ZodType<Rule> = z
                 z.object({ all: z.array(RuleSchema) }).strict(),
                 z.object({ any: z.array(RuleSchema) }).strict(),
                 z.object({ not: RuleSchema }).strict(),
-                Condition,
+                ConditionSchema,
             ],
             'not a rule: use true, false, { "all" | "any": [rules] }, { "not": rule } or { "var": "<field>" } with a test (eq ne gt gte lt lte in has filled matches)',
         ),
@@ -64,36 +65,36 @@ export const RuleSchema: z.ZodType<Rule> = z
 
 // ------------------------------------------------------------------------------------ expressions
 
-export type Expr =
+export type Expression =
     | string
     | number
     | boolean
     | null
     | { var: string }
-    | { add: Expr[] }
-    | { sub: Expr[] }
-    | { mul: Expr[] }
-    | { div: Expr[] }
-    | { concat: Expr[] }
-    | { round: [Expr, number] }
-    | { ageFrom: Expr }
-    | { if: [Rule, Expr, Expr] };
+    | { add: Expression[] }
+    | { sub: Expression[] }
+    | { mul: Expression[] }
+    | { div: Expression[] }
+    | { concat: Expression[] }
+    | { round: [Expression, number] }
+    | { ageFrom: Expression }
+    | { if: [Rule, Expression, Expression] };
 
 /** A value computed from data: defaults, computed fields, effect values, lookup parameters. */
-export const ExprSchema: z.ZodType<Expr> = z
+export const ExpressionSchema: z.ZodType<Expression> = z
     .lazy(() =>
         z.union(
             [
-                Scalar,
+                ScalarSchema,
                 z.object({ var: z.string() }).strict(),
-                z.object({ add: z.array(ExprSchema) }).strict(),
-                z.object({ sub: z.array(ExprSchema) }).strict(),
-                z.object({ mul: z.array(ExprSchema) }).strict(),
-                z.object({ div: z.array(ExprSchema) }).strict(),
-                z.object({ concat: z.array(ExprSchema) }).strict(),
-                z.object({ round: z.tuple([ExprSchema, z.number()]) }).strict(),
-                z.object({ ageFrom: ExprSchema }).strict(),
-                z.object({ if: z.tuple([RuleSchema, ExprSchema, ExprSchema]) }).strict(),
+                z.object({ add: z.array(ExpressionSchema) }).strict(),
+                z.object({ sub: z.array(ExpressionSchema) }).strict(),
+                z.object({ mul: z.array(ExpressionSchema) }).strict(),
+                z.object({ div: z.array(ExpressionSchema) }).strict(),
+                z.object({ concat: z.array(ExpressionSchema) }).strict(),
+                z.object({ round: z.tuple([ExpressionSchema, z.number()]) }).strict(),
+                z.object({ ageFrom: ExpressionSchema }).strict(),
+                z.object({ if: z.tuple([RuleSchema, ExpressionSchema, ExpressionSchema]) }).strict(),
             ],
             'not an expression: use a plain value, { "var": "<field>" } or one of add sub mul div concat round ageFrom if',
         ),

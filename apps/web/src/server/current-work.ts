@@ -1,23 +1,23 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import type { ResolvedScreen } from '@portal/engine';
-import { backend, type Instance, type Work } from './backend-client.ts';
+import { backendClient, type Instance, type Work } from './backend-client.ts';
 
 /**
  * The work in progress of this browser, one per tenant and product. Its data is in the backend; the
  * browser holds only an http-only cookie that says which instance it is, so no id is in a URL,
  * request body or response.
  */
-const nameOf = (tenant: string, product: string) => `portal-work.${tenant}.${product}`;
+const cookieNameFor = (tenant: string, product: string) => `portal-work.${tenant}.${product}`;
 
 export async function currentInstance(tenant: string, product: string): Promise<Instance | undefined> {
-    const id = (await cookies()).get(nameOf(tenant, product))?.value;
-    const found = id ? await backend.getInstance(id) : undefined;
+    const id = (await cookies()).get(cookieNameFor(tenant, product))?.value;
+    const found = id ? await backendClient.getInstance(id) : undefined;
     return found?.tenant === tenant && found.product === product ? found : undefined;
 }
 
 /** Finished work is only for screens that need it; any other screen starts new work. */
-export const instanceFor = (screen: ResolvedScreen, instance: Instance | undefined) =>
+export const instanceForScreen = (screen: ResolvedScreen, instance: Instance | undefined) =>
     instance?.finalScreen && !screen.needsInstance ? undefined : instance;
 
 /**
@@ -25,7 +25,7 @@ export const instanceFor = (screen: ResolvedScreen, instance: Instance | undefin
  * Finished work shows only its final screen. A screen that needs data opens only once an action has
  * led to it, so its earlier screens were checked. `null` = there is no work: the product's home.
  */
-export function redirectFor(
+export function findRequiredScreen(
     screen: ResolvedScreen,
     instance: Instance | undefined,
 ): string | null | undefined {
@@ -36,17 +36,17 @@ export function redirectFor(
 }
 
 /** Screens that led to `screen`. After going back to one without the Back button, those after it are dropped. */
-export function pathTo(screen: string, work: Work | undefined): string[] {
+export function historyBefore(screen: string, work: Work | undefined): string[] {
     const history = work?.history ?? [];
     const at = work?.screen === screen ? -1 : history.lastIndexOf(screen);
     return at < 0 ? [...history] : history.slice(0, at);
 }
 
 export async function setCurrentInstance(tenant: string, product: string, id: string) {
-    (await cookies()).set(nameOf(tenant, product), id, { httpOnly: true, sameSite: 'lax', path: '/' });
+    (await cookies()).set(cookieNameFor(tenant, product), id, { httpOnly: true, sameSite: 'lax', path: '/' });
 }
 
 /** The next screen starts empty. The saved data stays in the backend. */
-export async function leaveCurrentInstance(tenant: string, product: string) {
-    (await cookies()).delete(nameOf(tenant, product));
+export async function clearCurrentInstance(tenant: string, product: string) {
+    (await cookies()).delete(cookieNameFor(tenant, product));
 }

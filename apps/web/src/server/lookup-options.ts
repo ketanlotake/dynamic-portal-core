@@ -1,93 +1,101 @@
 import 'server-only';
 import {
-    acceptValues,
+    acceptSubmittedValues,
     isFilled,
     lookupParams,
     visibleInputs,
-    type Input,
+    type RuleInput,
     type Option,
     type ResolvedScreen,
-    type Saved,
-    type TreeNode,
+    type SavedValues,
+    type ComponentNode,
 } from '@portal/engine';
-import { backend } from './backend-client.ts';
+import { backendClient } from './backend-client.ts';
 
-type Place = { tenant: string; product: string };
+type TenantProduct = { tenant: string; product: string };
 /** Lookups already asked for by this request, so one with the same parameters is not asked twice. */
-export type Asked = Map<string, ReturnType<typeof backend.lookup>>;
+export type LookupRequests = Map<string, ReturnType<typeof backendClient.getLookupOptions>>;
 
-/** Options of these lookup fields, by id. A failed lookup is left out (backend.ts logs it) unless `strict`. */
-async function load(
-    fields: readonly TreeNode[],
-    input: Input,
-    place: Place,
-    asked: Asked = new Map(),
+/** Options of these lookup fields, by id. A failed lookup is left out (backend-client.ts logs it) unless `strict`. */
+async function loadOptions(
+    fields: readonly ComponentNode[],
+    input: RuleInput,
+    tenantProduct: TenantProduct,
+    lookupRequests: LookupRequests = new Map(),
     strict = false,
 ) {
     const loaded = await Promise.all(
-        fields.map(async (c) => {
-            const params = lookupParams(c, input);
+        fields.map(async (field) => {
+            const params = lookupParams(field, input);
             const key = JSON.stringify(params);
-            const { lookup } = c.optionsFrom!;
-            const answer = asked.get(lookup + key) ?? backend.lookup(lookup, { ...params, ...place });
-            asked.set(lookup + key, answer);
+            const { lookup } = field.optionsFrom!;
+            const answer =
+                lookupRequests.get(lookup + key) ??
+                backendClient.getLookupOptions(lookup, { ...params, ...tenantProduct });
+            lookupRequests.set(lookup + key, answer);
             const { options } = await answer.catch((error: unknown) => {
                 if (strict) throw error;
                 return { options: undefined };
             });
-            return options ? [[c.id, { key, options }] as const] : [];
+            return options ? [[field.id, { key, options }] as const] : [];
         }),
     );
     return Object.fromEntries(loaded.flat());
 }
 
-const lookups = (screen: ResolvedScreen, input: Input) =>
-    visibleInputs(screen, input).filter((c) => c.optionsFrom);
+const visibleLookupFields = (screen: ResolvedScreen, input: RuleInput) =>
+    visibleInputs(screen, input).filter((field) => field.optionsFrom);
 
 /**
  * Options of every visible lookup field, sent with the page so the browser need not ask for them.
  * `key` says which parameter values they are for; the browser loads again when those change. A
  * failed lookup is left out, and the browser tries it.
  */
-export const pageOptions = (screen: ResolvedScreen, input: Input, place: Place) =>
-    load(lookups(screen, input), input, place);
+export const loadPageOptions = (screen: ResolvedScreen, input: RuleInput, tenantProduct: TenantProduct) =>
+    loadOptions(visibleLookupFields(screen, input), input, tenantProduct);
 
 /**
  * Options the server needs to check chosen values and to save their labels. For an action that
  * validates, a failed lookup fails the action: an unchecked value is never accepted.
  */
-export async function chosenOptions(
+export async function loadChosenOptions(
     screen: ResolvedScreen,
-    input: Input,
-    place: Place,
-    asked: Asked,
+    input: RuleInput,
+    tenantProduct: TenantProduct,
+    lookupRequests: LookupRequests,
     validate: boolean,
 ): Promise<Record<string, Option[]>> {
-    const fields = lookups(screen, input).filter((c) => isFilled(input[c.id]));
-    const loaded = await load(fields, input, place, asked, validate);
+    const fields = visibleLookupFields(screen, input).filter((field) => isFilled(input[field.id]));
+    const loaded = await loadOptions(fields, input, tenantProduct, lookupRequests, validate);
     return Object.fromEntries(Object.entries(loaded).map(([id, { options }]) => [id, options]));
 }
 
 /**
- * `acceptValues` with the choices known. A chosen label can show another lookup field, so it repeats
+ * `acceptSubmittedValues` with the choices known. A chosen label can show another lookup field, so it repeats
  * until no other choices are needed.
  */
-export async function acceptWithOptions(
+export async function acceptValuesWithOptions(
     screen: ResolvedScreen,
-    sent: Input,
-    saved: Saved,
-    context: Input,
-    place: Place,
-    asked: Asked,
+    submitted: RuleInput,
+    saved: SavedValues,
+    context: RuleInput,
+    tenantProduct: TenantProduct,
+    lookupRequests: LookupRequests,
     validate: boolean,
 ) {
     let options: Record<string, Option[]> = {};
-    let accepted = acceptValues(screen, sent, saved, context);
+    let accepted = acceptSubmittedValues(screen, submitted, saved, context);
     for (let round = 0; round <= screen.nodes.size && !accepted.wrongType.length; round++) {
-        const next = await chosenOptions(screen, { ...accepted.values, ...context }, place, asked, validate);
+        const next = await loadChosenOptions(
+            screen,
+            { ...accepted.values, ...context },
+            tenantProduct,
+            lookupRequests,
+            validate,
+        );
         if (JSON.stringify(next) === JSON.stringify(options)) break;
         options = next;
-        accepted = acceptValues(screen, sent, saved, context, options);
+        accepted = acceptSubmittedValues(screen, submitted, saved, context, options);
     }
     return { ...accepted, options };
 }
