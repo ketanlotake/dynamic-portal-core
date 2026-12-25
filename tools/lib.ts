@@ -2,7 +2,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileConfigSource } from '@portal/config-fs';
-import type { ConfigSource } from '@portal/engine';
+import { Id, type ConfigSource } from '@portal/engine';
 
 export const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const configRoot = path.join(repo, 'config');
@@ -39,7 +39,7 @@ export function args(): { positional: string[]; options: Record<string, string> 
 }
 
 /** Ids are file names: lower-case letters, digits and dashes. */
-export const isId = (id?: string) => !!id && /^[a-z][a-z0-9-]*$/.test(id);
+export const isId = (id?: string) => Id.safeParse(id).success;
 
 export function fail(message: string): never {
     console.error(message);

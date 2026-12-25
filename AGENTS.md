@@ -58,6 +58,7 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 | Need             | Change                                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | component type   | `packages/engine/src/catalogue.ts` + `packages/ui/src/registry.tsx` (inputs: `inputs.tsx` and a check in `fields.ts`); TypeScript forces all; then `pnpm generate` |
+| property type    | `engine/src/catalogue.ts` (PropType) + `engine/src/schema/screen.ts` (propTypes); then `pnpm generate`                                                             |
 | rule operator    | `engine/src/schema/rules.ts` (Condition) + `engine/src/rules.ts`                                                                                                   |
 | expression       | `engine/src/schema/rules.ts` (Expr) + `engine/src/expressions.ts`                                                                                                  |
 | backend logic    | `@Bean("<name>") Operation`; screens refer to it by that name                                                                                                      |
@@ -69,6 +70,8 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 
 - No tenant or product names in code (`check:config` fails).
 - Layers: engine imports only zod; ui never imports Node or config-fs (ESLint fails).
+- The portal calls the backend only through `apps/web/src/server/backend.ts`, the browser calls the portal only through
+  `packages/ui/src/request.ts`; both have a time limit. Never hide an error of a file or a call.
 - No caching of config or resolved screens (owner's decision, ADR 0002).
 - Values from the browser are only accepted through `acceptValues` (`engine/src/values.ts`).
 - A field that affects an operation's result must `clear` that result in `on.change`; other fields must not.

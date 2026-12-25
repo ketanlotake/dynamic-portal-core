@@ -1,7 +1,7 @@
 /**
  * pnpm new:product <id> "<Name>" [--home <screen>]
- * Creates config/products/<id>.json. Then add it to tenants' "products" and put product-specific
- * screen parts in config/screens/<screen>/overrides/<id>.json.
+ * Creates config/products/<id>.json. Then add it to config/offerings/<tenant>.json of the
+ * tenants that sell it and put product-specific screen parts in config/screens/<screen>/overrides/<id>.json.
  */
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
@@ -18,5 +18,5 @@ const home = options.home ?? 'home';
 if (!(await source.screenIds()).includes(home)) fail(`Home screen "${home}" not found`);
 await writeFile(file, JSON.stringify({ id, name, description: 'TODO', home }, null, 2) + '\n');
 console.log(
-    `Created config/products/${id}.json. Add "${id}" to tenants' products, then run pnpm check:config.`,
+    `Created config/products/${id}.json. Add "${id}" to config/offerings/<tenant>.json of each tenant that sells it, then run pnpm check:config.`,
 );

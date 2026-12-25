@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { ExprSchema, Id, RuleSchema, type Expr, type Rule } from './rules.ts';
+import { commonProps, inputProps, optionProps, type PropSpec, type PropType } from '../catalogue.ts';
+import { ExprSchema, Id, Regex, RuleSchema, type Expr, type Rule } from './rules.ts';
 
 // ---------------------------------------------------------------------------------------- effects
 
@@ -44,7 +45,7 @@ const ValidationSchema = z
     .meta({ id: 'Validation' });
 export type Validation = z.infer<typeof ValidationSchema>;
 
-export const OptionSchema = z.object({ value: z.string(), label: z.string() }).strict();
+const OptionSchema = z.object({ value: z.string(), label: z.string() }).strict();
 export type Option = z.infer<typeof OptionSchema>;
 
 /** Options loaded from a backend lookup, re-loaded when a parameter value changes. */
@@ -53,9 +54,29 @@ const OptionsFromSchema = z
     .strict()
     .meta({ id: 'OptionsFrom' });
 
+/** The schema of each property type in the catalogue. */
+const propTypes: Readonly<Record<PropType, z.ZodType>> = {
+    string: z.string(),
+    number: z.number(),
+    boolean: z.boolean(),
+    regex: Regex,
+    rule: RuleSchema,
+    expression: ExprSchema,
+    events: EventsSchema,
+    'validation[]': z.array(ValidationSchema),
+    'option[]': z.array(OptionSchema),
+    optionsFrom: OptionsFromSchema,
+    'summaryItem[]': z.array(z.object({ field: z.string(), label: z.string() }).strict()),
+};
+
+/** The schema of one catalogue property. */
+export const propSchema = (prop: PropSpec): z.ZodType =>
+    prop.oneOf ? z.enum(prop.oneOf) : propTypes[prop.type];
+
 /**
  * A node of the screen tree. `type` picks the renderer (see catalogue.ts). Type-specific
- * properties are checked against the catalogue by pnpm check:config.
+ * properties are checked against the catalogue by pnpm check:config. Only the properties that code
+ * reads by name are typed here.
  */
 export type ComponentProps = {
     id: string;
@@ -75,19 +96,12 @@ export type ComponentProps = {
 };
 export type Component = ComponentProps & { children?: Component[] };
 
-/** Properties whose value has the same shape in every component type. */
-const componentFields = {
-    label: z.string(),
-    visible: RuleSchema,
-    required: RuleSchema,
-    disabled: RuleSchema,
-    default: ExprSchema,
-    value: ExprSchema,
-    on: EventsSchema,
-    validations: z.array(ValidationSchema),
-    options: z.array(OptionSchema),
-    optionsFrom: OptionsFromSchema,
-};
+/** Properties that mean the same in every component type that has them, from the catalogue. */
+const componentFields = Object.fromEntries(
+    Object.entries({ ...commonProps, ...inputProps, ...optionProps })
+        .filter(([key]) => key !== 'id' && key !== 'type')
+        .map(([key, prop]) => [key, propSchema(prop)]),
+);
 
 export const ComponentSchema: z.ZodType<Component> = z
     .lazy(() =>
@@ -143,7 +157,7 @@ const actionFields = {
     kind: z.enum(['submit', 'reset']),
     /** Check fields and screen validations before running. */
     validate: z.boolean(),
-    /** Backend operation run after saving (e.g. illustration.calculate). */
+    /** Backend operation run before saving; what it returns is saved too (e.g. illustration.calculate). */
     operation: z.string(),
     /** Ask before running. */
     confirm: z.object({ title: z.string(), text: z.string() }).strict(),

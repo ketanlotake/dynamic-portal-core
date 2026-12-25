@@ -22,7 +22,7 @@ const BrandSchema = z
     .strict();
 export type Brand = z.infer<typeof BrandSchema>;
 
-/** One file per tenant. `parent` makes it a sub-tenant that inherits brand and products. */
+/** One file per tenant. `parent` makes it a sub-tenant that inherits brand, home and offering. */
 export const TenantSchema = z
     .object({
         id: Id,

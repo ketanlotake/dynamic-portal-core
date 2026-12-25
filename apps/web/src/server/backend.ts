@@ -4,11 +4,15 @@ import type { Values as Data } from '@portal/engine';
 
 /**
  * Typed client for the Spring Boot backend (backend/). The browser never calls the backend:
- * every call goes through this file, with the service key and a correlation id, and every answer is
- * checked against its schema.
+ * every call goes through this file, with the service key, a correlation id and a time limit. Every
+ * answer is checked against its schema, and every failure that is not a business answer is logged here.
  */
 const baseUrl = process.env.BACKEND_URL ?? 'http://localhost:8080';
 const apiKey = process.env.BACKEND_API_KEY ?? 'local-dev-key';
+/** How long one backend call may take. Less than the browser waits (ui/request.ts), so the user gets the reason. */
+const timeout = 10_000;
+/** Answers that are the user's to solve (a rejected value, a newer save): shown on the screen, not logged. */
+const businessAnswers = [400, 409, 422];
 
 const Values = z.record(z.string(), z.unknown());
 
@@ -51,32 +55,50 @@ export class BackendError extends Error {
     }
 }
 
-async function call<T>(answer: z.ZodType<T>, method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(
+    answer: z.ZodType<T>,
+    method: string,
+    path: string,
+    body?: unknown,
+    expected: readonly number[] = businessAnswers,
+): Promise<T> {
+    const correlationId = crypto.randomUUID();
+    /** The backend writes the same id in its log. Parameters are left out: they may hold personal data. */
+    const log = (reason: string, detail?: unknown) =>
+        console.error(`Backend ${method} ${path.split('?')[0]} ${reason} [${correlationId}]`, detail ?? '');
     let response: Response;
+    let received: unknown;
     try {
         response = await fetch(`${baseUrl}/api/v1${path}`, {
             method,
             headers: {
                 'content-type': 'application/json',
                 'x-api-key': apiKey,
-                'x-correlation-id': crypto.randomUUID(),
+                'x-correlation-id': correlationId,
             },
             body: body === undefined ? undefined : JSON.stringify(body),
             cache: 'no-store',
+            signal: AbortSignal.timeout(timeout),
         });
-    } catch {
-        throw new BackendError(502, 'Backend unavailable');
+        // Read here, so the time limit also covers the body. Not JSON = undefined.
+        received = await response.json().catch((error: unknown) => {
+            if (error instanceof SyntaxError) return undefined;
+            throw error;
+        });
+    } catch (error) {
+        const late = error instanceof Error && error.name === 'TimeoutError';
+        log(late ? `gave no answer in ${timeout} ms` : 'failed', late ? undefined : error);
+        throw new BackendError(502, late ? 'The backend did not answer in time' : 'Backend unavailable');
     }
     if (!response.ok) {
-        const problem = (await response.json().catch(() => ({}))) as { detail?: string; title?: string };
-        throw new BackendError(
-            response.status,
-            problem.detail ?? problem.title ?? `Backend error ${response.status}`,
-        );
+        const problem = (received ?? {}) as { detail?: string; title?: string };
+        const message = problem.detail ?? problem.title ?? `Backend error ${response.status}`;
+        if (!expected.includes(response.status)) log(`answered ${response.status}`, message);
+        throw new BackendError(response.status, message);
     }
-    const checked = answer.safeParse(await response.json().catch(() => undefined));
+    const checked = answer.safeParse(received);
     if (checked.success) return checked.data;
-    console.error(`Unexpected backend answer to ${method} ${path}`, checked.error.issues);
+    log('gave an unexpected answer', checked.error.issues);
     throw new BackendError(502, 'Unexpected answer from the backend');
 }
 
@@ -87,7 +109,7 @@ export const backend = {
         call(InstanceSchema, 'POST', '/instances', { tenant, product, ...work }),
     async getInstance(id: string): Promise<Instance | undefined> {
         try {
-            return await call(InstanceSchema, 'GET', `/instances/${q(id)}`);
+            return await call(InstanceSchema, 'GET', `/instances/${q(id)}`, undefined, [404]);
         } catch (error) {
             if (error instanceof BackendError && error.status === 404) return undefined;
             throw error;

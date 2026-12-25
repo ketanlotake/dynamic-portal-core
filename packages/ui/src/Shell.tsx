@@ -6,7 +6,7 @@ import type { Brand, MenuItem, Product } from '@portal/engine';
 import { ThemeRoot } from './ThemeRoot.tsx';
 
 /**
- * Page frame: tenant brand, menu built from screen definitions and the selected product only.
+ * Page frame: tenant brand, menu (config/menu.json) and the selected product only.
  * "Change product" returns to the tenant's product selection screen. A band in the brand colour
  * with the portal name runs along the top and bottom. Focused screens (a task) show only Home
  * instead of the menu.

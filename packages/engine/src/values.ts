@@ -1,6 +1,6 @@
 import type { InputType } from './catalogue.ts';
 import { compute } from './expressions.ts';
-import { filledByEffects, isInput, isToggle, visibleInputs } from './fields.ts';
+import { filledByEffects, isChoice, isInput, isToggle, visibleInputs } from './fields.ts';
 import { evaluate, fieldsRead, isFilled, toNumber, type Input, type Values } from './rules.ts';
 import type { Option } from './schema/screen.ts';
 import { walk, type BrowserScreen, type Tree, type TreeNode } from './tree.ts';
@@ -35,7 +35,7 @@ export function inputsInOrder(tree: Tree): TreeNode[] {
 }
 
 /** `values` with every computed (`value`) field calculated, shown or not. */
-export function withComputed(tree: Tree, values: Input, context: Input): Values {
+function withComputed(tree: Tree, values: Input, context: Input): Values {
     const out = { ...values };
     for (const { id, value } of inputsInOrder(tree))
         if (value !== undefined) out[id] = compute(value, { ...out, ...context }) ?? null;
@@ -56,7 +56,7 @@ export function startValues(tree: Tree, saved: Input, context: Input): Values {
 }
 
 /** Whether a value sent by the browser or returned by the backend has its input's real type. Empty always has. */
-export function isOfType(type: InputType, value: unknown): boolean {
+function isOfType(type: InputType, value: unknown): boolean {
     if (value === null || value === undefined) return true;
     if (type === 'checkbox' || type === 'switch') return typeof value === 'boolean';
     if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
@@ -222,7 +222,7 @@ export function unknownChoices(
         const value = values[c.id];
         if (c.value !== undefined || !isFilled(value)) return false;
         const known = c.options ?? options[c.id];
-        return known ? !known.some((o) => o.value === value) : value !== before[c.id];
+        return known ? !isChoice(known, value) : value !== before[c.id];
     });
     return Object.fromEntries(unknown.map((c) => [c.id, null]));
 }

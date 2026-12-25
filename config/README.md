@@ -3,7 +3,7 @@
 Business configuration. Read `AGENTS.md` (repo root) first. Editors get autocomplete from `schema/`.
 
 ```
-menu.json                                menu entries: screen, label, order, group, when
+menu.json                                menu entries: screen, label, order, fresh, when
 products/<product>.json                  id, name, home screen
 tenants/<tenant>.json                    main tenants (brand, home screen)
 tenants/<main>/<sub-tenant>.json         sub-tenants (parent; inherit brand and home)

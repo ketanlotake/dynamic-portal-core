@@ -16,6 +16,7 @@ import {
     TextField,
 } from '@mui/material';
 import {
+    isChoice,
     isFilled,
     lookupParams,
     type LookupAnswer,
@@ -24,6 +25,7 @@ import {
     type Values,
 } from '@portal/engine';
 import { useScreen } from './context.tsx';
+import { request, requestTimeout } from './request.ts';
 
 /** What every renderer receives. Rules are already evaluated by Node.tsx. */
 export type RenderProps = {
@@ -55,9 +57,6 @@ function useField(node: TreeNode) {
 
 type Choices = { options: Option[]; loading: boolean; help?: ReactNode };
 
-/** How long the browser waits for options or a `call` effect. */
-export const patience = 15_000;
-
 /**
  * Choices of a select or radio: fixed `options`, or those of a backend lookup, loaded again when its
  * parameters change. A value that is no longer a choice is removed; choices that cannot be loaded
@@ -73,18 +72,16 @@ function useChoices({ node, values, readOnly, help }: RenderProps, value: unknow
         if (!loading) return;
         let current = true;
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), patience);
         const query = new URLSearchParams({ screen: screen.id, component: node.id, ...params });
-        const finish = (answer?: LookupAnswer) => {
-            clearTimeout(timer);
-            if (current) setLoaded({ key, options: answer?.options });
+        const finish = (options?: Option[]) => {
+            if (current) setLoaded({ key, options });
         };
-        fetch(`${api}/lookup?${query}`, { signal: controller.signal })
-            .then((r) => (r.ok ? r.json() : undefined))
-            .then(finish, () => finish());
+        request<LookupAnswer>(`${api}/lookup?${query}`, controller, requestTimeout).then(
+            (answer) => finish(answer.ok ? answer.body.options : undefined),
+            () => finish(),
+        );
         return () => {
             current = false;
-            clearTimeout(timer);
             controller.abort();
         };
         // `params` is new on every draw; `key` is its value.
@@ -92,7 +89,7 @@ function useChoices({ node, values, readOnly, help }: RenderProps, value: unknow
     }, [api, screen.id, node.id, key, loading]);
 
     const known = node.optionsFrom ? (loading ? undefined : loaded?.options) : (node.options ?? []);
-    const gone = !!known && !readOnly && isFilled(value) && !known.some((o) => o.value === value);
+    const gone = !!known && !readOnly && isFilled(value) && !isChoice(known, value);
     useEffect(() => {
         if (gone) fill(node.id, null);
     });
@@ -167,7 +164,7 @@ export function SelectField(props: RenderProps) {
         <TextField
             {...field}
             select
-            value={options.some((o) => o.value === field.value) ? field.value : ''}
+            value={isChoice(options, field.value) ? field.value : ''}
             onChange={(e) => change(e.target.value)}
             label={node.label}
             required={required}

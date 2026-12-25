@@ -1,14 +1,31 @@
-import type { TreeNode } from './tree.ts';
-
 /**
  * The component catalogue: every component type a screen may use, what it is for and its
- * properties. It is plain data so people and AI agents can read it (docs/catalogue.md is
- * generated from it) and `pnpm check:config` rejects anything not listed here.
+ * properties. This is the only list of properties: the schemas that check config files, the JSON
+ * Schemas for editors, docs/catalogue.md and `pnpm check:config` all follow it. It is plain data,
+ * without zod, because the browser loads it too.
  *
  * To add a type: one entry here, one renderer in packages/ui/src/registry.tsx and, for an input,
  * one validator in fields.ts. TypeScript fails until all of them exist.
  */
-export type PropSpec = Readonly<{ type: string; description: string; required?: boolean }>;
+export type PropSpec = Readonly<
+    { description: string; required?: boolean } & (
+        { type: PropType; oneOf?: undefined } | { type?: undefined; oneOf: readonly string[] }
+    )
+>;
+
+/** What a property holds. schema/screen.ts has the schema of each (`propTypes`). */
+export type PropType =
+    | 'string'
+    | 'number'
+    | 'boolean'
+    | 'regex'
+    | 'rule'
+    | 'expression'
+    | 'events'
+    | 'validation[]'
+    | 'option[]'
+    | 'optionsFrom'
+    | 'summaryItem[]';
 
 export type ComponentSpec = Readonly<{
     kind: 'input' | 'layout' | 'display';
@@ -31,7 +48,7 @@ export const commonProps = {
         description: 'Shown only when the rule is true. A hidden input counts as empty. Default: shown.',
     },
     width: {
-        type: '"full" | "half" | "third" | "quarter"',
+        oneOf: ['full', 'half', 'third', 'quarter'],
         description: 'Share of the row on wide screens. Phones always use the full row.',
     },
     description: { type: 'string', description: 'Why it exists, for people and AI. Not shown to users.' },
@@ -64,14 +81,15 @@ export const inputProps = {
 
 const textProps = {
     maxLength: { type: 'number', description: 'Maximum number of characters.' },
-    pattern: { type: 'string', description: 'Regular expression the value must match.' },
+    pattern: { type: 'regex', description: 'Regular expression the value must match.' },
     patternMessage: { type: 'string', description: 'Error shown when `pattern` does not match.' },
 } as const;
 
-const optionProps = {
+/** Extra properties of inputs with choices. */
+export const optionProps = {
     options: {
-        type: '{ value: string, label: string }[]',
-        description: 'Fixed choices. Use this or optionsFrom.',
+        type: 'option[]',
+        description: 'Fixed choices: [{ "value": "…", "label": "…" }]. Use this or optionsFrom.',
     },
     optionsFrom: {
         type: 'optionsFrom',
@@ -94,16 +112,16 @@ export const catalogue = {
         children: true,
         props: {
             icon: {
-                type: '"person" | "mail" | "shield" | "check"',
+                oneOf: ['person', 'mail', 'shield', 'check'],
                 description: 'Icon before the title.',
             },
             collapsible: { type: 'boolean', description: 'The title opens and closes the card.' },
             variant: {
-                type: '"plain" | "highlight"',
+                oneOf: ['plain', 'highlight'],
                 description: 'highlight: tinted card for a key figure.',
             },
             area: {
-                type: '"main" | "aside"',
+                oneOf: ['main', 'aside'],
                 description: 'Top-level only. aside: side panel on the right (below the form on phones).',
             },
         },
@@ -127,7 +145,7 @@ export const catalogue = {
         props: {
             text: { type: 'string', description: textTemplate, required: true },
             severity: {
-                type: '"info" | "success" | "warning" | "error"',
+                oneOf: ['info', 'success', 'warning', 'error'],
                 description: 'Colour. Default info.',
             },
         },
@@ -152,8 +170,8 @@ export const catalogue = {
         description: 'Label / value list of data, e.g. on a confirmation screen. true/false show as Yes/No.',
         props: {
             items: {
-                type: '{ field: string, label: string }[]',
-                description: 'Data keys to show, in order.',
+                type: 'summaryItem[]',
+                description: 'Data keys to show, in order: [{ "field": "…", "label": "…" }].',
                 required: true,
             },
         },
@@ -198,31 +216,8 @@ export type InputType = {
 
 export const isComponentType = (type: string): type is ComponentType => Object.hasOwn(catalogue, type);
 
-/** Problems with one component against the catalogue (unknown type, unknown or missing props, children). */
-export function checkComponent({ parentId: _, childIds, ...node }: TreeNode): string[] {
-    const type = String(node.type);
-    if (!isComponentType(type)) return [`unknown component type "${type}" (see docs/catalogue.md)`];
+/** Every property a component of this type may have. */
+export function propsOf(type: ComponentType): Readonly<Record<string, PropSpec>> {
     const spec: ComponentSpec = catalogue[type];
-    const allowed: Record<string, PropSpec> = {
-        ...commonProps,
-        ...(spec.kind === 'input' ? inputProps : {}),
-        ...spec.props,
-    };
-    const problems: string[] = [];
-    if (childIds.length && !spec.children) problems.push(`"${node.id}": ${type} cannot have children`);
-    for (const key of Object.keys(node))
-        if (!(key in allowed)) problems.push(`"${node.id}": unknown property "${key}" for ${type}`);
-    for (const [key, prop] of Object.entries(spec.props))
-        if (prop.required && node[key] === undefined) problems.push(`"${node.id}": ${type} needs "${key}"`);
-    for (const [key, { type: wanted }] of Object.entries(allowed)) {
-        const value = node[key];
-        const fits = wanted.startsWith('"')
-            ? wanted.split(' | ').includes(JSON.stringify(value))
-            : !['string', 'number', 'boolean'].includes(wanted) || typeof value === wanted;
-        if (value !== undefined && !fits)
-            problems.push(`"${node.id}": "${key}" must be ${wanted}, not ${JSON.stringify(value)}`);
-    }
-    if ('optionsFrom' in spec.props && !node.options === !node.optionsFrom)
-        problems.push(`"${node.id}": ${type} needs exactly one of "options" or "optionsFrom"`);
-    return problems;
+    return { ...commonProps, ...(spec.kind === 'input' ? inputProps : {}), ...spec.props };
 }
