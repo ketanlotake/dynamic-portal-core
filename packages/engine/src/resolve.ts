@@ -19,7 +19,10 @@ export type Workspace = Readonly<{
     brand: Brand;
     /** The chosen product; undefined on tenant-level screens. */
     product?: OfferedProduct;
-    /** Products the tenant sells today, in offering order (the product selection screen lists them). */
+    /**
+     * Products the tenant sells today, in offering order (the product selection screen lists them).
+     * Once a product is chosen: only that one, because the others are not read.
+     */
     offered: readonly OfferedProduct[];
     /** Tenant-level home screen (e.g. product selection). */
     home?: string;
@@ -29,7 +32,7 @@ export type Workspace = Readonly<{
  * (tenant, product?) → workspace, or undefined when either is unknown or the tenant does not
  * sell the product today. Without a product it is a tenant-level workspace (before a product is
  * chosen). The only place tenant/product access is decided. Reads only this tenant's chain, its
- * offering files and the products it sells, each once. `today` (YYYY-MM-DD) is the business date.
+ * offering files, and the chosen product (without one: every product it sells), each once. `today` (YYYY-MM-DD) is the business date.
  */
 export async function openWorkspace(
     source: ConfigSource,
@@ -42,7 +45,8 @@ export async function openWorkspace(
     const offerings = (await Promise.all(chain.map((t) => source.offering(t.id)))).filter(
         (o): o is Offering => !!o,
     );
-    const ids = offeringFor(chain, offerings)?.products.map((p) => p.product) ?? [];
+    const listed = offeringFor(chain, offerings)?.products.map((p) => p.product) ?? [];
+    const ids = productId === undefined ? listed : listed.filter((id) => id === productId);
     const products = (await Promise.all(ids.map((id) => source.product(id)))).filter(
         (p): p is Product => !!p,
     );
@@ -87,20 +91,11 @@ export async function resolveScreen(
     // A screen opens only at its own level: tenant screens without a product, product screens with one.
     if (!file || (file.level === 'tenant') !== !scope.product) return undefined;
     const applied = overrideScopes(scope).filter((s) => existing.includes(s));
-    const [overrides, flow] = await Promise.all([
-        Promise.all(applied.map((s) => source.override(screenId, s))),
-        file.flow ? source.flow(file.flow) : undefined,
-    ]);
-    if (file.flow && !flow) throw new Error(`${screenId}: flow "${file.flow}" not found (config/flows/)`);
-    const current = flow ? flow.steps.findIndex((s) => s.screens.includes(screenId)) + 1 : 0;
+    const overrides = await Promise.all(applied.map((s) => source.override(screenId, s)));
     const { components, ...rest } = file;
     const added = overrides.flatMap((o) => o?.add?.map((a) => a.component) ?? []);
     const sections = await readSections(source, [...components, ...added]);
-    let screen: ResolvedScreen = {
-        ...rest,
-        ...buildTree(expandSections(components, sections)),
-        progress: flow && current ? { steps: flow.steps.map((s) => s.label), current } : file.progress,
-    };
+    let screen: ResolvedScreen = { ...rest, ...buildTree(expandSections(components, sections)) };
     overrides.forEach((override, i) => {
         try {
             if (override) screen = applyOverride(screen, override, sections);
@@ -109,6 +104,15 @@ export async function resolveScreen(
         }
     });
     return evaluate(screen.available, contextOf(scope), true) ? { screen, applied } : undefined;
+}
+
+/** The progress bar of a screen, from its `flow`. Only pages show it, so only they read the flow. */
+export async function progressOf(source: ConfigSource, { id, flow: flowId, progress }: ResolvedScreen) {
+    if (!flowId) return progress;
+    const flow = await source.flow(flowId);
+    if (!flow) throw new Error(`${id}: flow "${flowId}" not found (config/flows/)`);
+    const current = flow.steps.findIndex((s) => s.screens.includes(id)) + 1;
+    return current ? { steps: flow.steps.map((s) => s.label), current } : progress;
 }
 
 /** The shared sections a screen uses, each read once, following sections that use others. */

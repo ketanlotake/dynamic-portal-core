@@ -11,19 +11,29 @@ import {
 import { backend } from './backend.ts';
 
 type Place = { tenant: string; product: string };
+/** Lookups already asked for by this request, so one with the same parameters is not asked twice. */
+export type Asked = Map<string, ReturnType<typeof backend.lookup>>;
 
 /** Options of these lookup fields, by id. A failed lookup is left out unless `strict`. */
-async function load(fields: readonly TreeNode[], input: Input, place: Place, strict = false) {
+async function load(
+    fields: readonly TreeNode[],
+    input: Input,
+    place: Place,
+    asked: Asked = new Map(),
+    strict = false,
+) {
     const loaded = await Promise.all(
         fields.map(async (c) => {
             const params = lookupParams(c, input);
-            const { options } = await backend
-                .lookup(c.optionsFrom!.lookup, { ...params, ...place })
-                .catch((error: unknown) => {
-                    if (strict) throw error;
-                    return { options: undefined };
-                });
-            return options ? [[c.id, { key: JSON.stringify(params), options }] as const] : [];
+            const key = JSON.stringify(params);
+            const { lookup } = c.optionsFrom!;
+            const answer = asked.get(lookup + key) ?? backend.lookup(lookup, { ...params, ...place });
+            asked.set(lookup + key, answer);
+            const { options } = await answer.catch((error: unknown) => {
+                if (strict) throw error;
+                return { options: undefined };
+            });
+            return options ? [[c.id, { key, options }] as const] : [];
         }),
     );
     return Object.fromEntries(loaded.flat());
@@ -48,9 +58,10 @@ export async function chosenOptions(
     screen: ResolvedScreen,
     input: Input,
     place: Place,
+    asked: Asked,
     validate: boolean,
 ): Promise<Record<string, Option[]>> {
     const fields = lookups(screen, input).filter((c) => isFilled(input[c.id]));
-    const loaded = await load(fields, input, place, validate);
+    const loaded = await load(fields, input, place, asked, validate);
     return Object.fromEntries(Object.entries(loaded).map(([id, { options }]) => [id, options]));
 }

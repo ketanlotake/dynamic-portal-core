@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
-import { contextOf } from '@portal/engine';
+import { contextOf, forBrowser, progressOf } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
-import { openScreen, portalName } from '@/server/access.ts';
+import { config, openScreen, portalName } from '@/server/access.ts';
 
 type Props = { params: Promise<{ tenant: string }> };
 
@@ -29,11 +29,11 @@ export default async function TenantPage({ params }: Props) {
             current={screen.id}
         >
             <ScreenRenderer
-                screen={screen}
+                screen={forBrowser(screen, await progressOf(config, screen))}
                 api={`/api/${tenant}`}
                 base={`/${tenant}`}
                 context={context}
-                saved={{}}
+                work={{ saved: {} }}
             />
         </Shell>
     );

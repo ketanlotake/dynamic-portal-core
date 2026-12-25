@@ -1,26 +1,25 @@
 'use client';
-import { createContext, useContext } from 'react';
+import { createContext, use, useContext } from 'react';
 import { useWatch, type Control, type UseFormGetValues, type UseFormSetValue } from 'react-hook-form';
-import type { Option, ResolvedScreen, TreeNode, Values } from '@portal/engine';
+import type { BrowserScreen, Option, TreeNode, Values } from '@portal/engine';
 
 /** Options of a lookup field, and the lookup parameters (`key`) they were loaded for. */
 export type LoadedOptions = { key: string; options: Option[] };
 
-/** What components need from the running screen. Components read live values with useValues. */
+/**
+ * What components need from the running screen. It stays the same object until the saved work changes,
+ * so nothing here re-draws a component while the user works. Components read live values with useValues.
+ */
 type ScreenContextValue = {
     /** `/api/<tenant>/<product>` */
     api: string;
-    screen: ResolvedScreen;
+    screen: BrowserScreen;
     control: Control<Values>;
     setValue: UseFormSetValue<Values>;
     getValues: UseFormGetValues<Values>;
     /** What the screen starts with; a disabled field keeps it. */
     start: Values;
-    /** Hidden inputs; they count as empty everywhere. */
-    hidden: ReadonlySet<string>;
     setHidden: (hidden: ReadonlySet<string>) => void;
-    /** Components whose `call` effect is running. */
-    calling: readonly string[];
     /** $tenant, $product, $today…: decided by the server. */
     context: Values;
     /** Context + saved data. */
@@ -37,6 +36,11 @@ type ScreenContextValue = {
 
 export const ScreenContext = createContext<ScreenContextValue | null>(null);
 
+/** Hidden inputs; they count as empty everywhere. Re-draws only the components that read other fields. */
+export const HiddenContext = createContext<ReadonlySet<string>>(new Set());
+/** Components whose `call` effect is running. Re-draws only the components that have one. */
+export const CallingContext = createContext<readonly string[]>([]);
+
 export function useScreen(): ScreenContextValue {
     const value = useContext(ScreenContext);
     if (!value) throw new Error('useScreen() must be used inside <ScreenRenderer>');
@@ -45,11 +49,12 @@ export function useScreen(): ScreenContextValue {
 
 /** Fixed values + the current values of `fields`, hidden ones empty. Re-draws the caller only when one of them changes. */
 export function useValues(fields: readonly string[]): Values {
-    const { control, fixed, hidden } = useScreen();
-    // A name that is never a field keeps the hook call unconditional when nothing is read.
-    const names = fields.length > 0 ? [...fields] : ['$none'];
-    const current = useWatch({ control, name: names }) as unknown[];
-    const live = names.flatMap((name, i) => {
+    const { control, fixed } = useScreen();
+    // Nothing read: `disabled`, so the form never re-draws the caller.
+    const current = useWatch({ control, name: [...fields], disabled: fields.length === 0 }) as unknown[];
+    if (fields.length === 0) return fixed;
+    const hidden = use(HiddenContext);
+    const live = fields.flatMap((name, i) => {
         if (hidden.has(name)) return [[name, null]];
         return current[i] === undefined ? [] : [[name, current[i]]];
     });

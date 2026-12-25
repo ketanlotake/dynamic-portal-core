@@ -1,5 +1,5 @@
 import type { Values } from './rules.ts';
-import type { Component, ComponentProps, Screen } from './schema/screen.ts';
+import type { Action, Component, ComponentProps, Screen } from './schema/screen.ts';
 
 /**
  * A screen's components as a tree of ids plus one map from id to component:
@@ -16,6 +16,30 @@ export type Tree = { rootIds: string[]; nodes: Map<string, TreeNode> };
 
 /** A screen ready to use: shared sections and overrides applied, components as a tree. */
 export type ResolvedScreen = Omit<Screen, 'components'> & Tree;
+
+/** What the browser gets of a screen: what it draws and runs. Operations and next screens stay on the server. */
+export type BrowserScreen = Tree &
+    Pick<Screen, 'id' | 'code' | 'title' | 'subtitle' | 'progress' | 'validations'> & {
+        actions: BrowserAction[];
+    };
+export type BrowserAction = Omit<Action, 'operation' | 'next' | 'fresh' | 'final' | 'description'>;
+
+export function forBrowser(screen: ResolvedScreen, progress?: Screen['progress']): BrowserScreen {
+    const { id, code, title, subtitle, validations, rootIds, nodes } = screen;
+    const actions = screen.actions.map(
+        ({ id, label, kind, variant, validate, confirm, visible, disabled }): BrowserAction => ({
+            id,
+            label,
+            kind,
+            variant,
+            validate,
+            confirm,
+            visible,
+            disabled,
+        }),
+    );
+    return { id, code, title, subtitle, progress, validations, actions, rootIds, nodes };
+}
 
 export function buildTree(components: readonly Component[]): Tree {
     const tree: Tree = { rootIds: [], nodes: new Map() };

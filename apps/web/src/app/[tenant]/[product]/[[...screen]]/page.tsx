@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { contextOf, menuFor, settle, startValues } from '@portal/engine';
+import { contextOf, forBrowser, menuFor, progressOf, savedFor, settle, startValues } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
 import { config, openScreen, portalName } from '@/server/access.ts';
 import { currentInstance, instanceFor, leaveCurrentInstance, redirectFor } from '@/server/current.ts';
@@ -17,10 +17,9 @@ export default async function ScreenPage({ params }: Props) {
     const { tenant, product, screen: segments } = await params;
     if (segments && segments.length > 1) notFound();
 
-    const [opened, current, menu] = await Promise.all([
+    const [opened, current] = await Promise.all([
         openScreen(tenant, product, segments?.[0]),
         currentInstance(tenant, product),
-        config.menu(),
     ]);
     if (!opened) notFound();
     const { workspace, screen } = opened;
@@ -29,10 +28,16 @@ export default async function ScreenPage({ params }: Props) {
     if (elsewhere !== undefined) redirect(`/${tenant}/${product}${elsewhere ? `/${elsewhere}` : ''}`);
 
     const context = contextOf(workspace.scope);
-    const saved = { ...instance?.data, ...instance?.results };
-    const start = startValues(screen, saved, context);
+    const start = startValues(screen, { ...instance?.data, ...instance?.results }, context);
     const { values } = settle(screen, start, start, context);
-    const options = await pageOptions(screen, { ...values, ...context }, { tenant, product });
+    const focused = screen.layout === 'focused';
+    const [options, progress, menu] = await Promise.all([
+        pageOptions(screen, { ...values, ...context }, { tenant, product }),
+        progressOf(config, screen),
+        // A focused screen has no menu.
+        focused ? [] : config.menu(),
+    ]);
+    const shown = forBrowser(screen, progress);
 
     /** A menu entry with `fresh`: leave the work in progress, then open the screen. */
     async function openFresh(screenId: string) {
@@ -44,7 +49,7 @@ export default async function ScreenPage({ params }: Props) {
     return (
         <Shell
             portal={portalName}
-            focused={screen.layout === 'focused'}
+            focused={focused}
             brand={workspace.brand}
             tenant={tenant}
             product={workspace.product}
@@ -54,13 +59,12 @@ export default async function ScreenPage({ params }: Props) {
         >
             <ScreenRenderer
                 key={screen.id}
-                screen={screen}
+                screen={shown}
                 api={`/api/${tenant}/${product}`}
                 base={`/${tenant}/${product}`}
                 context={context}
                 options={options}
-                saved={saved}
-                savedAt={instance?.updatedAt}
+                work={{ saved: instance ? savedFor(shown, instance) : {}, savedAt: instance?.updatedAt }}
             />
         </Shell>
     );

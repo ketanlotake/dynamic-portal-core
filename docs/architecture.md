@@ -29,7 +29,7 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 2. **Workspace** (`engine/resolve.ts#openWorkspace`): tenant chain
    (`delta → delta-20`), inherited brand, and the offering (own file or nearest parent's). Product not sold today → 404.
 3. **Resolve** (`resolveScreen`): `screens/<id>/screen.json` with each `{ "use": … }` replaced by its
-   shared section (`config/sections/`), the progress bar from its `flow`, then the overrides that exist for this
+   shared section (`config/sections/`), then the overrides that exist for this
    scope, weakest first: `product → tenant → tenant.product → sub-tenant → sub-tenant.product`.
    `available` false → 404. The result is a tree of ids (`rootIds`, `childIds`) plus one map
    `nodes` from id to component (`engine/tree.ts`), so an override, an endpoint or the renderer finds
@@ -39,10 +39,12 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    never in a URL, request body or response. One browser has one work in progress per tenant and product.
    The work remembers the screen it has reached and the ones before it. A `needsInstance` screen opens
    only when it is one of those; otherwise the user is sent to the screen the work has reached.
-5. **Render** (`ui/ScreenRenderer`): the component tree through the registry. Rules (`visible`,
+5. **Render** (`ui/ScreenRenderer`): the page adds the progress bar from the screen's `flow` and sends the
+   browser only what it draws (`forBrowser`) and the saved values this screen uses (`savedFor`). The component tree through the registry. Rules (`visible`,
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
-   through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called. A new
+   through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called. `sends`
+   names the inputs the operation gets (e.g. only the postcode). A new
    change replaces the effects still running for that component, and an answer never replaces a value
    that changed after it was asked for. A failure is shown at the field.
 7. **Lookups**: options of visible fields come with the page. When a parameter changes, `optionsFrom` loads them again through `GET /api/<t>/<p>/lookup`; tenant and product
@@ -56,7 +58,7 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    call, with optimistic lock. A `final` action
    finishes the work: its data is locked, and from then on only its next screen shows it.
 9. Browser goes to the next screen (`@back` = previous one; `fresh` = start a new instance) or stays, and then shows
-   the data as the server saved it. The browser's own Back reloads the saved data too.
+   the work as the server saved it, which comes with the answer (`work`), so the page is not loaded again. The browser's own Back reloads the saved data too.
 
 There is no fixed list of steps anywhere. The order of screens is only what actions' `next` say.
 
@@ -137,16 +139,42 @@ screen like a validation message.
 Caching is deliberately not used (decision 0002). Instead:
 
 - Each request reads only the files it needs, each once: the tenant's chain (one file per level),
-  its offering files, the products it sells, `menu.json`, then the screen: one
-  `screen.json`, one directory listing and only the override files that exist for the scope. The
-  lists of all tenants/products are read only by `/` and the tools.
-- Validation and rules are pure functions over small trees; resolving a screen takes well under a millisecond.
+  its offering files, the opened product (all it sells only on product selection), then the screen: one
+  `screen.json`, one directory listing and only the override files that exist for the scope. Only pages
+  read the flow, and only pages with a menu read `menu.json`. The lists of all tenants/products are read
+  only by `/` and the tools.
+- A sub-tenant is looked up in each main tenant's folder, so the sub-tenants are never listed: the cost
+  does not grow with their number.
+- A lookup is asked once per request for the same parameters.
+- Validation and rules are pure functions over small trees; they take microseconds. Reading and resolving a screen takes 1 to 2 ms.
 - The menu is one file (`menu.json`); no screen is read or resolved to build it, so it costs the
   same at 5 or 500 screens.
 - In the browser, typing re-draws only the components that read the changed field (their rules,
-  expressions and `{{texts}}` are scanned once per screen with `fieldsRead`), not the whole form.
+  expressions and `{{texts}}` are scanned once per screen with `fieldsRead`), not the whole form. A running
+  `call` re-draws only its own component, and a finished action re-draws each component once.
 - The browser bundle contains the engine and the registry only, not any configuration.
 - If config moves to a database, `ConfigSource` is the only thing that changes.
+
+### Measured
+
+Before = 241fdbe, after = the change that added this section. Production build, local backend, median values.
+"Redraws" = how often a configured component is drawn again; "slow device" = 169 components, CPU 4x slower.
+
+| Case                                        | Before             | After             |
+| ------------------------------------------- | ------------------ | ----------------- |
+| Calculate, 19 components                    | 76 redraws, 141 ms | 19 redraws, 80 ms |
+| Calculate, slow device                      | 676, 1,900 ms      | 169, 1,001 ms     |
+| Postcode `call`, 19 components              | 38 redraws, 43 ms  | 2 redraws, 30 ms  |
+| Postcode `call`, slow device                | 338, 797 ms        | 2, 174 ms         |
+| First load of registration                  | 38 draws           | 25 draws          |
+| Calculate: browser requests / backend calls | 2 / 8              | 1 / 5             |
+| Postcode `call`: request size               | 357 B              | 121 B             |
+| Workspace, sub-tenant                       | 0.99 ms            | 0.67 ms           |
+| Workspace, 332 sub-tenants                  | 1.93 ms            | 0.67 ms           |
+| Workspace, 22 products offered              | 2.46 ms            | 0.66 ms           |
+
+Unchanged: a full page takes about 35 ms on the server, of which configuration is about 2 ms; browser
+JavaScript is 252 KB compressed; the registration page is 16 KB compressed.
 
 ## Scale
 

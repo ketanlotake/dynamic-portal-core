@@ -18,8 +18,14 @@ export const ActionRequestSchema = z.object({
 });
 export type ActionRequest = z.input<typeof ActionRequestSchema>;
 
-/** `next`: screen to open, null = stay. `values`: what the operation returned. */
-export type ActionAnswer = { next: string | null; values: Values };
+/** Saved values a screen uses, and when they were saved. Both empty for new work. */
+export type ShownWork = { saved: Values; savedAt?: string };
+
+/**
+ * `next`: screen to open, null = stay. When staying: `work`, the work as it is saved now, or, when
+ * the screen has no work any more, `values`: what the operation returned.
+ */
+export type ActionAnswer = { next: string | null; work?: ShownWork; values?: Values };
 
 /** POST /call: a component's `{ "call": … }` change effect. */
 export const CallRequestSchema = z.object({

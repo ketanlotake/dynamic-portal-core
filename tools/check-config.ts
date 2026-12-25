@@ -127,6 +127,8 @@ function checkScreen(screen: ResolvedScreen, where: string) {
             add(`${where}: "${c.id}" default ${JSON.stringify(literal)} is not a value for a ${c.type}`);
         if (c.area !== undefined && c.parentId)
             add(`${where}: "${c.id}" area only works on top-level sections`);
+        // The server finds a call by its operation, so one operation has one "sends" per component.
+        const sends = new Map<string, string>();
         for (const e of c.on?.change ?? []) {
             if ('set' in e) {
                 const target = known.get(e.set);
@@ -136,6 +138,16 @@ function checkScreen(screen: ResolvedScreen, where: string) {
             for (const id of 'call' in e ? (e.fills ?? []) : []) {
                 const filled = known.get(id);
                 if (!filled || !isInput(filled)) add(`${where}: "${c.id}" fills unknown input "${id}"`);
+            }
+            if ('call' in e) {
+                const own = String(e.sends);
+                if ((sends.get(e.call) ?? own) !== own)
+                    add(`${where}: "${c.id}" calls "${e.call}" with different "sends"`);
+                sends.set(e.call, own);
+            }
+            for (const id of 'call' in e ? (e.sends ?? []) : []) {
+                const sent = known.get(id);
+                if (!sent || !isInput(sent)) add(`${where}: "${c.id}" sends unknown input "${id}"`);
             }
             // `clear` may also name data set by the backend (e.g. a calculated result), so it is not checked.
         }
@@ -155,6 +167,8 @@ function checkScreen(screen: ResolvedScreen, where: string) {
 let views = 0;
 for (const tenant of tenants) {
     const chain = await safely(`tenants/${tenant.id}`, () => readChain(source, tenant.id));
+    if (!(await safely(`tenants/${tenant.id}`, () => source.tenant(tenant.id))))
+        add(`tenants/${tenant.id}: put the file in config/tenants/ or in its main tenant's folder there`);
     if (!chain?.length) continue;
     if (!inherit(chain).home) add(`tenants/${tenant.id}: no home screen (set "home" on it or its parent)`);
     // Every listed product, whatever its sale dates, so a product that starts selling later is checked too.

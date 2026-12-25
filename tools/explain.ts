@@ -4,7 +4,15 @@
  * Shows what that tenant and product get, without running the app: tenant chain, brand, every
  * screen with its override files and where each action goes; with a screen, its final JSON.
  */
-import { menuFor, contextOf, evaluate, openWorkspace, resolveScreen, today } from '@portal/engine';
+import {
+    menuFor,
+    contextOf,
+    evaluate,
+    openWorkspace,
+    progressOf,
+    resolveScreen,
+    today,
+} from '@portal/engine';
 import { args, fail, source } from './lib.ts';
 
 const { positional } = args();
@@ -22,7 +30,8 @@ if (!workspace) {
             : `Unknown tenant "${tenant}".`,
     );
 }
-const { scope, brand, offered } = workspace;
+const { scope, brand } = workspace;
+const offered = (await openWorkspace(source, tenant, undefined, date))?.offered ?? [];
 const menu = product ? menuFor(await source.menu(), scope) : [];
 
 console.log(`Tenant chain: ${scope.tenants.join(' → ')}`);
@@ -37,7 +46,15 @@ if (screenId) {
     if (!resolved) fail(`Screen "${screenId}" does not exist or is not available here.`);
     console.log(`Overrides applied: ${resolved.applied.join(' → ') || 'none'}\n`);
     console.log(
-        JSON.stringify({ ...resolved.screen, nodes: Object.fromEntries(resolved.screen.nodes) }, null, 2),
+        JSON.stringify(
+            {
+                ...resolved.screen,
+                progress: await progressOf(source, resolved.screen),
+                nodes: Object.fromEntries(resolved.screen.nodes),
+            },
+            null,
+            2,
+        ),
     );
 } else {
     for (const id of await source.screenIds()) {

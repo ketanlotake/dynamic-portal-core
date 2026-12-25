@@ -28,7 +28,7 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 | scope order | common → product → tenant → tenant.product → sub-tenant → sub-tenant.product                    | later wins                                    |
 | rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product $today`   | everywhere                                    |
 | expression  | computed value: `var add sub mul div round concat ageFrom if`                                   | `default`, `value`, `set.to`, lookup params   |
-| effect      | on change: `set`, `clear`, `call` (backend operation)                                           | component `on.change`                         |
+| effect      | on change: `set`, `clear`, `call` (backend operation; `sends` = only these inputs)              | component `on.change`                         |
 | action      | button: `kind` submit/reset, `validate`, `confirm`, `operation`, `next`, `fresh`, `final`       | screen `actions`                              |
 | operation   | named backend logic (Spring bean)                                                               | `backend/.../Operation` beans                 |
 | lookup      | named backend option list (Spring bean)                                                         | `backend/.../Lookup` beans                    |

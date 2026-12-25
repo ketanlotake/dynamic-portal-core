@@ -18,8 +18,8 @@ export const POST = (request: Request, { params }: Params) =>
         if (!opened) return fail(404, 'Screen not found');
 
         const component = opened.screen.nodes.get(body.data.component);
-        const declared = component?.on?.change?.some((e) => 'call' in e && e.call === body.data.operation);
-        if (!declared) return fail(404, 'Operation not declared on this component');
+        const effect = component?.on?.change?.find((e) => 'call' in e && e.call === body.data.operation);
+        if (!effect || !('call' in effect)) return fail(404, 'Operation not declared on this component');
 
         const instance = instanceFor(opened.screen, await currentInstance(tenant, product));
         if (redirectFor(opened.screen, instance) !== undefined)
@@ -28,10 +28,13 @@ export const POST = (request: Request, { params }: Params) =>
         const saved = { data: instance?.data ?? {}, results: instance?.results ?? {} };
         const accepted = acceptValues(opened.screen, body.data.data, saved, context);
         if (accepted.wrongType.length) return fail(400, 'Invalid request');
+        const known = { ...accepted.values, ...context };
         const { values } = await backend.operation(body.data.operation, {
             tenant,
             product,
-            data: { ...accepted.values, ...context },
+            data: effect.sends
+                ? { ...Object.fromEntries(effect.sends.map((id) => [id, known[id]])), ...context }
+                : known,
         });
         const { inputs, others } = returnedValues(opened.screen, values);
         return NextResponse.json<CallAnswer>({ values: { ...others, ...inputs } });
