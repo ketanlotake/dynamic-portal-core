@@ -7,6 +7,7 @@ import {
     evaluate,
     fieldsRead,
     inputsToSend,
+    isFilled,
     isInput,
     isValid,
     settle,
@@ -90,6 +91,8 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
     const count = useRef(0);
     /** When each field last changed. */
     const changedAt = useRef(new Map<string, number>());
+    /** Fields whose value the user entered here, so not an effect or the saved work. */
+    const typed = useRef(new Set<string>());
     /** Running `call` effects by component; `done` is false when one failed. */
     const calls = useRef(new Map<string, { controller: AbortController; done: Promise<boolean> }>());
     /** False once the user left, or clicked a link to leave: later answers are ignored. */
@@ -107,8 +110,10 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
         restored = false;
         const runningCalls = calls.current;
         const leaving = (e: MouseEvent) => {
-            const link = e.target instanceof Element && e.target.closest('a[href]');
-            if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey) open.current = false;
+            const link = e.target instanceof Element && e.target.closest<HTMLAnchorElement>('a[href]');
+            // A link to this same page does not leave it.
+            const leaves = link && link.pathname !== window.location.pathname;
+            if (leaves && !e.ctrlKey && !e.metaKey && !e.shiftKey) open.current = false;
         };
         document.addEventListener('click', leaving);
         return () => {
@@ -124,6 +129,7 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
         if (shownSavedAt.current === savedAt) return;
         shownSavedAt.current = savedAt;
         stopCalls();
+        typed.current.clear();
         reset(start);
     });
 
@@ -166,6 +172,7 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
         const node = screen.nodes.get(id);
         if (node?.value !== undefined || (getValues(id) ?? null) === (value ?? null)) return;
         changedAt.current.set(id, at);
+        typed.current.delete(id);
         setValue(id, value ?? null);
         clearMessages(id);
         for (const effect of node?.on?.change ?? [])
@@ -177,7 +184,10 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
     const isLatest = (node: TreeNode, controller: AbortController) =>
         open.current && calls.current.get(node.id)?.controller === controller;
 
-    /** Runs a `call` effect. Its answer never replaces a value that changed after it was asked for. */
+    /**
+     * Runs a `call` effect. Its answer never replaces a value that changed after it was asked for, and an
+     * empty answer (e.g. unknown postcode) never removes what the user typed.
+     */
     async function call(node: TreeNode, effect: CallEffect, at: number, controller: AbortController) {
         setCalling((ids) => [...ids, node.id]);
         try {
@@ -194,8 +204,11 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
                 return false;
             }
             const { locked } = settle(screen, getValues(), start, context);
-            for (const [id, value] of Object.entries(answer.body.values))
-                if (!locked.has(id) && (changedAt.current.get(id) ?? 0) <= at) fill(id, value, at);
+            for (const [id, value] of Object.entries(answer.body.values)) {
+                const newer = (changedAt.current.get(id) ?? 0) > at;
+                const removesTyped = !isFilled(value) && typed.current.has(id);
+                if (!locked.has(id) && !newer && !removesTyped) fill(id, value, at);
+            }
             return true;
         } catch {
             if (!isLatest(node, controller)) return true;
@@ -228,6 +241,7 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
     function changed(node: TreeNode) {
         const at = ++count.current;
         changedAt.current.set(node.id, at);
+        typed.current.add(node.id);
         clearMessages(node.id);
         calls.current.get(node.id)?.controller.abort();
         calls.current.delete(node.id);

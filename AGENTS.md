@@ -87,6 +87,7 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - A rule on a field needs a test: `{ "var": "x", "eq": true }`, not `{ "var": "x" }`.
 - Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.
 - Paths via `path.join`, LF endings; the team develops on Windows too.
+- An improvement that adds more complexity than benefit is not made; write the reason in `docs/adr/0004-left-out.md`.
 - No tests are added at this stage (owner's decision).
 
 ## Before you finish

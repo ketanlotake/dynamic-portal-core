@@ -1,7 +1,10 @@
 import type { Failure } from '@portal/engine';
 
-/** How long the browser waits for options or a `call` effect. The portal gives the backend less (backend.ts). */
-export const requestTimeout = 15_000;
+/**
+ * How long the browser waits for options or a `call` effect. Longer than the portal needs at most: two
+ * backend calls in turn (the saved work, then the operation), each with its own limit (backend.ts).
+ */
+export const requestTimeout = 25_000;
 /** An action asks the backend several things in turn, each with its own limit, so it may take longer. */
 export const actionTimeout = 60_000;
 

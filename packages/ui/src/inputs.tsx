@@ -16,6 +16,7 @@ import {
     TextField,
 } from '@mui/material';
 import {
+    filledByEffects,
     isChoice,
     isFilled,
     lookupParams,
@@ -59,10 +60,10 @@ type Choices = { options: Option[]; loading: boolean; help?: ReactNode };
 
 /**
  * Choices of a select or radio: fixed `options`, or those of a backend lookup, loaded again when its
- * parameters change. A value that is no longer a choice is removed; choices that cannot be loaded
- * show a message and "Try again".
+ * parameters change. A value that is no longer a choice is removed, unless the field is disabled;
+ * choices that cannot be loaded show a message and "Try again".
  */
-function useChoices({ node, values, readOnly, help }: RenderProps, value: unknown): Choices {
+function useChoices({ node, values, readOnly, disabled, help }: RenderProps, value: unknown): Choices {
     const { api, screen, options, fill } = useScreen();
     const params = lookupParams(node, values);
     const key = JSON.stringify(params);
@@ -89,7 +90,9 @@ function useChoices({ node, values, readOnly, help }: RenderProps, value: unknow
     }, [api, screen.id, node.id, key, loading]);
 
     const known = node.optionsFrom ? (loading ? undefined : loaded?.options) : (node.options ?? []);
-    const gone = !!known && !readOnly && isFilled(value) && !isChoice(known, value);
+    // `settle` keeps the value of a disabled field that no effect fills, so removing it here would never end.
+    const kept = readOnly || (disabled && !filledByEffects(screen).has(node.id));
+    const gone = !!known && !kept && isFilled(value) && !isChoice(known, value);
     useEffect(() => {
         if (gone) fill(node.id, null);
     });

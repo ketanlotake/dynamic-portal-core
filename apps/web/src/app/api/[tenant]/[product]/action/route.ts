@@ -7,12 +7,14 @@ import {
     decideNext,
     evaluate,
     forBrowser,
+    isInput,
     isValid,
     savedFor,
     settle,
     startValues,
     unknownChoices,
     validateScreen,
+    walk,
     type ActionAnswer,
     type ShownWork,
 } from '@portal/engine';
@@ -54,8 +56,12 @@ export const POST = (request: Request, { params }: Params) =>
                     ? 'This work is finished and can no longer be changed.'
                     : 'Complete the earlier screen first. Reload the page.',
             );
+        const action = screen.actions.find((a) => a.id === body.data.action);
         // Another tab may have changed or replaced the work: never act on data the user has not seen.
-        if (instance?.updatedAt !== body.data.savedAt)
+        // An action that only leads on (e.g. from home) uses none, so it always works.
+        const usesWork =
+            screen.needsInstance || !!action?.operation || !!action?.final || walk(screen).some(isInput);
+        if (usesWork && instance?.updatedAt !== body.data.savedAt)
             return fail(409, 'This data was changed elsewhere. Reload and try again.');
 
         const context = contextOf(workspace.scope);
@@ -67,7 +73,6 @@ export const POST = (request: Request, { params }: Params) =>
         if (wrongType.length)
             return refuse({ fields: Object.fromEntries(wrongType.map((id) => [id, 'Invalid value'])) });
         const input = { ...values, ...context };
-        const action = screen.actions.find((a) => a.id === body.data.action);
         if (
             !action ||
             action.kind !== 'submit' ||

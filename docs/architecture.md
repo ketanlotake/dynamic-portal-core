@@ -47,13 +47,14 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called. `sends`
    names the inputs the operation gets (e.g. only the postcode). A new
    change replaces the effects still running for that component, and an answer never replaces a value
-   that changed after it was asked for. A failure is shown at the field.
+   that changed after it was asked for. An empty answer (unknown postcode) empties the fields it fills,
+   except what the user typed on this visit. A failure is shown at the field.
 7. **Lookups**: options of visible fields come with the page. When a parameter changes, `optionsFrom` loads them again through `GET /api/<t>/<p>/lookup`; tenant and product
-   come from the URL, never from the browser's parameters. A value that is no longer a choice is removed;
+   come from the URL, never from the browser's parameters. A value that is no longer a choice is removed (a disabled field keeps it);
    choices that cannot be loaded show "Try again".
 8. **Action**: browser waits for running `call` effects, locks the form, validates, asks for confirmation if configured, posts to
    `POST /api/<t>/<p>/action`. The server refuses (409) when the work was saved elsewhere since the screen
-   was opened, then repeats everything: access → action visible/enabled →
+   was opened (not on a screen without inputs that only leads on, such as home), then repeats everything: access → action visible/enabled →
    computed values → validation (chosen values against their lookups too) → backend operation → first
    matching `next` rule → save the visible values (hidden ones are dropped) and the results in one
    call, with optimistic lock. A `final` action
@@ -68,7 +69,7 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
 | What                                              | Limit | User sees                                            | Log                         |
 | ------------------------------------------------- | ----- | ---------------------------------------------------- | --------------------------- |
 | one backend call (`server/backend.ts`)            | 10 s  | the reason, at the field or at the top of the screen | reason and correlation id   |
-| lookup or `call` in the browser (`ui/request.ts`) | 15 s  | "Try again", or a message at the field               | the backend call's own line |
+| lookup or `call` in the browser (`ui/request.ts`) | 25 s  | "Try again", or a message at the field               | the backend call's own line |
 | action in the browser                             | 60 s  | asked to reload the page: it may have been saved     | the backend call's own line |
 | rejected value (400, 422) or newer save (409)     |       | the backend's message                                | nothing: a normal answer    |
 | config file invalid, unreadable or missing        |       | the error page; the portal never goes on without it  | the file and the reason     |
