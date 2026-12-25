@@ -4,11 +4,16 @@ import { addNode, patchNode, removeNode, type ResolvedScreen } from './tree.ts';
 /**
  * Applies one override and returns the changed screen; the tree is changed in place, so pass a tree
  * built for this request. Order: remove → add → patch, then actions. Unknown ids fail loudly, so a
- * typo never passes silently.
+ * typo never passes silently. Added components may use shared `sections` like the screen itself.
  */
-export function applyOverride(screen: ResolvedScreen, override: Override): ResolvedScreen {
+export function applyOverride(
+    screen: ResolvedScreen,
+    override: Override,
+    sections: ReadonlyMap<string, Component>,
+): ResolvedScreen {
     for (const id of override.remove ?? []) removeNode(screen, id);
-    for (const { component, into, after } of override.add ?? []) addNode(screen, component, into, after);
+    for (const { component, into, after } of override.add ?? [])
+        for (const added of expandSections([component], sections)) addNode(screen, added, into, after);
     for (const [id, props] of Object.entries(override.patch ?? {})) patchNode(screen, id, props);
 
     const actions = new Map(screen.actions.map((a) => [a.id, a]));

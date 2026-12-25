@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { contextOf, menuFor, startValues } from '@portal/engine';
+import { contextOf, menuFor, settle, startValues } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
 import { config, openScreen, portalName } from '@/server/access.ts';
 import { currentInstance, instanceFor, leaveCurrentInstance, redirectFor } from '@/server/current.ts';
@@ -30,7 +30,8 @@ export default async function ScreenPage({ params }: Props) {
 
     const context = contextOf(workspace.scope);
     const saved = { ...instance?.data, ...instance?.results };
-    const values = startValues(screen, saved, context);
+    const start = startValues(screen, saved, context);
+    const { values } = settle(screen, start, start, context);
     const options = await pageOptions(screen, { ...values, ...context }, { tenant, product });
 
     /** A menu entry with `fresh`: leave the work in progress, then open the screen. */

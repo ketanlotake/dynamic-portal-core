@@ -18,6 +18,8 @@ import {
     offered,
     menuFor,
     today,
+    toType,
+    type InputType,
 } from '@portal/engine';
 import { repo, source } from './lib.ts';
 
@@ -120,12 +122,21 @@ function checkScreen(screen: ResolvedScreen, where: string) {
     }
     for (const c of walk(screen)) {
         for (const p of checkComponent(c)) add(`${where}: ${p}`);
+        const literal = c.default !== null && typeof c.default !== 'object' ? c.default : undefined;
+        if (isInput(c) && literal !== undefined && toType(c.type as InputType, literal) !== literal)
+            add(`${where}: "${c.id}" default ${JSON.stringify(literal)} is not a value for a ${c.type}`);
         if (c.area !== undefined && c.parentId)
             add(`${where}: "${c.id}" area only works on top-level sections`);
         for (const e of c.on?.change ?? []) {
-            const target = 'set' in e ? known.get(e.set) : undefined;
-            if ('set' in e && !(target && isInput(target)))
-                add(`${where}: "${c.id}" sets unknown input "${e.set}"`);
+            if ('set' in e) {
+                const target = known.get(e.set);
+                if (!target || !isInput(target)) add(`${where}: "${c.id}" sets unknown input "${e.set}"`);
+                else if (target.value !== undefined) add(`${where}: "${c.id}" sets computed "${e.set}"`);
+            }
+            for (const id of 'call' in e ? (e.fills ?? []) : []) {
+                const filled = known.get(id);
+                if (!filled || !isInput(filled)) add(`${where}: "${c.id}" fills unknown input "${id}"`);
+            }
             // `clear` may also name data set by the backend (e.g. a calculated result), so it is not checked.
         }
     }

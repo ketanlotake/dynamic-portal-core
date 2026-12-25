@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -49,17 +50,14 @@ class IllustrationOperations {
         };
     }
 
-    /** address.lookup → { address } for a postcode (sample data). */
+    /** address.lookup → { address } for a postcode (sample data); empty when the postcode is unknown. */
     @Bean("address.lookup")
     Operation addressLookup() {
         Map<String, String> addresses = Map.of(
                 "100-0001", "Chiyoda, Chiyoda-ku, Tokyo",
                 "530-0001", "Umeda, Kita-ku, Osaka",
                 "060-0001", "Kita 1-jo Nishi, Chuo-ku, Sapporo");
-        return r -> {
-            String address = addresses.get(r.text("postcode"));
-            return address == null ? Map.of() : Map.of("address", address);
-        };
+        return r -> Map.of("address", addresses.getOrDefault(Objects.requireNonNullElse(r.text("postcode"), ""), ""));
     }
 
     private Number premium(OperationRequest r) {

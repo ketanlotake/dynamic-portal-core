@@ -332,7 +332,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -406,7 +406,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -453,7 +453,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -493,7 +493,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -538,7 +538,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -592,7 +592,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -632,7 +632,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -681,7 +681,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -721,7 +721,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -782,7 +782,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -803,7 +803,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -869,7 +869,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -890,7 +890,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -956,7 +956,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -977,7 +977,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1031,7 +1031,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -1052,7 +1052,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1122,7 +1122,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -1143,7 +1143,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1197,7 +1197,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -1218,7 +1218,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1300,7 +1300,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -1321,7 +1321,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1403,7 +1403,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -1424,7 +1424,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1478,7 +1478,7 @@
               "type": "string"
             },
             "visible": {
-              "description": "Shown only when the rule is true. Default: shown.",
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
               "$ref": "#/$defs/Rule"
             },
             "width": {
@@ -1499,7 +1499,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1747,6 +1747,12 @@
                 "properties": {
                   "call": {
                     "type": "string"
+                  },
+                  "fills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "when": {
                     "$ref": "#/$defs/Rule"

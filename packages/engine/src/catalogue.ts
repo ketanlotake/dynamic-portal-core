@@ -26,7 +26,10 @@ export const commonProps = {
     },
     type: { type: 'string', description: 'Component type from this catalogue.', required: true },
     label: { type: 'string', description: 'Visible label or title.' },
-    visible: { type: 'rule', description: 'Shown only when the rule is true. Default: shown.' },
+    visible: {
+        type: 'rule',
+        description: 'Shown only when the rule is true. A hidden input counts as empty. Default: shown.',
+    },
     width: {
         type: '"full" | "half" | "third" | "quarter"',
         description: 'Share of the row on wide screens. Phones always use the full row.',
@@ -40,7 +43,7 @@ export const inputProps = {
     disabled: {
         type: 'rule',
         description:
-            'Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.',
+            'When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.',
     },
     help: { type: 'string', description: 'Hint under the field.' },
     placeholder: { type: 'string', description: 'Placeholder text.' },
@@ -211,6 +214,14 @@ export function checkComponent({ parentId: _, childIds, ...node }: TreeNode): st
         if (!(key in allowed)) problems.push(`"${node.id}": unknown property "${key}" for ${type}`);
     for (const [key, prop] of Object.entries(spec.props))
         if (prop.required && node[key] === undefined) problems.push(`"${node.id}": ${type} needs "${key}"`);
+    for (const [key, { type: wanted }] of Object.entries(allowed)) {
+        const value = node[key];
+        const fits = wanted.startsWith('"')
+            ? wanted.split(' | ').includes(JSON.stringify(value))
+            : !['string', 'number', 'boolean'].includes(wanted) || typeof value === wanted;
+        if (value !== undefined && !fits)
+            problems.push(`"${node.id}": "${key}" must be ${wanted}, not ${JSON.stringify(value)}`);
+    }
     if ('optionsFrom' in spec.props && !node.options === !node.optionsFrom)
         problems.push(`"${node.id}": ${type} needs exactly one of "options" or "optionsFrom"`);
     return problems;

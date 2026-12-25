@@ -42,16 +42,21 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 5. **Render** (`ui/ScreenRenderer`): the component tree through the registry. Rules (`visible`,
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
-   through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called.
+   through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called. A new
+   change replaces the effects still running for that component, and an answer never replaces a value
+   that changed after it was asked for. A failure is shown at the field.
 7. **Lookups**: options of visible fields come with the page. When a parameter changes, `optionsFrom` loads them again through `GET /api/<t>/<p>/lookup`; tenant and product
-   come from the URL, never from the browser's parameters.
-8. **Action**: browser validates, asks for confirmation if configured, posts to
-   `POST /api/<t>/<p>/action`. The server repeats everything: access → action visible/enabled →
+   come from the URL, never from the browser's parameters. A value that is no longer a choice is removed;
+   choices that cannot be loaded show "Try again".
+8. **Action**: browser waits for running `call` effects, locks the form, validates, asks for confirmation if configured, posts to
+   `POST /api/<t>/<p>/action`. The server refuses (409) when the work was saved elsewhere since the screen
+   was opened, then repeats everything: access → action visible/enabled →
    computed values → validation (chosen values against their lookups too) → backend operation → first
    matching `next` rule → save the visible values (hidden ones are dropped) and the results in one
    call, with optimistic lock. A `final` action
    finishes the work: its data is locked, and from then on only its next screen shows it.
-9. Browser goes to the next screen (`@back` = previous one; `fresh` = start a new instance) or stays.
+9. Browser goes to the next screen (`@back` = previous one; `fresh` = start a new instance) or stays, and then shows
+   the data as the server saved it. The browser's own Back reloads the saved data too.
 
 There is no fixed list of steps anywhere. The order of screens is only what actions' `next` say.
 
@@ -67,6 +72,10 @@ Browser and server use the same functions for this (`engine/values.ts`).
 | labels   | `<id>Label` of `keepLabel` fields           | the server, from the chosen option; a value that is not an option is refused           |
 | results  | premium, illustration number                | the backend operation; saved apart from data, dropped when a changed field clears them |
 
+- What an input's state means is decided in one place, `settle`, for the browser and the server: hidden =
+  empty and not saved; disabled = keeps its saved or default value, unless an effect fills it (`set`, or
+  a `call` that names it in `fills`); computed = always calculated. A shown value is a saved value.
+- Values from the browser and from operations must have the input's real type; nothing is converted.
 - A field that changes the outcome of an operation must `clear` that result in its `on.change`. The
   server applies the same `clear`, so a result is never saved next to inputs it was not calculated from.
 - Values returned by a `call` effect fill inputs of the screen. Other values it returns are not saved;
@@ -90,7 +99,8 @@ Browser and server use the same functions for this (`engine/values.ts`).
   Overrides apply after, so a tenant override still reaches components inside a shared section.
 - **Flow** (`config/flows/<id>.json`): step labels and the screens of each step. A screen with
   `"flow": "<id>"` gets the progress bar. It only labels progress; actions' `next` still decide the next screen.
-- **Override**: `patch` (id → properties), `add` (`into`, `after`), `remove`, `actions`, `validations`.
+- **Override**: `patch` (id → properties, checked like the screen file; `null` removes a property),
+  `add` (`into`, `after`; may `use` shared sections), `remove`, `actions`, `validations`.
   Unknown ids fail the check, so a renamed component never silently breaks a tenant.
 
 ## Look and feel

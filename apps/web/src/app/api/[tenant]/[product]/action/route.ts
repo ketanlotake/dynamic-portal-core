@@ -6,8 +6,10 @@ import {
     dataToSave,
     decideNext,
     evaluate,
-    isInput,
     isValid,
+    settle,
+    startValues,
+    unknownChoices,
     validateScreen,
     type ActionAnswer,
 } from '@portal/engine';
@@ -21,7 +23,7 @@ import {
     redirectFor,
     setCurrentInstance,
 } from '@/server/current.ts';
-import { fail, guarded, refuse, type Params } from '@/server/http.ts';
+import { fail, guarded, refuse, returnedValues, type Params } from '@/server/http.ts';
 import { chosenOptions } from '@/server/options.ts';
 
 /**
@@ -50,17 +52,17 @@ export const POST = (request: Request, { params }: Params) =>
                     : 'Complete the earlier screen first. Reload the page.',
             );
         // Another tab may have changed or replaced the work: never act on data the user has not seen.
-        if (screen.needsInstance && instance?.updatedAt !== body.data.savedAt)
+        if (instance?.updatedAt !== body.data.savedAt)
             return fail(409, 'This data was changed elsewhere. Reload and try again.');
 
         const context = contextOf(workspace.scope);
         const before = instance?.data ?? {};
-        const { values, results } = acceptValues(
-            screen,
-            body.data.data,
-            { data: before, results: instance?.results ?? {} },
-            context,
-        );
+        const saved = { data: before, results: instance?.results ?? {} };
+        const accepted = acceptValues(screen, body.data.data, saved, context);
+        const { wrongType } = accepted;
+        let { values, results } = accepted;
+        if (wrongType.length)
+            return refuse({ fields: Object.fromEntries(wrongType.map((id) => [id, 'Invalid value'])) });
         const input = { ...values, ...context };
         const action = screen.actions.find((a) => a.id === body.data.action);
         if (
@@ -71,23 +73,30 @@ export const POST = (request: Request, { params }: Params) =>
         )
             return fail(404, 'Action not available');
 
-        const options = await chosenOptions(screen, input, { tenant, product }, action.validate);
+        let options = await chosenOptions(screen, input, { tenant, product }, action.validate);
         if (action.validate) {
             const result = validateScreen(screen, values, context, action.id, options);
             if (!isValid(result)) return refuse(result);
+        } else {
+            const unknown = unknownChoices(screen, values, before, context, options);
+            const sent = { ...body.data.data, ...unknown };
+            ({ values, results } = acceptValues(screen, sent, saved, context));
         }
 
-        const data = dataToSave(screen, values, before, context, options);
+        let data = dataToSave(screen, values, before, context, options);
         for (const id of Object.keys(data)) delete results[id];
         const { values: returned } = action.operation
             ? await backend.operation(action.operation, { tenant, product, data: { ...data, ...results } })
             : { values: {} };
         // A returned value that fills an input is data the user may change; anything else is a result.
-        for (const [id, value] of Object.entries(returned)) {
-            const node = screen.nodes.get(id);
-            if (id in data || (node && isInput(node))) data[id] = value;
-            else results[id] = value;
+        const { inputs, others } = returnedValues(screen, returned);
+        if (Object.keys(inputs).length) {
+            const start = startValues(screen, { ...data, ...inputs }, context);
+            values = settle(screen, { ...values, ...inputs }, start, context).values;
+            options = await chosenOptions(screen, { ...values, ...context }, { tenant, product }, false);
+            data = dataToSave(screen, values, data, context, options);
         }
+        for (const [id, value] of Object.entries(others)) (id in data ? data : results)[id] = value;
 
         const history = pathTo(screen.id, instance);
         let next = decideNext(action, { ...data, ...results, ...context });
@@ -111,5 +120,5 @@ export const POST = (request: Request, { params }: Params) =>
         }
         if (action.fresh) await leaveCurrentInstance(tenant, product);
 
-        return NextResponse.json<ActionAnswer>({ next: next ?? null, values: returned });
+        return NextResponse.json<ActionAnswer>({ next: next ?? null, values: { ...others, ...inputs } });
     });

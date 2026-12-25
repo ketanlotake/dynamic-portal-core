@@ -3,7 +3,7 @@ import { acceptValues, CallRequestSchema, contextOf, type CallAnswer } from '@po
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
 import { currentInstance, instanceFor, redirectFor } from '@/server/current.ts';
-import { fail, guarded, type Params } from '@/server/http.ts';
+import { fail, guarded, returnedValues, type Params } from '@/server/http.ts';
 
 /**
  * Runs a backend operation for a component's `{ "call": … }` change effect and returns values for
@@ -27,10 +27,12 @@ export const POST = (request: Request, { params }: Params) =>
         const context = contextOf(opened.workspace.scope);
         const saved = { data: instance?.data ?? {}, results: instance?.results ?? {} };
         const accepted = acceptValues(opened.screen, body.data.data, saved, context);
+        if (accepted.wrongType.length) return fail(400, 'Invalid request');
         const { values } = await backend.operation(body.data.operation, {
             tenant,
             product,
             data: { ...accepted.values, ...context },
         });
-        return NextResponse.json<CallAnswer>({ values });
+        const { inputs, others } = returnedValues(opened.screen, values);
+        return NextResponse.json<CallAnswer>({ values: { ...others, ...inputs } });
     });

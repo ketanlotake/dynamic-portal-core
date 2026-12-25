@@ -71,7 +71,8 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - Layers: engine imports only zod; ui never imports Node or config-fs (ESLint fails).
 - No caching of config or resolved screens (owner's decision, ADR 0002).
 - Values from the browser are only accepted through `acceptValues` (`engine/src/values.ts`).
-- A field that affects an operation's result must `clear` that result in `on.change`.
+- A field that affects an operation's result must `clear` that result in `on.change`; other fields must not.
+- What hidden, disabled and computed inputs mean is decided only by `settle` (`engine/src/values.ts`).
 - Unknown ids in overrides fail on purpose; never silence them.
 - Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.
 - Paths via `path.join`, LF endings; the team develops on Windows too.

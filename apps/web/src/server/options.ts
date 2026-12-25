@@ -41,8 +41,8 @@ export const pageOptions = (screen: ResolvedScreen, input: Input, place: Place) 
     load(lookups(screen, input), input, place);
 
 /**
- * Options the server needs to check chosen values (`validate`) and to save their labels. When it
- * checks, a failed lookup fails the action: an unchecked value is never accepted.
+ * Options the server needs to check chosen values and to save their labels. For an action that
+ * validates, a failed lookup fails the action: an unchecked value is never accepted.
  */
 export async function chosenOptions(
     screen: ResolvedScreen,
@@ -50,7 +50,7 @@ export async function chosenOptions(
     place: Place,
     validate: boolean,
 ): Promise<Record<string, Option[]>> {
-    const fields = lookups(screen, input).filter((c) => isFilled(input[c.id]) && (validate || c.keepLabel));
+    const fields = lookups(screen, input).filter((c) => isFilled(input[c.id]));
     const loaded = await load(fields, input, place, validate);
     return Object.fromEntries(Object.entries(loaded).map(([id, { options }]) => [id, options]));
 }

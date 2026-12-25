@@ -11,7 +11,7 @@ Every component in a screen or override uses one of these types. `pnpm check:con
 | `id` | `string` | yes | Unique id in the screen. For inputs it is also the data key. |
 | `type` | `string` | yes | Component type from this catalogue. |
 | `label` | `string` |  | Visible label or title. |
-| `visible` | `rule` |  | Shown only when the rule is true. Default: shown. |
+| `visible` | `rule` |  | Shown only when the rule is true. A hidden input counts as empty. Default: shown. |
 | `width` | `"full" \| "half" \| "third" \| "quarter"` |  | Share of the row on wide screens. Phones always use the full row. |
 | `description` | `string` |  | Why it exists, for people and AI. Not shown to users. |
 
@@ -20,7 +20,7 @@ Every component in a screen or override uses one of these types. `pnpm check:con
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `required` | `rule` |  | Must be filled when the rule is true. `true` = always. |
-| `disabled` | `rule` |  | Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`. |
+| `disabled` | `rule` |  | When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`. |
 | `help` | `string` |  | Hint under the field. |
 | `placeholder` | `string` |  | Placeholder text. |
 | `default` | `expression` |  | Starting value when the instance has none. |
