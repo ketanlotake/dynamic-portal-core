@@ -118,7 +118,7 @@ export const backend = {
     saveInstance: ({ id, version }: Instance, work: Work) =>
         call(InstanceSchema, 'PUT', `/instances/${q(id)}`, { ...work, version }),
     /** Runs a named operation (e.g. illustration.calculate); returns its results. */
-    operation: (name: string, body: { tenant: string; product: string; data: Data }) =>
+    operation: (name: string, body: { tenant: string; product: string; data: Data; key?: string }) =>
         call(OperationAnswer, 'POST', `/operations/${q(name)}`, body),
     lookup: (name: string, params: Record<string, string>) =>
         call(LookupAnswerSchema, 'GET', `/lookups/${q(name)}?${new URLSearchParams(params)}`),

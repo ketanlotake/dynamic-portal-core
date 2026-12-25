@@ -45,12 +45,16 @@ export type RenderProps = {
 
 export const str = (v: unknown) => (typeof v === 'string' ? v : undefined);
 
+const labelOf = (options: Option[], value: unknown) => options.find((o) => o.value === value)?.label ?? null;
+
 /** Connects an input to the form: its current value, and `change`, which also runs its effects. */
 function useField(node: TreeNode) {
-    const { control, changed } = useScreen();
+    const { control, changed, setValue } = useScreen();
     const { field } = useController({ name: node.id, control });
-    const change = (value: unknown) => {
+    const change = (value: unknown, options?: Option[]) => {
         field.onChange(value);
+        // Before the effects, which may read the label of the new choice.
+        if (node.keepLabel && options) setValue(`${node.id}Label`, labelOf(options, value));
         changed(node);
     };
     return { field, change };
@@ -113,7 +117,7 @@ function useChoices({ node, values, readOnly, disabled, help }: RenderProps, val
 /** For `keepLabel`: keeps "<id>Label" in step with the value, also for defaults and saved values. */
 function useKeptLabel(node: TreeNode, options: Option[], values: Values) {
     const { setValue } = useScreen();
-    const label = options.find((o) => o.value === values[node.id])?.label ?? null;
+    const label = labelOf(options, values[node.id]);
     const kept = values[`${node.id}Label`];
     const stale = !!node.keepLabel && options.length > 0 && kept !== label;
     useEffect(() => {
@@ -168,7 +172,7 @@ export function SelectField(props: RenderProps) {
             {...field}
             select
             value={isChoice(options, field.value) ? field.value : ''}
-            onChange={(e) => change(e.target.value)}
+            onChange={(e) => change(e.target.value, options)}
             label={node.label}
             required={required}
             disabled={disabled || loading}
@@ -201,7 +205,7 @@ export function RadioField(props: RenderProps) {
                 row
                 name={field.name}
                 value={field.value ?? ''}
-                onChange={(e) => change(e.target.value)}
+                onChange={(e) => change(e.target.value, options)}
             >
                 {options.map((o) => (
                     <FormControlLabel key={o.value} value={o.value} control={<Radio />} label={o.label} />

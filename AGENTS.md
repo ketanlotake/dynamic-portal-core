@@ -84,6 +84,9 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - Operation and lookup names must exist in `backend/`, and the fields that rules, texts and `clear` name must be an input
   of a screen the same tenant and product have, or a result named in `backend/` (`check:config` fails). So add the backend
   bean and its screen in the same pull request, and after a `remove` also patch what names the field, on every screen.
+- An input id used on several screens is the same saved field, so it keeps the same kind of value (text, number, date,
+  yes/no) for a tenant and product (`check:config` fails).
+- An operation that must happen only once returns the same answer for the same `key` (`OperationRequest`).
 - Unknown ids and properties in overrides fail on purpose; never silence them.
 - A rule on a field needs a test: `{ "var": "x", "eq": true }`, not `{ "var": "x" }`.
 - Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.

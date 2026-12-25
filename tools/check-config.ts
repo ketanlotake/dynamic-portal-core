@@ -285,6 +285,8 @@ const backendNames = new Set([...java.matchAll(/"([A-Za-z][\w-]*)"/g)].map((m) =
 /** What a screen has and names, once for all views built from the same files. */
 type Names = {
     fields: Set<string>;
+    /** Kind of value each input keeps, a kept label included. */
+    kinds: [id: string, kind: string][];
     /** Fields that a rule, expression, text or `clear` names. */
     named: { id: string; place: Place; verb: string }[];
 };
@@ -340,8 +342,8 @@ const neverIs = (id: string, to: unknown) =>
 
 /** Notes the fields a screen has and names, and checks its context rules. */
 function checkNames(screen: ResolvedScreen, view: View) {
-    const { fields, named }: Names = { fields: new Set(), named: [] };
-    namesIn.set(filesOf(view), { fields, named });
+    const { fields, kinds, named }: Names = { fields: new Set(), kinds: [], named: [] };
+    namesIn.set(filesOf(view), { fields, kinds, named });
     const note = (path: string, verb: string, place: Place) =>
         named.push({ id: path.split('.')[0]!, place, verb });
     const visit = (value: unknown, place: Place) => {
@@ -355,6 +357,8 @@ function checkNames(screen: ResolvedScreen, view: View) {
             for (const id of 'clear' in effect ? effect.clear : [])
                 note(id, 'clears', { component: c.id, property: 'on' });
         if (isInput(c)) fields.add(c.id);
+        if (isInput(c)) kinds.push([c.id, valueKind[c.type] ?? 'text']);
+        if (c.keepLabel) kinds.push([`${c.id}Label`, 'kept label']);
         if (c.options)
             choices.set(c.id, new Set([...(choices.get(c.id) ?? []), ...c.options.map((o) => o.value)]));
         if (c.keepLabel) fields.add(`${c.id}Label`);
@@ -570,6 +574,34 @@ async function checkUnusedOverrides() {
         }
 }
 
+/** What an input's value is; the types left out keep a text. */
+const valueKind: Record<string, string> = {
+    number: 'number',
+    date: 'date',
+    checkbox: 'yes/no',
+    switch: 'yes/no',
+};
+
+/**
+ * Work is saved by field id, so an id that several screens of one tenant and product use must keep the
+ * same kind of value on each of them.
+ */
+function checkReuse(views: readonly View[]) {
+    const first = new Map<string, { kind: string; screen: string }>();
+    for (const view of views)
+        for (const [id, kind] of namesIn.get(filesOf(view))!.kinds) {
+            const other = first.get(id);
+            if (!other) first.set(id, { kind, screen: view.screen });
+            else if (other.kind !== kind)
+                report(
+                    view,
+                    { component: id },
+                    `keeps a ${kind}, but "${id}" on screen "${other.screen}" is a ${other.kind}; use another id`,
+                    true,
+                );
+        }
+}
+
 /** Every field a screen names is an input this tenant and product have, or a result of the backend. */
 function checkFieldsNamed() {
     // A screen that failed above has not shown its fields, and a component of an unknown type is no input.
@@ -588,6 +620,7 @@ function checkFieldsNamed() {
             }
     };
     for (const views of together) check(views, fieldsOf(views));
+    for (const views of together) checkReuse(views);
     check(notSold, anywhere);
     for (const { id, to, view, place } of compared)
         if (!choices.get(id)!.has(to)) report(view, place, neverIs(id, to));
