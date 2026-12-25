@@ -1,5 +1,5 @@
 {
-  "name": "@portal/config-fs",
+  "name": "@portal/config-reader",
   "private": true,
   "type": "module",
   "description": "ConfigSource that reads the config/ folder (Node only). Used by the portal server and the tools.",

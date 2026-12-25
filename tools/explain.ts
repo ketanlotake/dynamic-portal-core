@@ -31,8 +31,8 @@ import {
     type Rule,
     type TreeNode,
 } from '@portal/engine';
-import { args, fail, flag, source, text } from './lib.ts';
-import { traceScreen, winner, type Origins, type Trace } from './trace.ts';
+import { args, fail, flag, source, text } from './tool-helpers.ts';
+import { traceScreen, winner, type Origins, type Trace } from './trace-screen.ts';
 
 const usage = 'Usage: pnpm explain <tenant> [product|-] [screen] [component] [--data field=value,…] [--json]';
 const { positionals, values: options } = args(usage, { data: text, json: flag });

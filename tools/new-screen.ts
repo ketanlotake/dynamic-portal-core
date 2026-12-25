@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { ScreenSchema } from '@portal/engine';
-import { args, configRoot, fail, isId, source, writeConfig, writeFormatted, text } from './lib.ts';
+import { args, configRoot, fail, isId, source, writeConfig, writeFormatted, text } from './tool-helpers.ts';
 
 const usage = 'Usage: pnpm new:screen <id-in-kebab-case> "<Title>" [--from <screen>] [--menu "Label"]';
 const { positionals, values: options } = args(usage, { from: text, menu: text });

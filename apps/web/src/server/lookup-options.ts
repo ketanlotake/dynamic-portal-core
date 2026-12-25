@@ -10,7 +10,7 @@ import {
     type Saved,
     type TreeNode,
 } from '@portal/engine';
-import { backend } from './backend.ts';
+import { backend } from './backend-client.ts';
 
 type Place = { tenant: string; product: string };
 /** Lookups already asked for by this request, so one with the same parameters is not asked twice. */

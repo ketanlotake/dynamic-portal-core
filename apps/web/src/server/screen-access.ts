@@ -1,6 +1,6 @@
 import 'server-only';
 import path from 'node:path';
-import { fileConfigSource } from '@portal/config-fs';
+import { fileConfigSource } from '@portal/config-reader';
 import { openWorkspace, resolveScreen, today, type ResolvedScreen, type Workspace } from '@portal/engine';
 
 /** Configuration, read fresh on every request. PORTAL_CONFIG_DIR overrides the default <repo>/config. */

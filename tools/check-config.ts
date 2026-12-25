@@ -38,8 +38,8 @@ import {
     type Tenant,
     type TreeNode,
 } from '@portal/engine';
-import { readOnce, repo, source as files } from './lib.ts';
-import { traceScreen, winner, type Trace } from './trace.ts';
+import { readOnce, repo, source as files } from './tool-helpers.ts';
+import { traceScreen, winner, type Trace } from './trace-screen.ts';
 
 const source = readOnce(files);
 
@@ -221,7 +221,7 @@ async function checkScreenFiles() {
     }
 }
 
-/** Every file in config/ has a name and a folder that the portal reads (see config-fs). */
+/** Every file in config/ has a name and a folder that the portal reads (see config-reader). */
 async function checkFiles() {
     const id = '[a-z][a-z0-9-]*';
     const known = new RegExp(
@@ -628,7 +628,7 @@ function checkFieldsNamed() {
 
 /** Business names belong in config/, never in code: a tenant or product id in source is a bug. */
 async function checkCode() {
-    const codeDirs = ['packages/engine/src', 'packages/ui/src', 'packages/config-fs/src', 'apps/web/src'];
+    const codeDirs = ['packages/engine/src', 'packages/ui/src', 'packages/config-reader/src', 'apps/web/src'];
     const names = [...tenantIds, ...productIds].filter((n) => n.length > 2);
     for (const dir of codeDirs)
         for (const { file, text } of await sourceFiles(dir, /\.(ts|tsx)$/))

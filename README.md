@@ -48,7 +48,7 @@ config/                         business configuration (JSON) — most changes h
 packages/
   engine/       pure TS: schema, rules, expressions, overrides, resolution, validation (no UI, no Node)
   ui/           React: component registry, generic screen renderer, shell, theme
-  config-fs/    reads config/ from disk (Node)
+  config-reader/    reads config/ from disk (Node)
 apps/web/       Next.js host: two pages (tenant home, screen), action / call / lookup endpoints, backend client
 backend/        Spring Boot: instances, operations, lookups
 tools/          check-config, explain, generate, generators

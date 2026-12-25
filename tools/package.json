@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Repository tools: check-config, explain (both use trace: which file a part comes from), generate, new-screen, new-tenant, new-product.",
   "dependencies": {
-    "@portal/config-fs": "workspace:*",
+    "@portal/config-reader": "workspace:*",
     "@portal/engine": "workspace:*",
     "zod": "^4.1.0"
   }

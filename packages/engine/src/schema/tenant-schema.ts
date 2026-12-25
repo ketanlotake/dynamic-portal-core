@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Id, RuleSchema } from './rules.ts';
+import { Id, RuleSchema } from './rule-schema.ts';
 
 const Colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour is #rrggbb');
 

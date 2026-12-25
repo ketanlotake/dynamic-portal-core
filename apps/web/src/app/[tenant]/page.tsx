@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { contextOf, forBrowser, progressOf } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
-import { config, openScreen, portalName } from '@/server/access.ts';
+import { config, openScreen, portalName } from '@/server/screen-access.ts';
 
 type Props = { params: Promise<{ tenant: string }> };
 

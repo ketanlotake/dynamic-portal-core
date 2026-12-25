@@ -27,7 +27,7 @@ import {
     VerifiedUserOutlined,
 } from '@mui/icons-material';
 import { fieldsRead, textField, type ComponentType, type TreeNode, type Values } from '@portal/engine';
-import { InputField, RadioField, SelectField, ToggleField, str, type RenderProps } from './inputs.tsx';
+import { InputField, RadioField, SelectField, ToggleField, str, type RenderProps } from './InputFields.tsx';
 
 type Renderer = (props: RenderProps) => ReactNode;
 

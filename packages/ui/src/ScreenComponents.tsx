@@ -3,9 +3,9 @@ import { memo, use, useEffect, useMemo } from 'react';
 import { useFormState, useWatch } from 'react-hook-form';
 import { Alert, Grid } from '@mui/material';
 import { evaluate, fieldsRead, isComponentType, isInput, settle, type TreeNode } from '@portal/engine';
-import { CallingContext, HiddenContext, useScreen, useValues } from './context.tsx';
-import { str } from './inputs.tsx';
-import { gridSize, registry } from './registry.tsx';
+import { CallingContext, HiddenContext, useScreen, useValues } from './ScreenContext.tsx';
+import { str } from './InputFields.tsx';
+import { gridSize, registry } from './componentRegistry.tsx';
 
 /** Draws the components with these ids, in order; each one draws its own children the same way. */
 export function Nodes({ ids }: { ids: readonly string[] }) {

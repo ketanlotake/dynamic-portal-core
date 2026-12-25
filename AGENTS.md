@@ -75,7 +75,7 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 ## Rules (enforced where possible)
 
 - No tenant or product names in code (`check:config` fails).
-- Layers: engine imports only zod; ui never imports Node or config-fs (ESLint fails).
+- Layers: engine imports only zod; ui never imports Node or config-reader (ESLint fails).
 - The portal calls the backend only through `apps/web/src/server/backend.ts`, the browser calls the portal only through
   `packages/ui/src/request.ts`; both have a time limit. Never hide an error of a file or a call.
 - No caching of config or resolved screens (owner's decision, ADR 0002).

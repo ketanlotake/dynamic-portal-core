@@ -1,7 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import type { ResolvedScreen } from '@portal/engine';
-import { backend, type Instance, type Work } from './backend.ts';
+import { backend, type Instance, type Work } from './backend-client.ts';
 
 /**
  * The work in progress of this browser, one per tenant and product. Its data is in the backend; the

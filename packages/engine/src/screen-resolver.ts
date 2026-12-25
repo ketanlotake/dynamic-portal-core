@@ -1,7 +1,7 @@
-import { applyOverride, expandSections, sectionsUsed } from './override.ts';
-import { evaluate, type Input } from './rules.ts';
-import type { Action, Component } from './schema/screen.ts';
-import type { Brand, MenuEntry, Offering, Product, Tenant } from './schema/tenant.ts';
+import { applyOverride, expandSections, sectionsUsed } from './screen-overrides.ts';
+import { evaluate, type Input } from './rule-evaluator.ts';
+import type { Action, Component } from './schema/screen-schema.ts';
+import type { Brand, MenuEntry, Offering, Product, Tenant } from './schema/tenant-schema.ts';
 import {
     contextOf,
     inherit,
@@ -10,9 +10,9 @@ import {
     overrideScopes,
     type OfferedProduct,
     type Scope,
-} from './scope.ts';
-import type { ConfigSource } from './source.ts';
-import { buildTree, type ResolvedScreen } from './tree.ts';
+} from './tenant-scope.ts';
+import type { ConfigSource } from './config-source.ts';
+import { buildTree, type ResolvedScreen } from './component-tree.ts';
 
 export type Workspace = Readonly<{
     scope: Scope;

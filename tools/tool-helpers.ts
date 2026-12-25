@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
-import { fileConfigSource } from '@portal/config-fs';
+import { fileConfigSource } from '@portal/config-reader';
 import { Id, type ConfigSource, type Screen } from '@portal/engine';
 import prettier from 'prettier';
 import { z } from 'zod';

@@ -9,11 +9,11 @@ import {
     walk,
     type CallAnswer,
 } from '@portal/engine';
-import { openScreen } from '@/server/access.ts';
-import { backend } from '@/server/backend.ts';
-import { currentInstance, instanceFor, redirectFor } from '@/server/current.ts';
-import { acceptWithOptions } from '@/server/options.ts';
-import { fail, guarded, returnedValues, type Params } from '@/server/http.ts';
+import { openScreen } from '@/server/screen-access.ts';
+import { backend } from '@/server/backend-client.ts';
+import { currentInstance, instanceFor, redirectFor } from '@/server/current-work.ts';
+import { acceptWithOptions } from '@/server/lookup-options.ts';
+import { fail, guarded, returnedValues, type Params } from '@/server/api-responses.ts';
 
 /**
  * Runs a backend operation for a component's `{ "call": … }` change effect and returns values for

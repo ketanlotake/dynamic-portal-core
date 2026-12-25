@@ -46,13 +46,13 @@ export default tseslint.config(
         ),
     },
     {
-        files: ['packages/config-fs/**'],
-        rules: restrict([...ui, '@portal/ui'], 'config-fs reads files only.'),
+        files: ['packages/config-reader/**'],
+        rules: restrict([...ui, '@portal/ui'], 'config-reader reads files only.'),
     },
     {
         files: ['packages/ui/**'],
         rules: restrict(
-            ['node:*', '@portal/config-fs', 'server-only'],
+            ['node:*', '@portal/config-reader', 'server-only'],
             'ui runs in the browser: no Node APIs or config reading.',
         ),
     },
@@ -66,7 +66,7 @@ export default tseslint.config(
     },
     {
         files: ['packages/**', 'apps/web/**'],
-        ignores: ['packages/ui/src/request.ts', 'apps/web/src/server/backend.ts'],
+        ignores: ['packages/ui/src/portalClient.ts', 'apps/web/src/server/backend-client.ts'],
         rules: {
             // no-restricted-imports does not see import('…').
             'no-restricted-syntax': [
@@ -78,7 +78,7 @@ export default tseslint.config(
             ],
             'no-restricted-globals': [
                 'error',
-                { name: 'fetch', message: 'Use request.ts (browser) or backend.ts (server).' },
+                { name: 'fetch', message: 'Use portalClient.ts (browser) or backend-client.ts (server).' },
             ],
         },
     },

@@ -7,16 +7,16 @@ Browser ──► apps/web (Next.js, BFF) ──► backend (Spring Boot)
               │   uses
               ├── packages/ui        React rendering (browser)
               ├── packages/engine    pure rules / merge / validation (browser + server + tools)
-              └── packages/config-fs reads config/ (server + tools)
+              └── packages/config-reader reads config/ (server + tools)
 ```
 
-| Layer     | May import         | Enforced by                        |
-| --------- | ------------------ | ---------------------------------- |
-| engine    | zod only           | ESLint `no-restricted-imports`     |
-| config-fs | engine, Node       | ESLint                             |
-| ui        | engine, React, MUI | ESLint                             |
-| apps/web  | everything above   | —                                  |
-| config/   | nothing (data)     | `pnpm check:config` + JSON Schemas |
+| Layer         | May import         | Enforced by                        |
+| ------------- | ------------------ | ---------------------------------- |
+| engine        | zod only           | ESLint `no-restricted-imports`     |
+| config-reader | engine, Node       | ESLint                             |
+| ui            | engine, React, MUI | ESLint                             |
+| apps/web      | everything above   | —                                  |
+| config/       | nothing (data)     | `pnpm check:config` + JSON Schemas |
 
 Tenant and product names may only appear in `config/`. `pnpm check:config` fails if code mentions one.
 

@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 
 /** Sample reference data. Real lookups would read a database or master-data service. */
 @Configuration
-class SampleLookups {
+class ReferenceDataLookups {
     @Bean("occupations")
     Lookup occupations() {
         return params -> List.of(

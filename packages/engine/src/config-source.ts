@@ -1,8 +1,8 @@
-import type { Component, Flow, Override, Screen } from './schema/screen.ts';
-import type { MenuEntry, Offering, Product, Tenant } from './schema/tenant.ts';
+import type { Component, Flow, Override, Screen } from './schema/screen-schema.ts';
+import type { MenuEntry, Offering, Product, Tenant } from './schema/tenant-schema.ts';
 
 /**
- * Where configuration comes from. Today: JSON files (packages/config-fs).
+ * Where configuration comes from. Today: JSON files (packages/config-reader).
  * Tomorrow: a database or config service implementing the same reads; nothing else changes.
  * Implementations read fresh data on every call (no caching, by design). Requests use the
  * single-item reads, so one request reads only the files it needs, each once; the list reads are

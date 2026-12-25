@@ -1,7 +1,7 @@
-import { catalogue, isComponentType, type InputType } from './catalogue.ts';
-import { evaluate, isDate, isFilled, toNumber, type Input } from './rules.ts';
-import type { ComponentProps, Option, Screen } from './schema/screen.ts';
-import { walk, type Tree, type TreeNode } from './tree.ts';
+import { catalogue, isComponentType, type InputType } from './component-catalogue.ts';
+import { evaluate, isDate, isFilled, toNumber, type Input } from './rule-evaluator.ts';
+import type { ComponentProps, Option, Screen } from './schema/screen-schema.ts';
+import { walk, type Tree, type TreeNode } from './component-tree.ts';
 
 /** Returns the error message, or undefined when the value is fine. */
 type Check = (value: unknown, c: ComponentProps) => string | undefined;

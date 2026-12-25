@@ -25,8 +25,8 @@ import {
     type TreeNode,
     type Values,
 } from '@portal/engine';
-import { useScreen } from './context.tsx';
-import { request, requestTimeout } from './request.ts';
+import { useScreen } from './ScreenContext.tsx';
+import { request, requestTimeout } from './portalClient.ts';
 
 /** What every renderer receives. Rules are already evaluated by Node.tsx. */
 export type RenderProps = {

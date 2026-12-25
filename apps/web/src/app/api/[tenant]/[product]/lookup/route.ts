@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { LookupAnswer } from '@portal/engine';
-import { openScreen } from '@/server/access.ts';
-import { backend } from '@/server/backend.ts';
-import { fail, guarded, type Params } from '@/server/http.ts';
+import { openScreen } from '@/server/screen-access.ts';
+import { backend } from '@/server/backend-client.ts';
+import { fail, guarded, type Params } from '@/server/api-responses.ts';
 
 /**
  * Options for a component's `optionsFrom`. Only lookups the resolved screen declares are served;

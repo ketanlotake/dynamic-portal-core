@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Values } from './rules.ts';
-import type { Option } from './schema/screen.ts';
+import type { Values } from './rule-evaluator.ts';
+import type { Option } from './schema/screen-schema.ts';
 
 /**
  * What the browser and the portal server send each other (/api/<tenant>/<product>/…). The server

@@ -4,7 +4,7 @@
  * tenants that sell it and put product-specific screen parts in config/screens/<screen>/overrides/<id>.json.
  */
 import { ProductSchema } from '@portal/engine';
-import { args, fail, isId, screensAt, source, writeConfig, text } from './lib.ts';
+import { args, fail, isId, screensAt, source, writeConfig, text } from './tool-helpers.ts';
 
 const usage = 'Usage: pnpm new:product <id> "<Name>" [--home screen]';
 const { positionals, values: options } = args(usage, { home: text });

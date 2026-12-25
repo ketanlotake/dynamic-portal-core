@@ -28,8 +28,8 @@ import {
     type TreeNode,
     type Values,
 } from '@portal/engine';
-import type { LoadedOptions } from './context.tsx';
-import { actionTimeout, request, requestTimeout } from './request.ts';
+import type { LoadedOptions } from './ScreenContext.tsx';
+import { actionTimeout, request, requestTimeout } from './portalClient.ts';
 
 type CallEffect = Extract<Effect, { call: string }>;
 

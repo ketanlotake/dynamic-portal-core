@@ -1,5 +1,5 @@
-import type { Values } from './rules.ts';
-import type { Brand, Offering, Product, Tenant } from './schema/tenant.ts';
+import type { Values } from './rule-evaluator.ts';
+import type { Brand, Offering, Product, Tenant } from './schema/tenant-schema.ts';
 
 /**
  * Where the user is. `tenants` is the root-first chain, e.g. ['parent', 'parent-01'].

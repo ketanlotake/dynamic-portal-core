@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { startTransition, type ReactNode } from 'react';
 import { AppBar, Box, Button, Chip, Container, Toolbar, Typography } from '@mui/material';
 import type { Brand, MenuItem, Product } from '@portal/engine';
-import { ThemeRoot } from './ThemeRoot.tsx';
+import { ThemeRoot } from './TenantThemeProvider.tsx';
 
 /**
  * Page frame: tenant brand, menu (config/menu.json) and the selected product only.

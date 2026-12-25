@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { config } from '@/server/access.ts';
+import { config } from '@/server/screen-access.ts';
 
 export const dynamic = 'force-dynamic';
 

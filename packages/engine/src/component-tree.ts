@@ -1,5 +1,5 @@
-import type { Values } from './rules.ts';
-import type { Action, Component, ComponentProps, Screen } from './schema/screen.ts';
+import type { Values } from './rule-evaluator.ts';
+import type { Action, Component, ComponentProps, Screen } from './schema/screen-schema.ts';
 
 /**
  * A screen's components as a tree of ids plus one map from id to component:

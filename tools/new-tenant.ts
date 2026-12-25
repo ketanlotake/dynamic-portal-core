@@ -5,7 +5,7 @@
  * its home is the tenant-level screen, and --home is only needed when there are several.
  */
 import { OfferingSchema, TenantSchema } from '@portal/engine';
-import { args, fail, isId, screensAt, source, writeConfig, text } from './lib.ts';
+import { args, fail, isId, screensAt, source, writeConfig, text } from './tool-helpers.ts';
 
 const usage =
     'Usage: pnpm new:tenant <id> "<Name>" [--parent p] [--products a,b] [--home screen] [--primary #rrggbb]';

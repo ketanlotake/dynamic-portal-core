@@ -26,7 +26,7 @@ import {
     type ComponentType,
     type PropSpec,
 } from '@portal/engine';
-import { repo } from './lib.ts';
+import { repo } from './tool-helpers.ts';
 
 type Json = Record<string, unknown>;
 

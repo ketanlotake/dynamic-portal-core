@@ -1,9 +1,9 @@
-import type { InputType } from './catalogue.ts';
-import { compute } from './expressions.ts';
-import { filledByEffects, isChoice, isInput, isToggle, visibleInputs } from './fields.ts';
-import { evaluate, fieldsRead, isFilled, toNumber, type Input, type Values } from './rules.ts';
-import type { Option } from './schema/screen.ts';
-import { walk, type BrowserScreen, type Tree, type TreeNode } from './tree.ts';
+import type { InputType } from './component-catalogue.ts';
+import { compute } from './expression-evaluator.ts';
+import { filledByEffects, isChoice, isInput, isToggle, visibleInputs } from './input-validation.ts';
+import { evaluate, fieldsRead, isFilled, toNumber, type Input, type Values } from './rule-evaluator.ts';
+import type { Option } from './schema/screen-schema.ts';
+import { walk, type BrowserScreen, type Tree, type TreeNode } from './component-tree.ts';
 
 /**
  * Who owns which value. Browser and server use these same functions.

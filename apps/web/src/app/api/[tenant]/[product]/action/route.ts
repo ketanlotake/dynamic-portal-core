@@ -19,8 +19,8 @@ import {
     type ActionAnswer,
     type ShownWork,
 } from '@portal/engine';
-import { openScreen } from '@/server/access.ts';
-import { backend } from '@/server/backend.ts';
+import { openScreen } from '@/server/screen-access.ts';
+import { backend } from '@/server/backend-client.ts';
 import {
     currentInstance,
     instanceFor,
@@ -28,9 +28,9 @@ import {
     pathTo,
     redirectFor,
     setCurrentInstance,
-} from '@/server/current.ts';
-import { fail, guarded, refuse, returnedValues, type Params } from '@/server/http.ts';
-import { acceptWithOptions, chosenOptions, type Asked } from '@/server/options.ts';
+} from '@/server/current-work.ts';
+import { fail, guarded, refuse, returnedValues, type Params } from '@/server/api-responses.ts';
+import { acceptWithOptions, chosenOptions, type Asked } from '@/server/lookup-options.ts';
 
 /**
  * The one endpoint every screen action posts to. The server repeats every check the browser did:

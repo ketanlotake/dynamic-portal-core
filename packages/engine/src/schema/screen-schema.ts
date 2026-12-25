@@ -6,8 +6,8 @@ import {
     optionProps,
     type PropSpec,
     type PropType,
-} from '../catalogue.ts';
-import { ExprSchema, Id, Regex, RuleSchema, type Expr, type Rule } from './rules.ts';
+} from '../component-catalogue.ts';
+import { ExprSchema, Id, Regex, RuleSchema, type Expr, type Rule } from './rule-schema.ts';
 
 /** A shared schema with its own description. `describe` alone would copy the id of its definition. */
 const described = (schema: z.ZodType<Rule>, text: string) => schema.optional().describe(text);

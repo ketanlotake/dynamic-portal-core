@@ -1,5 +1,5 @@
-import { ActionSchema, type Component, type Override } from './schema/screen.ts';
-import { addNode, patchNode, removeNode, type ResolvedScreen } from './tree.ts';
+import { ActionSchema, type Component, type Override } from './schema/screen-schema.ts';
+import { addNode, patchNode, removeNode, type ResolvedScreen } from './component-tree.ts';
 
 /**
  * Applies one override and returns the changed screen; the tree is changed in place, so pass a tree

@@ -1,7 +1,7 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
 import { splitReturned, type Failure, type ResolvedScreen, type Values } from '@portal/engine';
-import { BackendError } from './backend.ts';
+import { BackendError } from './backend-client.ts';
 
 export type Params = { params: Promise<{ tenant: string; product: string }> };
 

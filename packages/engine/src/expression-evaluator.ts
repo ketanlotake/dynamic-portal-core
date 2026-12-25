@@ -1,6 +1,6 @@
-import { evaluate, isDate, read, toNumber, type Input } from './rules.ts';
-import type { Expr } from './schema/rules.ts';
-import type { ComponentProps } from './schema/screen.ts';
+import { evaluate, isDate, read, toNumber, type Input } from './rule-evaluator.ts';
+import type { Expr } from './schema/rule-schema.ts';
+import type { ComponentProps } from './schema/screen-schema.ts';
 
 const arithmetic = {
     add: (a: number, b: number) => a + b,

@@ -1,9 +1,9 @@
 import { notFound, redirect } from 'next/navigation';
 import { contextOf, forBrowser, menuFor, progressOf, savedFor, settle, startValues } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
-import { config, openScreen, portalName } from '@/server/access.ts';
-import { currentInstance, instanceFor, leaveCurrentInstance, redirectFor } from '@/server/current.ts';
-import { pageOptions } from '@/server/options.ts';
+import { config, openScreen, portalName } from '@/server/screen-access.ts';
+import { currentInstance, instanceFor, leaveCurrentInstance, redirectFor } from '@/server/current-work.ts';
+import { pageOptions } from '@/server/lookup-options.ts';
 
 type Props = {
     params: Promise<{ tenant: string; product: string; screen?: string[] }>;

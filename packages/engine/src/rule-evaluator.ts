@@ -1,4 +1,4 @@
-import type { Rule } from './schema/rules.ts';
+import type { Rule } from './schema/rule-schema.ts';
 
 /** Field id → value. The fields come from config, so their types are only known at run time. */
 export type Values = Record<string, unknown>;
