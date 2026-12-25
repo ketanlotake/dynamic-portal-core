@@ -6,7 +6,8 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 
 ## Learn the app (in this order)
 
-1. `README.md`, then `docs/architecture.md` (request flow, config model, backend).
+1. `README.md`, then `docs/architecture.md` (request flow, config model, backend). Business flows, rules, scenarios
+   and what each screen does: `docs/README.md`.
 2. `docs/catalogue.md` — every component type and property you may use (generated, authoritative).
 3. `config/` — `menu.json`, `products/`, `tenants/`, `offerings/`, `screens/<id>/screen.json` and `overrides/`.
 4. `pnpm explain <tenant> <product>` — screens, overrides applied and where each action goes.
@@ -92,6 +93,8 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.
 - Paths via `path.join`, LF endings; the team develops on Windows too.
 - An improvement that adds more complexity than benefit is not made; write the reason in `docs/adr/0004-left-out.md`.
+- Documents change with the behaviour (`docs/4-technical/engineering-governance.md`, Documents). `docs/1-…` to `docs/3-…`
+  never name a screen, product or tenant; `docs/5-system-output` does.
 - No tests are added at this stage (owner's decision).
 
 ## Before you finish

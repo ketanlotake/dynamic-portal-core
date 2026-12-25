@@ -53,7 +53,7 @@ apps/web/       Next.js host: two pages (tenant home, screen), action / call / l
 backend/        Spring Boot: instances, operations, lookups
 tools/          check-config, explain, generate, generators
 schema/, docs/catalogue.md     generated
-docs/           architecture, decisions (ADRs)
+docs/           business, functional, technical and output documents (start at docs/README.md)
 ```
 
 ## Screens built
@@ -75,5 +75,6 @@ Tenant examples: beta asks for an agent code; gamma has no gender question and a
 delta sells 10/20-year life terms only; branch delta-20 has no dental; delta-12 has its own colour;
 delta-31 sells life only.
 
-See [docs/architecture.md](docs/architecture.md) for the request flow and design, and
+See [docs/README.md](docs/README.md) for all documents, from business scenarios to each screen,
+[docs/architecture.md](docs/architecture.md) for the request flow and design, and
 [CONTRIBUTING.md](CONTRIBUTING.md) for how teams work in this repository.
