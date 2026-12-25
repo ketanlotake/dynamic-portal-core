@@ -68,6 +68,14 @@ export default tseslint.config(
         files: ['packages/**', 'apps/web/**'],
         ignores: ['packages/ui/src/request.ts', 'apps/web/src/server/backend.ts'],
         rules: {
+            // no-restricted-imports does not see import('…').
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: 'ImportExpression',
+                    message: 'Import at the top of the file, where layers are checked.',
+                },
+            ],
             'no-restricted-globals': [
                 'error',
                 { name: 'fetch', message: 'Use request.ts (browser) or backend.ts (server).' },

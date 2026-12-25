@@ -44,7 +44,8 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    component tree through the registry; `ui/useScreenForm.ts` runs the form (steps 6 and 8). Rules (`visible`,
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
-   through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called. `sends`
+   through `POST /api/<t>/<p>/call`. Only operations the resolved screen declares can be called, and only
+   while the server too finds the component in use and the effect's `when` true (else 409). `sends`
    names the inputs the operation gets (e.g. only the postcode). A new
    change replaces the effects still running for that component, and an answer never replaces a value
    that changed after it was asked for. An empty answer (unknown postcode) empties the fields it fills,
@@ -53,7 +54,7 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    come from the URL, never from the browser's parameters. A value that is no longer a choice is removed (a disabled field keeps it);
    choices that cannot be loaded show "Try again".
 8. **Action**: browser waits for running `call` effects, locks the form, validates, asks for confirmation if configured, posts to
-   `POST /api/<t>/<p>/action`. The server refuses (409) when the work was saved elsewhere since the screen
+   `POST /api/<t>/<p>/action`, once however often the button is clicked. The server refuses (409) when the work was saved elsewhere since the screen
    was opened (not on a screen without inputs that only leads on, such as home), then repeats everything: access → action visible/enabled →
    computed values → validation (chosen values against their lookups too) → backend operation → first
    matching `next` rule → save the visible values (hidden ones are dropped) and the results in one
@@ -89,7 +90,7 @@ Browser and server use the same functions for this (`engine/values.ts`).
 | results  | premium, illustration number                | the backend operation; saved apart from data, dropped when a changed field clears them |
 
 - What an input's state means is decided in one place, `settle`, for the browser and the server: hidden =
-  empty and not saved; disabled = keeps its saved or default value, unless an effect fills it (`set`, or
+  empty and not saved, also when computed, with its kept label; disabled = keeps its saved or default value, unless an effect fills it (`set`, or
   a `call` that names it in `fills`); computed = always calculated. A shown value is a saved value.
 - Values from the browser and from operations must have the input's real type; nothing is converted.
 - A field that changes the outcome of an operation must `clear` that result in its `on.change`. The

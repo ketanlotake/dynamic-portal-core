@@ -97,6 +97,8 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
     const calls = useRef(new Map<string, { controller: AbortController; done: Promise<boolean> }>());
     /** False once the user left, or clicked a link to leave: later answers are ignored. */
     const open = useRef(true);
+    /** True while `run` works. `busy` says the same, but only after the next draw. */
+    const acting = useRef(false);
     const focusOn = useRef<string>(undefined);
 
     const stopCalls = () => {
@@ -195,7 +197,11 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
                 screen: screen.id,
                 component: node.id,
                 operation: effect.call,
-                data: toSend(current(), effect.sends),
+                // With `sends`, also what the server needs to check that the effect applies.
+                data: toSend(
+                    current(),
+                    effect.sends && [...effect.sends, node.id, ...fieldsRead(effect.when)],
+                ),
             };
             const answer = await request<CallAnswer>(`${api}/call`, controller, requestTimeout, body);
             if (!isLatest(node, controller)) return true;
@@ -262,8 +268,15 @@ export function useScreenForm({ screen, api, base, context, work, options = noOp
         if (!entries.length && form.length) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    /** Validates first, then asks for confirmation (if configured), then runs. */
+    /** One action at a time, also for clicks so close together that the button is not disabled yet. */
     async function run(action: BrowserAction, confirmed = false) {
+        if (acting.current) return;
+        acting.current = true;
+        await perform(action, confirmed).finally(() => (acting.current = false));
+    }
+
+    /** Validates first, then asks for confirmation (if configured), then runs. */
+    async function perform(action: BrowserAction, confirmed: boolean) {
         open.current = true;
         setConfirming(undefined);
         clearShown([...screen.nodes.keys()]);

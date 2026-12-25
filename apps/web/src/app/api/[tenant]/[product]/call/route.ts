@@ -1,13 +1,24 @@
 import { NextResponse } from 'next/server';
-import { acceptValues, CallRequestSchema, contextOf, type CallAnswer } from '@portal/engine';
+import {
+    acceptValues,
+    CallRequestSchema,
+    contextOf,
+    evaluate,
+    fieldsRead,
+    visibleInputs,
+    walk,
+    type CallAnswer,
+} from '@portal/engine';
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
 import { currentInstance, instanceFor, redirectFor } from '@/server/current.ts';
+import { chosenOptions } from '@/server/options.ts';
 import { fail, guarded, returnedValues, type Params } from '@/server/http.ts';
 
 /**
  * Runs a backend operation for a component's `{ "call": … }` change effect and returns values for
- * the form. Nothing is saved. Only operations the resolved screen declares can be called.
+ * the form. Nothing is saved. Only operations the resolved screen declares can be called, and only when
+ * the component is in use and the effect's `when` is true for the values the server accepts.
  */
 export const POST = (request: Request, { params }: Params) =>
     guarded(async () => {
@@ -18,17 +29,34 @@ export const POST = (request: Request, { params }: Params) =>
         if (!opened) return fail(404, 'Screen not found');
 
         const component = opened.screen.nodes.get(body.data.component);
-        const effect = component?.on?.change?.find((e) => 'call' in e && e.call === body.data.operation);
-        if (!effect || !('call' in effect)) return fail(404, 'Operation not declared on this component');
+        const effects = (component?.on?.change ?? []).filter(
+            (e) => 'call' in e && e.call === body.data.operation,
+        );
+        if (!component || !effects.length) return fail(404, 'Operation not declared on this component');
 
         const instance = instanceFor(opened.screen, await currentInstance(tenant, product));
         if (redirectFor(opened.screen, instance) !== undefined)
             return fail(409, 'This screen is no longer open. Reload the page.');
         const context = contextOf(opened.workspace.scope);
         const saved = { data: instance?.data ?? {}, results: instance?.results ?? {} };
-        const accepted = acceptValues(opened.screen, body.data.data, saved, context);
+        let accepted = acceptValues(opened.screen, body.data.data, saved, context);
         if (accepted.wrongType.length) return fail(400, 'Invalid request');
+        const nodes = walk(opened.screen);
+        const reads = fieldsRead(
+            effects,
+            nodes.map((c) => [c.visible, c.disabled, c.value]),
+        );
+        if (nodes.some((c) => c.optionsFrom && reads.includes(`${c.id}Label`))) {
+            const input = { ...accepted.values, ...context };
+            const options = await chosenOptions(opened.screen, input, { tenant, product }, new Map(), false);
+            accepted = acceptValues(opened.screen, body.data.data, saved, context, options);
+        }
         const known = { ...accepted.values, ...context };
+        const usable =
+            visibleInputs(opened.screen, known).some((c) => c.id === component.id) &&
+            !evaluate(component.disabled, known);
+        const effect = effects.find((e) => usable && evaluate(e.when, known, true));
+        if (!effect || !('call' in effect)) return fail(409, 'Not available with the values entered');
         const { values } = await backend.operation(body.data.operation, {
             tenant,
             product,
