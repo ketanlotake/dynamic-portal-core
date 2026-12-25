@@ -5,37 +5,47 @@
  * its home is the tenant-level screen, and --home is only needed when there are several.
  */
 import { OfferingSchema, TenantSchema } from '@portal/engine';
-import { args, fail, isId, screensAt, source, writeConfig, text } from './lib.ts';
+import {
+    parseCommandArguments,
+    exitWithError,
+    isId,
+    listScreensAtLevel,
+    configSource,
+    writeConfigFile,
+    textOption,
+} from './tool-helpers.ts';
 
 const usage =
     'Usage: pnpm new:tenant <id> "<Name>" [--parent p] [--products a,b] [--home screen] [--primary #rrggbb]';
-const { positionals, values: options } = args(usage, {
-    parent: text,
-    products: text,
-    home: text,
-    primary: text,
+const { positionals, values: options } = parseCommandArguments(usage, {
+    parent: textOption,
+    products: textOption,
+    home: textOption,
+    primary: textOption,
 });
 const [id, name] = positionals;
-if (!id || !name || !isId(id)) fail(usage);
-const [tenants, products] = await Promise.all([source.tenants(), source.products()]);
-if (tenants.some((t) => t.id === id)) fail(`Tenant "${id}" already exists`);
-if (products.some((p) => p.id === id)) fail(`"${id}" is already a product`);
+if (!id || !name || !isId(id)) exitWithError(usage);
+const [tenants, products] = await Promise.all([configSource.listTenants(), configSource.listProducts()]);
+if (tenants.some((t) => t.id === id)) exitWithError(`Tenant "${id}" already exists`);
+if (products.some((p) => p.id === id)) exitWithError(`"${id}" is already a product`);
 const parent = options.parent ? tenants.find((t) => t.id === options.parent) : undefined;
-if (options.parent && !parent) fail(`Parent "${options.parent}" not found`);
+if (options.parent && !parent) exitWithError(`Parent "${options.parent}" not found`);
 const list = options.products?.split(',').filter(Boolean);
-for (const p of list ?? []) if (!products.some((x) => x.id === p)) fail(`Product "${p}" not found`);
-if (!parent && !list?.length) fail('A main tenant needs --products');
+for (const p of list ?? []) if (!products.some((x) => x.id === p)) exitWithError(`Product "${p}" not found`);
+if (!parent && !list?.length) exitWithError('A main tenant needs --products');
 
-const homes = await screensAt('tenant');
+const homes = await listScreensAtLevel('tenant');
 if (options.home && !homes.includes(options.home))
-    fail(`--home must be a tenant-level screen: ${homes.join(', ')}`);
+    exitWithError(`--home must be a tenant-level screen: ${homes.join(', ')}`);
 if (!parent && !options.home && homes.length !== 1)
-    fail(`Choose the first screen with --home: ${homes.join(', ') || '(no tenant-level screen exists yet)'}`);
+    exitWithError(
+        `Choose the first screen with --home: ${homes.join(', ') || '(no tenant-level screen exists yet)'}`,
+    );
 const home = options.home ?? (parent ? undefined : homes[0]);
 
 const folder = parent ? [parent.parent ?? parent.id] : [];
 const created = [
-    await writeConfig(['tenants', ...folder, `${id}.json`], TenantSchema, {
+    await writeConfigFile(['tenants', ...folder, `${id}.json`], TenantSchema, {
         id,
         ...(parent && { parent: parent.id }),
         brand: { name, ...(options.primary && { primary: options.primary }) },
@@ -44,7 +54,7 @@ const created = [
 ];
 if (list?.length)
     created.push(
-        await writeConfig(['offerings', `${id}.json`], OfferingSchema, {
+        await writeConfigFile(['offerings', `${id}.json`], OfferingSchema, {
             tenant: id,
             products: list.map((product) => ({ product })),
         }),

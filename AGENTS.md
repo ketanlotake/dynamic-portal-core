@@ -61,27 +61,27 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 
 ## Change code only for a new capability
 
-| Need             | Change                                                                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| component type   | `packages/engine/src/catalogue.ts` + `packages/ui/src/registry.tsx` (inputs: `inputs.tsx` and a check in `fields.ts`); TypeScript forces all; then `pnpm generate` |
-| property type    | `engine/src/catalogue.ts` (PropType) + `engine/src/schema/screen.ts` (propTypes); then `pnpm generate`                                                             |
-| rule operator    | `engine/src/schema/rules.ts` (Condition) + `engine/src/rules.ts`                                                                                                   |
-| expression       | `engine/src/schema/rules.ts` (Expr) + `engine/src/expressions.ts`                                                                                                  |
-| backend logic    | `@Bean("<name>") Operation`; screens refer to it by that name                                                                                                      |
-| option list      | `@Bean("<name>") Lookup`; screens refer to it with `optionsFrom`                                                                                                   |
-| config from a DB | implement `ConfigSource` (`engine/src/source.ts`)                                                                                                                  |
-| real sign-in     | check it in `openScreen` (`apps/web/src/server/access.ts`), which every page and endpoint calls                                                                    |
+| Need             | Change                                                                                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| component type   | `packages/engine/src/component-catalogue.ts` + `packages/ui/src/componentRegistry.tsx` (inputs: `InputFields.tsx` and a check in `input-validation.ts`); TypeScript forces all; then `pnpm generate` |
+| property type    | `engine/src/component-catalogue.ts` (`PropertyType`) + `engine/src/schema/screen-schema.ts` (`propertyTypeSchemas`); then `pnpm generate`                                                            |
+| rule operator    | `engine/src/schema/rule-schema.ts` (`ConditionSchema`) + `engine/src/rule-evaluator.ts`                                                                                                              |
+| expression       | `engine/src/schema/rule-schema.ts` (`ExpressionSchema`) + `engine/src/expression-evaluator.ts`                                                                                                       |
+| backend logic    | `@Bean("<name>") Operation`; screens refer to it by that name                                                                                                                                        |
+| option list      | `@Bean("<name>") Lookup`; screens refer to it with `optionsFrom`                                                                                                                                     |
+| config from a DB | implement `ConfigSource` (`engine/src/config-source.ts`)                                                                                                                                             |
+| real sign-in     | check it in `openScreen` (`apps/web/src/server/screen-access.ts`), which every page and endpoint calls                                                                                               |
 
 ## Rules (enforced where possible)
 
 - No tenant or product names in code (`check:config` fails).
-- Layers: engine imports only zod; ui never imports Node or config-fs (ESLint fails).
-- The portal calls the backend only through `apps/web/src/server/backend.ts`, the browser calls the portal only through
-  `packages/ui/src/request.ts`; both have a time limit. Never hide an error of a file or a call.
+- Layers: engine imports only zod; ui never imports Node or config-reader (ESLint fails).
+- The portal calls the backend only through `apps/web/src/server/backend-client.ts`, the browser calls the portal only through
+  `packages/ui/src/portalClient.ts`; both have a time limit. Never hide an error of a file or a call.
 - No caching of config or resolved screens (owner's decision, ADR 0002).
-- Values from the browser are only accepted through `acceptValues` (`engine/src/values.ts`).
+- Values from the browser are only accepted through `acceptSubmittedValues` (`engine/src/screen-values.ts`).
 - A field that affects an operation's result must `clear` that result in `on.change`; other fields must not.
-- What hidden, disabled and computed inputs mean is decided only by `settle` (`engine/src/values.ts`).
+- What hidden, disabled and computed inputs mean is decided only by `applyInputStates` (`engine/src/screen-values.ts`).
 - Operation and lookup names must exist in `backend/`, and the fields that rules, texts and `clear` name must be an input
   of a screen the same tenant and product have, or a result named in `backend/` (`check:config` fails). So add the backend
   bean and its screen in the same pull request, and after a `remove` also patch what names the field, on every screen.
@@ -95,6 +95,7 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - An improvement that adds more complexity than benefit is not made; write the reason in `docs/adr/0004-left-out.md`.
 - Documents change with the behaviour (`docs/4-technical/engineering-governance.md`, Documents). `docs/1-…` to `docs/3-…`
   never name a screen, product or tenant; `docs/5-system-output` does.
+- Names say what something is or does, in full words (`CONTRIBUTING.md`, Names).
 - No tests are added at this stage (owner's decision).
 
 ## Before you finish

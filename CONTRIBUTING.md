@@ -26,3 +26,12 @@ A screen folder holds the screen and all its overrides, so developers rarely con
 - Layers are enforced by ESLint, also for relative imports; import another package by its name. Do not disable the rule, ask the platform team.
 - Generated files (`schema/`, `docs/catalogue.md`) change only through `pnpm generate` (CI checks).
 - Paths in tools use `path.join`; commit with LF line endings (`.gitattributes`).
+
+## Names
+
+- Say what it is or does in full words: `listComponents`, not `walk`; `initialValues`, not `start`. No abbreviations.
+- Functions start with a verb (`getInitialValues`, `buildMenu`), React hooks with `use`, yes/no values with `is`, `has` or `uses`.
+- zod schemas end with `Schema`, answers of an endpoint with `Response`.
+- Files are named after their main content: `kebab-case.ts`; React components `PascalCase.tsx`; other files in
+  `packages/ui` `camelCase`. Never rename only upper or lower case: Windows does not see the difference.
+- Names in `config/`, addresses, field ids and backend paths are contracts: changing one is a change of behaviour.

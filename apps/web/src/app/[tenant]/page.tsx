@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
-import { contextOf, forBrowser, progressOf } from '@portal/engine';
-import { ScreenRenderer, Shell } from '@portal/ui';
-import { config, openScreen, portalName } from '@/server/access.ts';
+import { buildRuleContext, toBrowserScreen, getScreenProgress } from '@portal/engine';
+import { ScreenRenderer, PageLayout } from '@portal/ui';
+import { configSource, openScreen, portalName } from '@/server/screen-access.ts';
 
 type Props = { params: Promise<{ tenant: string }> };
 
@@ -11,30 +11,30 @@ type Props = { params: Promise<{ tenant: string }> };
  */
 export default async function TenantPage({ params }: Props) {
     const { tenant } = await params;
-    const opened = await openScreen(tenant);
-    if (!opened) notFound();
-    const { workspace, screen } = opened;
+    const openedScreen = await openScreen(tenant);
+    if (!openedScreen) notFound();
+    const { workspace, screen } = openedScreen;
 
     const context = {
-        ...contextOf(workspace.scope),
-        $products: workspace.offered.map(({ id, name, description }) => ({ id, name, description })),
+        ...buildRuleContext(workspace.scope),
+        $products: workspace.offeredProducts.map(({ id, name, description }) => ({ id, name, description })),
     };
     return (
-        <Shell
-            portal={portalName}
+        <PageLayout
+            portalName={portalName}
             focused={screen.layout === 'focused'}
             brand={workspace.brand}
             tenant={tenant}
             menu={[]}
-            current={screen.id}
+            currentScreenId={screen.id}
         >
             <ScreenRenderer
-                screen={forBrowser(screen, await progressOf(config, screen))}
-                api={`/api/${tenant}`}
-                base={`/${tenant}`}
+                screen={toBrowserScreen(screen, await getScreenProgress(configSource, screen))}
+                apiPath={`/api/${tenant}`}
+                basePath={`/${tenant}`}
                 context={context}
                 work={{ saved: {} }}
             />
-        </Shell>
+        </PageLayout>
     );
 }

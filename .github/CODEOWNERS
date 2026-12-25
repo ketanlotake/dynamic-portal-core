@@ -10,4 +10,4 @@
 # Developers
 /config/                                                        @ketanlotake
 /backend/src/main/java/com/portal/backend/illustration/         @ketanlotake
-/backend/src/main/java/com/portal/backend/lookup/SampleLookups.java  @ketanlotake
+/backend/src/main/java/com/portal/backend/lookup/ReferenceDataLookups.java  @ketanlotake

@@ -16,40 +16,52 @@ import {
     Stepper,
     Typography,
 } from '@mui/material';
-import { evaluate, fieldsRead, isInput, walk, type BrowserAction } from '@portal/engine';
-import { CallingContext, HiddenContext, ScreenContext, useValues } from './context.tsx';
-import { Nodes, Settle } from './Node.tsx';
-import { useScreenForm, type ScreenProps } from './useScreenForm.ts';
+import { evaluateRule, referencedFields, isInput, listComponents, type BrowserAction } from '@portal/engine';
+import { RunningCallsContext, HiddenInputsContext, ScreenContext, useFieldValues } from './ScreenContext.tsx';
+import { ScreenComponents, InputStateUpdater } from './ScreenComponents.tsx';
+import { useScreenForm, type ScreenRendererProps } from './useScreenForm.ts';
 
 /**
  * Draws any screen from its resolved definition: title, progress, messages, components, buttons and the
  * confirmation dialog. It knows no tenant, product or screen. What the form does is in useScreenForm.ts.
  *
  * Typing never re-draws the whole form: each component subscribes only to the fields it reads
- * (Node.tsx), and this component watches nothing. Its own state (busy, messages, dialog) re-draws no
+ * (ScreenComponents.tsx), and this component watches nothing. Its own state (busy, messages, dialog) re-draws no
  * component either, because the context keeps the same value.
  */
-export function ScreenRenderer(props: ScreenProps) {
+export function ScreenRenderer(props: ScreenRendererProps) {
     const { screen } = props;
-    const { forComponents, hidden, calling, banner, busy, running, confirming, cancelConfirm, run } =
-        useScreenForm(props);
-    const ruled = useMemo(() => walk(screen).filter((c) => isInput(c) || c.visible !== undefined), [screen]);
+    const {
+        screenContext,
+        hidden,
+        loadingComponentIds,
+        formMessages,
+        isBusy,
+        runningActionId,
+        actionToConfirm,
+        cancelConfirmation,
+        runAction,
+    } = useScreenForm(props);
+    const stateDependentComponents = useMemo(
+        () => listComponents(screen).filter((c) => isInput(c) || c.visible !== undefined),
+        [screen],
+    );
 
     // Top-level sections with `area: "aside"` form the side panel.
     const isAside = (id: string) => screen.nodes.get(id)?.area === 'aside';
-    const aside = screen.rootIds.filter(isAside);
-    const main = screen.rootIds.filter((id) => !isAside(id));
+    const asideIds = screen.rootIds.filter(isAside);
+    const mainIds = screen.rootIds.filter((id) => !isAside(id));
 
     return (
-        <ScreenContext value={forComponents}>
-            <HiddenContext value={hidden}>
-                <CallingContext value={calling}>
+        <ScreenContext value={screenContext}>
+            <HiddenInputsContext value={hidden}>
+                <RunningCallsContext value={loadingComponentIds}>
                     <Stack
                         spacing={3}
                         component="form"
                         noValidate
                         onSubmit={(e) => e.preventDefault()}
-                        aria-busy={busy}
+                        aria-busy={isBusy}
                     >
                         <Box>
                             <Typography variant="h4" component="h1">
@@ -68,54 +80,65 @@ export function ScreenRenderer(props: ScreenProps) {
                                 </Stepper>
                             )}
                         </Box>
-                        {banner.length > 0 && (
+                        {formMessages.length > 0 && (
                             <Alert severity="error" role="alert">
-                                {banner.map((m) => (
+                                {formMessages.map((m) => (
                                     <div key={m}>{m}</div>
                                 ))}
                             </Alert>
                         )}
-                        {ruled.length > 0 && <Settle nodes={ruled} />}
+                        {stateDependentComponents.length > 0 && (
+                            <InputStateUpdater nodes={stateDependentComponents} />
+                        )}
                         <Box
-                            inert={busy}
+                            inert={isBusy}
                             sx={{
                                 display: 'grid',
                                 gap: 2,
                                 alignItems: 'start',
-                                gridTemplateColumns: { md: aside.length ? '2fr 1fr' : '1fr' },
+                                gridTemplateColumns: { md: asideIds.length ? '2fr 1fr' : '1fr' },
                             }}
                         >
-                            {[main, aside]
+                            {[mainIds, asideIds]
                                 .filter((ids) => ids.length)
                                 .map((ids, i) => (
                                     <Grid key={i} container spacing={2}>
-                                        <Nodes ids={ids} />
+                                        <ScreenComponents ids={ids} />
                                     </Grid>
                                 ))}
                         </Box>
-                        <Actions actions={screen.actions} busy={busy} running={running} run={run} />
+                        <ActionBar
+                            actions={screen.actions}
+                            isBusy={isBusy}
+                            runningActionId={runningActionId}
+                            runAction={runAction}
+                        />
                     </Stack>
-                    <ConfirmDialog action={confirming} close={cancelConfirm} run={run} />
-                </CallingContext>
-            </HiddenContext>
+                    <ConfirmDialog
+                        action={actionToConfirm}
+                        onCancel={cancelConfirmation}
+                        runAction={runAction}
+                    />
+                </RunningCallsContext>
+            </HiddenInputsContext>
         </ScreenContext>
     );
 }
 
 /** Action buttons; re-drawn only when a field their `visible`/`disabled` rules read changes. */
-function Actions({
+function ActionBar({
     actions,
-    busy,
-    running,
-    run,
+    isBusy,
+    runningActionId,
+    runAction,
 }: {
     actions: readonly BrowserAction[];
-    busy: boolean;
+    isBusy: boolean;
     /** Id of the action being run. */
-    running?: string;
-    run: (action: BrowserAction) => void;
+    runningActionId?: string;
+    runAction: (action: BrowserAction) => void;
 }) {
-    const values = useValues(fieldsRead(actions.map((a) => [a.visible, a.disabled])));
+    const values = useFieldValues(referencedFields(actions.map((a) => [a.visible, a.disabled])));
     return (
         <Box
             sx={{
@@ -130,17 +153,17 @@ function Actions({
             }}
         >
             {actions
-                .filter((a) => evaluate(a.visible, values, true))
+                .filter((a) => evaluateRule(a.visible, values, true))
                 .map((a) => (
                     <Button
                         key={a.id}
                         variant={a.variant}
                         size="large"
-                        disabled={busy || evaluate(a.disabled, values)}
-                        onClick={() => run(a)}
+                        disabled={isBusy || evaluateRule(a.disabled, values)}
+                        onClick={() => runAction(a)}
                         sx={{ minWidth: 120, minHeight: 44 }}
                     >
-                        {running === a.id ? 'Please wait…' : a.label}
+                        {runningActionId === a.id ? 'Please wait…' : a.label}
                     </Button>
                 ))}
         </Box>
@@ -150,22 +173,22 @@ function Actions({
 /** Asks before an action with `confirm` runs. */
 function ConfirmDialog({
     action,
-    close,
-    run,
+    onCancel,
+    runAction,
 }: {
     action?: BrowserAction;
-    close: () => void;
-    run: (action: BrowserAction, confirmed: boolean) => void;
+    onCancel: () => void;
+    runAction: (action: BrowserAction, confirmed: boolean) => void;
 }) {
     return (
-        <Dialog open={!!action} onClose={close} aria-labelledby="confirm-title">
+        <Dialog open={!!action} onClose={onCancel} aria-labelledby="confirm-title">
             <DialogTitle id="confirm-title">{action?.confirm?.title}</DialogTitle>
             <DialogContent>
                 <DialogContentText>{action?.confirm?.text}</DialogContentText>
             </DialogContent>
             <DialogActions>
-                <Button onClick={close}>Cancel</Button>
-                <Button variant="contained" onClick={() => action && run(action, true)} autoFocus>
+                <Button onClick={onCancel}>Cancel</Button>
+                <Button variant="contained" onClick={() => action && runAction(action, true)} autoFocus>
                     {action?.label}
                 </Button>
             </DialogActions>

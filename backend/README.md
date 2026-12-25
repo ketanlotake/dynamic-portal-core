@@ -26,7 +26,7 @@ All `/api/**` calls need `X-Api-Key`. Errors are `application/problem+json`.
 common/        API key + correlation id filters, problem+json errors
 instance/      Instance record, repository (in-memory), controller
 operation/     Operation interface, request, controller (dispatch by name)
-lookup/        Lookup interface, controller, sample lookups
+lookup/        Lookup interface, controller, sample reference data
 illustration/  premium pricing per product, illustration operations
 ```
 

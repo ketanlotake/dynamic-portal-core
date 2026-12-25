@@ -49,10 +49,10 @@ class InstanceController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    Instance create(@Valid @RequestBody CreateRequest r) {
+    Instance create(@Valid @RequestBody CreateRequest request) {
         return repository.insert(new Instance(
-                UUID.randomUUID().toString(), r.tenant(), r.product(), r.data(), r.results(), r.screen(), r.history(),
-                r.finalScreen(), 0, Instant.now()));
+                UUID.randomUUID().toString(), request.tenant(), request.product(), request.data(), request.results(), request.screen(), request.history(),
+                request.finalScreen(), 0, Instant.now()));
     }
 
     @GetMapping("/{id}")
@@ -61,13 +61,13 @@ class InstanceController {
     }
 
     @PutMapping("/{id}")
-    Instance save(@PathVariable String id, @Valid @RequestBody SaveRequest r) {
+    Instance save(@PathVariable String id, @Valid @RequestBody SaveRequest request) {
         Instance current = get(id);
         if (current.finalScreen() != null) throw ApiException.conflict("This work is finished and can no longer be changed.");
         Instance next = new Instance(
-                id, current.tenant(), current.product(), r.data(), r.results(), r.screen(), r.history(),
-                r.finalScreen(), r.version() + 1, Instant.now());
-        if (!repository.update(next, r.version()))
+                id, current.tenant(), current.product(), request.data(), request.results(), request.screen(), request.history(),
+                request.finalScreen(), request.version() + 1, Instant.now());
+        if (!repository.update(next, request.version()))
             throw ApiException.conflict("This data was changed elsewhere. Reload and try again.");
         return next;
     }
