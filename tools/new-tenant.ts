@@ -13,6 +13,7 @@ if (!id || !name || !isId(id))
     fail('Usage: pnpm new:tenant <id> "<Name>" [--parent p] [--products a,b] [--primary #rrggbb]');
 const [tenants, products] = await Promise.all([source.tenants(), source.products()]);
 if (tenants.some((t) => t.id === id)) fail(`Tenant "${id}" already exists`);
+if (products.some((p) => p.id === id)) fail(`"${id}" is already a product`);
 const parent = options.parent ? tenants.find((t) => t.id === options.parent) : undefined;
 if (options.parent && !parent) fail(`Parent "${options.parent}" not found`);
 const list = options.products?.split(',').filter(Boolean);

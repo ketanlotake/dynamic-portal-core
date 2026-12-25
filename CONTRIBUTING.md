@@ -5,6 +5,7 @@
 | Area                               | Owner (see `.github/CODEOWNERS`) | Typical change               |
 | ---------------------------------- | -------------------------------- | ---------------------------- |
 | `config/screens/<screen>/`         | feature team of that screen      | components, rules, overrides |
+| `config/sections/`, `flows/`       | platform team                    | parts shared by many screens |
 | `config/tenants/`                  | tenant onboarding                | new tenant, branding         |
 | `config/products/`, `menu.json`    | product owners                   | products, menu               |
 | `packages/`, `apps/web/`, `tools/` | platform team                    | new capability for everyone  |

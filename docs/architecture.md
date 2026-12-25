@@ -180,6 +180,10 @@ JavaScript is 252 KB compressed; the registration page is 16 KB compressed.
 
 - 50 screens: one folder each, owned via CODEOWNERS; adding one needs no code. Start from a
   similar screen (`pnpm new:screen <id> "<Title>" --from <screen>`), `use` shared sections for repeated parts, and add the screen to its flow.
+- `pnpm check:config` with 50 screens, 10 products and 36 tenants (17,578 views): 12 s when every view read its
+  own files, under 2 s now that each file is read once per run. A page or endpoint reads only its own files, so
+  its time does not change with the number of screens, products and tenants. Set `PORTAL_TENANT` in
+  production: without it, `/` reads every tenant file to find the first main tenant.
 - 36+ tenants: one file each; sub-tenants inherit, so a branch file is usually 3 lines.
 - Products: one file each; product differences are override files next to the screen.
 - New component type, rule operator, backend operation or lookup: one entry in one place (AGENTS.md).

@@ -14,6 +14,10 @@
 /config/screens/home/                       @ketanlotake
 /config/screens/illustration-*/             @ketanlotake
 
+# Shared by many screens: one change here can affect all of them.
+/config/sections/                   @ketanlotake
+/config/flows/                      @ketanlotake
+
 # Tenant onboarding team: tenants and their branding.
 /config/tenants/                    @ketanlotake
 
