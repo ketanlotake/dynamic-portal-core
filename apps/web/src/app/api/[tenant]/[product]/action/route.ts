@@ -9,6 +9,7 @@ import {
     forBrowser,
     isInput,
     isValid,
+    labelsOf,
     savedFor,
     settle,
     startValues,
@@ -67,29 +68,26 @@ export const POST = (request: Request, { params }: Params) =>
         const context = contextOf(workspace.scope);
         const before = instance?.data ?? {};
         const saved = { data: before, results: instance?.results ?? {} };
-        const accepted = acceptValues(screen, body.data.data, saved, context);
+        const sent = body.data.data;
+        const accepted = acceptValues(screen, sent, saved, context);
         const { wrongType } = accepted;
         let { values, results } = accepted;
         if (wrongType.length)
             return refuse({ fields: Object.fromEntries(wrongType.map((id) => [id, 'Invalid value'])) });
-        const input = { ...values, ...context };
-        if (
-            !action ||
-            action.kind !== 'submit' ||
-            !evaluate(action.visible, input, true) ||
-            evaluate(action.disabled, input)
-        )
-            return fail(404, 'Action not available');
+        if (!action || action.kind !== 'submit') return fail(404, 'Action not available');
 
+        const place = { tenant, product };
         const asked: Asked = new Map();
-        let options = await chosenOptions(screen, input, { tenant, product }, asked, action.validate);
+        let options = await chosenOptions(screen, { ...values, ...context }, place, asked, action.validate);
+        const unknown = action.validate ? {} : unknownChoices(screen, values, before, context, options);
+        // Again with the choices known, because rules and computed fields may read a chosen label.
+        ({ values, results } = acceptValues(screen, { ...sent, ...unknown }, saved, context, options));
+        const input = { ...values, ...context };
+        if (!evaluate(action.visible, input, true) || evaluate(action.disabled, input))
+            return fail(404, 'Action not available');
         if (action.validate) {
             const result = validateScreen(screen, values, context, action.id, options);
             if (!isValid(result)) return refuse(result);
-        } else {
-            const unknown = unknownChoices(screen, values, before, context, options);
-            const sent = { ...body.data.data, ...unknown };
-            ({ values, results } = acceptValues(screen, sent, saved, context));
         }
 
         let data = dataToSave(screen, values, before, context, options);
@@ -102,13 +100,9 @@ export const POST = (request: Request, { params }: Params) =>
         if (Object.keys(inputs).length) {
             const start = startValues(screen, { ...data, ...inputs }, context);
             values = settle(screen, { ...values, ...inputs }, start, context).values;
-            options = await chosenOptions(
-                screen,
-                { ...values, ...context },
-                { tenant, product },
-                asked,
-                false,
-            );
+            options = await chosenOptions(screen, { ...values, ...context }, place, asked, false);
+            values = { ...values, ...labelsOf(screen, values, data, options) };
+            values = settle(screen, values, start, context).values;
             data = dataToSave(screen, values, data, context, options);
         }
         for (const [id, value] of Object.entries(others)) (id in data ? data : results)[id] = value;
