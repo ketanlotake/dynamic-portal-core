@@ -14,8 +14,8 @@ import {
     Switch,
     TextField,
 } from '@mui/material';
-import { lookupParams, type Option, type TreeNode } from '@portal/engine';
-import { useScreen, type Values } from './context.tsx';
+import { lookupParams, type LookupAnswer, type Option, type TreeNode, type Values } from '@portal/engine';
+import { useScreen } from './context.tsx';
 
 /** What every renderer receives. Rules are already evaluated by Node.tsx. */
 export type RenderProps = {
@@ -56,7 +56,7 @@ function useOptions(node: TreeNode, values: Values): { options: Option[]; loadin
         const query = new URLSearchParams({ screen: screen.id, component: node.id, ...params });
         fetch(`${api}/lookup?${query}`, { signal: controller.signal })
             .then((r) => (r.ok ? r.json() : { options: [] }))
-            .then((body: { options: Option[] }) => setLoaded({ key, options: body.options }))
+            .then((body: LookupAnswer) => setLoaded({ key, options: body.options }))
             .catch(() => undefined);
         return () => controller.abort();
         // `params` is new on every draw; `key` is its value.

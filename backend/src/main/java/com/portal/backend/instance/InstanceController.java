@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Create, read and save instances. The portal decides what goes into `data`. */
+/** Create, read and save instances. The portal decides what goes into `data` and `results`. */
 @RestController
 @RequestMapping("/api/v1/instances")
 class InstanceController {
@@ -34,17 +34,25 @@ class InstanceController {
             @NotBlank @Pattern(regexp = ID) String tenant,
             @NotBlank @Pattern(regexp = ID) String product,
             @NotNull Map<String, Object> data,
+            @NotNull Map<String, Object> results,
+            @NotBlank String screen,
             @NotNull List<String> history,
             String finalScreen) {}
 
     record SaveRequest(
-            @NotNull Map<String, Object> data, @NotNull List<String> history, String finalScreen, long version) {}
+            @NotNull Map<String, Object> data,
+            @NotNull Map<String, Object> results,
+            @NotBlank String screen,
+            @NotNull List<String> history,
+            String finalScreen,
+            long version) {}
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     Instance create(@Valid @RequestBody CreateRequest r) {
         return repository.insert(new Instance(
-                UUID.randomUUID().toString(), r.tenant(), r.product(), r.data(), r.history(), r.finalScreen(), 0, Instant.now()));
+                UUID.randomUUID().toString(), r.tenant(), r.product(), r.data(), r.results(), r.screen(), r.history(),
+                r.finalScreen(), 0, Instant.now()));
     }
 
     @GetMapping("/{id}")
@@ -57,7 +65,8 @@ class InstanceController {
         Instance current = get(id);
         if (current.finalScreen() != null) throw ApiException.conflict("This work is finished and can no longer be changed.");
         Instance next = new Instance(
-                id, current.tenant(), current.product(), r.data(), r.history(), r.finalScreen(), r.version() + 1, Instant.now());
+                id, current.tenant(), current.product(), r.data(), r.results(), r.screen(), r.history(),
+                r.finalScreen(), r.version() + 1, Instant.now());
         if (!repository.update(next, r.version()))
             throw ApiException.conflict("This data was changed elsewhere. Reload and try again.");
         return next;

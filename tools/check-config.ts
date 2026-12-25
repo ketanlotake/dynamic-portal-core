@@ -8,6 +8,7 @@ import path from 'node:path';
 import {
     checkComponent,
     inherit,
+    inputsInOrder,
     isInput,
     resolveScreen,
     readChain,
@@ -16,6 +17,7 @@ import {
     type Screen,
     offered,
     menuFor,
+    today,
 } from '@portal/engine';
 import { repo, source } from './lib.ts';
 
@@ -111,6 +113,11 @@ for (const id of screenIds)
 // ---------------------------------------------------------------- every resolved view
 function checkScreen(screen: ResolvedScreen, where: string) {
     const known = screen.nodes;
+    try {
+        inputsInOrder(screen);
+    } catch (error) {
+        add(`${where}: ${(error as Error).message}`);
+    }
     for (const c of walk(screen)) {
         for (const p of checkComponent(c)) add(`${where}: ${p}`);
         if (c.area !== undefined && c.parentId)
@@ -142,19 +149,27 @@ for (const tenant of tenants) {
     // Every listed product, whatever its sale dates, so a product that starts selling later is checked too.
     for (const product of [undefined, ...offered(chain, offerings, products).map((p) => p.id)]) {
         // Built here rather than by openWorkspace, which hides products outside their sale dates.
-        const scope = { tenant: tenant.id, product, tenants: chain.map((t) => t.id) };
-        const opened = new Set<string>();
+        const scope = { tenant: tenant.id, product, tenants: chain.map((t) => t.id), today: today() };
+        const opened = new Map<string, ResolvedScreen>();
         for (const id of screenIds) {
             const resolved = await safely(`${id} (${tenant.id}/${product})`, () =>
                 resolveScreen(source, scope, id),
             );
             if (!resolved) continue;
-            opened.add(id);
+            opened.set(id, resolved.screen);
             views++;
             checkScreen(resolved.screen, `${id} (${tenant.id}/${product ?? '-'})`);
             if (product && walk(resolved.screen).some((c) => c.type === 'product-list'))
                 add(`${id}: product-list is only for tenant-level screens`);
         }
+        // Opening the next screen would answer 404.
+        for (const [id, screen] of opened)
+            for (const a of screen.actions)
+                for (const { to } of a.next)
+                    if (screenIds.includes(to) && !opened.has(to))
+                        add(
+                            `${id} (${tenant.id}/${product ?? '-'}): action "${a.id}" goes to "${to}", which does not open there; override the action`,
+                        );
         // The menu is built without reading screens, so prove every shown entry opens here.
         if (product)
             for (const item of menuFor(menu, scope))

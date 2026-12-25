@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import {
@@ -24,13 +24,21 @@ import {
     fieldsRead,
     isInput,
     isValid,
+    startValues,
     validateScreen,
     walk,
+    withComputed,
     type Action,
+    type ActionAnswer,
+    type ActionRequest,
+    type CallAnswer,
+    type CallRequest,
+    type Failure,
     type ResolvedScreen,
     type TreeNode,
+    type Values,
 } from '@portal/engine';
-import { ScreenContext, useValues, type LoadedOptions, type Values } from './context.tsx';
+import { ScreenContext, useValues, type LoadedOptions } from './context.tsx';
 import { Computed, Nodes } from './Node.tsx';
 
 type Props = {
@@ -39,9 +47,9 @@ type Props = {
     api: string;
     /** `/<tenant>/<product>` */
     base: string;
-    /** Rule context ($tenant, $product…). Never sent back. */
+    /** Rule context ($tenant, $product, $today…). Never sent back. */
     context: Values;
-    /** Saved data of the instance. */
+    /** Saved data and results of the instance. */
     saved: Values;
     /** When `saved` was saved; the server refuses an action on data that changed since. */
     savedAt?: string;
@@ -49,25 +57,9 @@ type Props = {
     options?: Readonly<Record<string, LoadedOptions>>;
 };
 
-type Answer = {
-    next?: string | null;
-    /** Values returned by the backend operation, to show in the form. */
-    values?: Values;
-    fields?: Record<string, string>;
-    form?: string[];
-    error?: string;
-};
-
-/** Saved values; where there are none, the field's default. */
-function startValues(inputs: readonly TreeNode[], context: Values, saved: Values): Values {
-    const values = { ...saved };
-    for (const c of inputs) {
-        if (values[c.id] !== undefined) continue;
-        if (c.default !== undefined) values[c.id] = compute(c.default, { ...context, ...values });
-        else values[c.id] = c.type === 'checkbox' || c.type === 'switch' ? false : null;
-    }
-    return values;
-}
+/** Messages of an answer that is not 200, at the top of the screen. */
+const messages = ({ error, form = [] }: Failure, fallback: string) =>
+    form.length ? form : [error ?? fallback];
 
 /**
  * Draws any screen from its resolved definition and runs its behaviour: rules, computed values,
@@ -78,10 +70,11 @@ function startValues(inputs: readonly TreeNode[], context: Values, saved: Values
  */
 export function ScreenRenderer({ screen, api, base, context, saved, savedAt, options = {} }: Props) {
     const router = useRouter();
-    const inputs = walk(screen).filter(isInput);
+    const inputs = useMemo(() => walk(screen).filter(isInput), [screen]);
+    const computed = useMemo(() => inputs.filter((c) => c.value !== undefined), [inputs]);
     const fixed = { ...context, ...saved };
     const { control, getValues, setValue, setError, clearErrors, reset } = useForm<Values>({
-        defaultValues: startValues(inputs, context, saved),
+        defaultValues: startValues(screen, saved, context),
     });
     const [running, setRunning] = useState<string>();
     const [refreshing, startRefresh] = useTransition();
@@ -92,42 +85,55 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
     // The menu's "new" entry can leave the saved work while this screen stays open: start empty.
     const lastSavedAt = useRef(savedAt);
     useEffect(() => {
-        if (lastSavedAt.current && !savedAt) reset(startValues(inputs, context, {}));
+        if (lastSavedAt.current && !savedAt) reset(startValues(screen, {}, context));
         lastSavedAt.current = savedAt;
     });
 
-    async function post(path: string, body: object): Promise<{ status: number; body: Answer }> {
+    /** The form's values now, computed fields included. */
+    const current = () => withComputed(screen, getValues(), context);
+    /** What the server accepts: the values of this screen's inputs. */
+    const inputsOnly = (values: Values) => Object.fromEntries(inputs.map(({ id }) => [id, values[id]]));
+
+    async function post<T>(
+        path: string,
+        body: object,
+    ): Promise<{ ok: true; body: T } | { ok: false; status: number; body: Failure }> {
         const response = await fetch(`${api}/${path}`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(body),
         });
-        return {
-            status: response.status,
-            body: await response.json().catch(() => ({ error: 'Unexpected response' })),
-        };
+        const answer = await response.json().catch(() => undefined);
+        if (response.ok && answer) return { ok: true, body: answer };
+        return { ok: false, status: response.status, body: answer ?? { error: 'Unexpected response' } };
     }
 
-    const setValues = (values: Values = {}) => {
+    const setValues = (values: Values) => {
         for (const [id, value] of Object.entries(values)) setValue(id, value);
     };
 
     /** Runs a component's change effects in order: set, clear, call (backend). */
     async function changed(node: TreeNode) {
         for (const effect of node.on?.change ?? []) {
-            const input = { ...fixed, ...getValues() };
+            const values = current();
+            const input = { ...values, ...context };
             if (!evaluate(effect.when, input, true)) continue;
             if ('set' in effect) setValue(effect.set, compute(effect.to, input));
             else if ('clear' in effect) for (const id of effect.clear) setValue(id, null);
             else {
-                const { status, body } = await post('call', {
+                const request: CallRequest = {
                     screen: screen.id,
                     component: node.id,
                     operation: effect.call,
-                    data: getValues(),
-                });
-                if (status === 200) setValues(body.values);
-                else setBanner([body.error ?? 'Could not load data']);
+                    data: inputsOnly(values),
+                };
+                try {
+                    const answer = await post<CallAnswer>('call', request);
+                    if (answer.ok) setValues(answer.body.values);
+                    else setBanner(messages(answer.body, 'Could not load data'));
+                } catch {
+                    setBanner(['Network error, please try again']);
+                }
             }
         }
     }
@@ -150,27 +156,30 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
         setConfirming(undefined);
         clearErrors();
         setBanner([]);
-        const data = getValues();
+        const values = current();
         if (action.kind === 'submit' && action.validate) {
-            const result = validateScreen(screen, data, fixed, action.id);
+            const result = validateScreen(screen, values, context, action.id);
             if (!isValid(result)) return showErrors(result.fields, result.form);
         }
         if (action.confirm && !confirmed) return setConfirming(action);
         if (action.kind === 'reset') {
             // Also clears saved values that are not inputs, such as a calculated result.
             const cleared = Object.fromEntries(Object.keys(saved).map((id) => [id, null]));
-            return reset({ ...cleared, ...startValues(inputs, context, {}) });
+            return reset({ ...cleared, ...startValues(screen, {}, context) });
         }
         setRunning(action.id);
         try {
-            const { status, body } = await post('action', {
+            const request: ActionRequest = {
                 screen: screen.id,
                 action: action.id,
                 savedAt,
-                data,
-            });
-            if (status === 422) return showErrors(body.fields ?? {}, body.form ?? []);
-            if (status !== 200) return setBanner([body.error ?? 'Something went wrong']);
+                data: inputsOnly(values),
+            };
+            const answer = await post<ActionAnswer>('action', request);
+            if (!answer.ok && answer.status === 422)
+                return showErrors(answer.body.fields ?? {}, answer.body.form ?? []);
+            if (!answer.ok) return setBanner(messages(answer.body, 'Something went wrong'));
+            const { body } = answer;
             if (body.next && body.next !== screen.id) return router.push(`${base}/${body.next}`);
             // Same screen: show the new values and keep everything else as it is.
             setValues(body.values);
@@ -189,7 +198,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
 
     return (
         <ScreenContext.Provider
-            value={{ api, screen, control, setValue, getValues, fixed, options, changed }}
+            value={{ api, screen, control, setValue, getValues, context, fixed, options, changed }}
         >
             <Stack
                 spacing={3}
@@ -222,11 +231,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
                         ))}
                     </Alert>
                 )}
-                {inputs
-                    .filter((c) => c.value !== undefined)
-                    .map((c) => (
-                        <Computed key={c.id} node={c} />
-                    ))}
+                {computed.length > 0 && <Computed nodes={computed} />}
                 <Box
                     sx={{
                         display: 'grid',

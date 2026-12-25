@@ -2,7 +2,7 @@
 import { memo, useEffect, useMemo } from 'react';
 import { useFormState } from 'react-hook-form';
 import { Alert, Grid } from '@mui/material';
-import { compute, evaluate, fieldsRead, isComponentType, isInput, type TreeNode } from '@portal/engine';
+import { evaluate, fieldsRead, isComponentType, isInput, withComputed, type TreeNode } from '@portal/engine';
 import { useScreen, useValues } from './context.tsx';
 import { gridSize, registry } from './registry.tsx';
 
@@ -45,13 +45,15 @@ const Node = memo(function Node({ node }: { node: TreeNode }) {
     );
 });
 
-/** Keeps one computed (`value`) field equal to its expression. Draws nothing. */
-export function Computed({ node }: { node: TreeNode }) {
-    const { setValue, getValues } = useScreen();
-    const reads = useMemo(() => fieldsRead(node.value), [node]);
-    const next = compute(node.value, useValues(reads)) ?? null;
+/** Keeps the computed (`value`) fields equal to their expressions. Draws nothing. */
+export function Computed({ nodes }: { nodes: readonly TreeNode[] }) {
+    const { screen, context, setValue, getValues } = useScreen();
+    // Re-draws, and so runs the effect, when a field an expression reads changes.
+    useValues(useMemo(() => fieldsRead(nodes.map((c) => c.value)), [nodes]));
     useEffect(() => {
-        if (next !== (getValues(node.id) ?? null)) setValue(node.id, next);
-    }, [node.id, next, getValues, setValue]);
+        const now = getValues();
+        const next = withComputed(screen, now, context);
+        for (const { id } of nodes) if (next[id] !== (now[id] ?? null)) setValue(id, next[id]);
+    });
     return null;
 }

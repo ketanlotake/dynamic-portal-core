@@ -9,6 +9,8 @@ spring:
 portal:
   # Shared key between the portal server (BFF) and this backend. Change outside local development.
   api-key: ${BACKEND_API_KEY:local-dev-key}
+  # Time zone of business dates (age, validity). Must match PORTAL_TIME_ZONE of the portal.
+  time-zone: ${PORTAL_TIME_ZONE:Asia/Tokyo}
 management:
   endpoints:
     web:

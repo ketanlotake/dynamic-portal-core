@@ -7,7 +7,7 @@ import { ExprSchema, Id, RuleSchema, type Expr, type Rule } from './rules.ts';
 const EffectSchema = z.union([
     z.object({ set: z.string(), to: ExprSchema, when: RuleSchema.optional() }).strict(),
     z.object({ clear: z.array(z.string()), when: RuleSchema.optional() }).strict(),
-    /** Runs a backend operation; returned values are written into the form. */
+    /** Runs a backend operation; returned values fill inputs of this screen (other values are not saved). */
     z.object({ call: z.string(), when: RuleSchema.optional() }).strict(),
 ]);
 export type Effect = z.infer<typeof EffectSchema>;
@@ -33,7 +33,7 @@ const ValidationSchema = z
     .meta({ id: 'Validation' });
 export type Validation = z.infer<typeof ValidationSchema>;
 
-const OptionSchema = z.object({ value: z.string(), label: z.string() }).strict();
+export const OptionSchema = z.object({ value: z.string(), label: z.string() }).strict();
 export type Option = z.infer<typeof OptionSchema>;
 
 /** Options loaded from a backend lookup, re-loaded when a parameter value changes. */
@@ -189,7 +189,7 @@ export const ScreenSchema = z
         description: z.string().optional(),
         /** Whether the screen exists for this tenant / product. */
         available: RuleSchema.default(true),
-        /** Needs data from earlier screens: opened only with an instance. */
+        /** Needs data from earlier screens: opened only when the work has reached it through an action. */
         needsInstance: z.boolean().default(false),
         components: z.array(ComponentSchema),
         actions: z.array(ActionSchema).default([]),

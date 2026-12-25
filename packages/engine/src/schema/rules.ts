@@ -13,7 +13,7 @@ export const Id = z.string().regex(/^[a-z][a-z0-9-]*$/);
 
 export const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 
-/** A test on one value. `var` reads form data or context ($tenant, $tenants, $product). */
+/** A test on one value. `var` reads form data or context ($tenant, $tenants, $product, $today). */
 const Condition = z
     .object({
         var: z.string().min(1),

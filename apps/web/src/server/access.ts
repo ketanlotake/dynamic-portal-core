@@ -1,7 +1,7 @@
 import 'server-only';
 import path from 'node:path';
 import { fileConfigSource } from '@portal/config-fs';
-import { openWorkspace, resolveScreen, type ResolvedScreen, type Workspace } from '@portal/engine';
+import { openWorkspace, resolveScreen, today, type ResolvedScreen, type Workspace } from '@portal/engine';
 
 /** Configuration, read fresh on every request. PORTAL_CONFIG_DIR overrides the default <repo>/config. */
 export const config = fileConfigSource(
@@ -21,7 +21,12 @@ export async function openScreen(
     product?: string,
     screenId?: string,
 ): Promise<{ workspace: Workspace; screen: ResolvedScreen } | undefined> {
-    const workspace = await openWorkspace(config, tenant, product);
+    const workspace = await openWorkspace(
+        config,
+        tenant,
+        product,
+        today(process.env.PORTAL_TIME_ZONE || undefined),
+    );
     const id = screenId ?? (product ? workspace?.product?.home : workspace?.home);
     if (!workspace || !id) return undefined;
     const resolved = await resolveScreen(config, workspace.scope, id);

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import type { LookupAnswer } from '@portal/engine';
 import { openScreen } from '@/server/access.ts';
 import { backend } from '@/server/backend.ts';
 import { fail, guarded, type Params } from '@/server/http.ts';
@@ -25,5 +26,5 @@ export const GET = (request: Request, { params }: Params) =>
             tenant,
             product,
         });
-        return NextResponse.json({ options });
+        return NextResponse.json<LookupAnswer>({ options });
     });

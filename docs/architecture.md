@@ -37,6 +37,8 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
 4. **Instance**: saved data of the work in progress, read from the backend for every screen. An http-only
    cookie (one per tenant and product, `apps/web/src/server/current.ts`) says which instance; its id is
    never in a URL, request body or response. One browser has one work in progress per tenant and product.
+   The work remembers the screen it has reached and the ones before it. A `needsInstance` screen opens
+   only when it is one of those; otherwise the user is sent to the screen the work has reached.
 5. **Render** (`ui/ScreenRenderer`): the component tree through the registry. Rules (`visible`,
    `required`, `disabled`), computed `value`s and `default`s are evaluated as the user types.
 6. **Change effects**: `set`, `clear`, or `call` a backend operation (e.g. address from postcode)
@@ -45,12 +47,32 @@ Tenant and product names may only appear in `config/`. `pnpm check:config` fails
    come from the URL, never from the browser's parameters.
 8. **Action**: browser validates, asks for confirmation if configured, posts to
    `POST /api/<t>/<p>/action`. The server repeats everything: access → action visible/enabled →
-   computed values → validation → backend operation → first matching `next` rule → save the visible
-   values (hidden ones are dropped) and the results in one call, with optimistic lock. A `final` action
+   computed values → validation (chosen values against their lookups too) → backend operation → first
+   matching `next` rule → save the visible values (hidden ones are dropped) and the results in one
+   call, with optimistic lock. A `final` action
    finishes the work: its data is locked, and from then on only its next screen shows it.
 9. Browser goes to the next screen (`@back` = previous one; `fresh` = start a new instance) or stays.
 
 There is no fixed list of steps anywhere. The order of screens is only what actions' `next` say.
+
+## Who owns which value
+
+Browser and server use the same functions for this (`engine/values.ts`).
+
+| Kind     | Examples                                    | Decided by                                                                             |
+| -------- | ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| context  | `$tenant`, `$tenants`, `$product`, `$today` | the server, on every request; nothing the browser sends can replace it                 |
+| data     | what users entered                          | the browser, but only for the inputs of the screen it sends, cleaned to their type     |
+| computed | inputs with `value` (age)                   | always calculated, in dependency order; the browser's value is ignored                 |
+| labels   | `<id>Label` of `keepLabel` fields           | the server, from the chosen option; a value that is not an option is refused           |
+| results  | premium, illustration number                | the backend operation; saved apart from data, dropped when a changed field clears them |
+
+- A field that changes the outcome of an operation must `clear` that result in its `on.change`. The
+  server applies the same `clear`, so a result is never saved next to inputs it was not calculated from.
+- Values returned by a `call` effect fill inputs of the screen. Other values it returns are not saved;
+  use an action's `operation` for a result.
+- `$today` is the business date in `PORTAL_TIME_ZONE` (default Asia/Tokyo; set the same for the
+  backend), so age and sale dates are the same in the browser, the portal and the backend.
 
 ## Configuration model
 
@@ -61,7 +83,7 @@ There is no fixed list of steps anywhere. The order of screens is only what acti
   the context. `check:config` fails when an entry shows where its screen does not open.
 - **Component**: `type` from the catalogue (`docs/catalogue.md`), plus rules, expressions, effects.
 - **Rule** (one format everywhere): `{ "var": "age", "gte": 18, "lte": 75 }`, `all` / `any` / `not`.
-  `var` reads data or context: `$tenant`, `$tenants`, `$product`.
+  `var` reads data or context: `$tenant`, `$tenants`, `$product`, `$today`.
 - **Expression**: `{ "ageFrom": { "var": "birthDate" } }`, `add`, `sub`, `mul`, `div`, `round`, `concat`, `if`.
 - **Shared section** (`config/sections/<id>.json`): one section used by many screens with
   `{ "use": "<id>" }`; keys next to `use` (label, icon, area, visible…) replace the section's own.
@@ -92,6 +114,9 @@ new screen looks right with config only:
 | `POST/GET/PUT /api/v1/instances` | work in progress; `version` gives optimistic locking (409) |
 | `POST /api/v1/operations/{name}` | named business logic: one Spring bean per operation        |
 | `GET /api/v1/lookups/{name}`     | option lists: one Spring bean per lookup                   |
+
+Requests and answers between browser and portal are typed in `engine/contracts.ts`; backend answers
+are checked in `apps/web/src/server/backend.ts`.
 
 Every call carries `X-Api-Key` (BFF only, browsers never call the backend) and `X-Correlation-Id`
 (in every log line). Errors are RFC 9457 problem+json. A 400 from an operation is shown on the

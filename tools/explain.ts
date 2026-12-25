@@ -4,7 +4,7 @@
  * Shows what that tenant and product get, without running the app: tenant chain, brand, every
  * screen with its override files and where each action goes; with a screen, its final JSON.
  */
-import { menuFor, contextOf, evaluate, openWorkspace, resolveScreen } from '@portal/engine';
+import { menuFor, contextOf, evaluate, openWorkspace, resolveScreen, today } from '@portal/engine';
 import { args, fail, source } from './lib.ts';
 
 const { positional } = args();
@@ -12,9 +12,10 @@ const [tenant, productArg, screenId] = positional;
 if (!tenant) fail('Usage: pnpm explain <tenant> [product|-] [screen]');
 const product = productArg === '-' ? undefined : productArg;
 
-const workspace = await openWorkspace(source, tenant, product);
+const date = today(process.env.PORTAL_TIME_ZONE || undefined);
+const workspace = await openWorkspace(source, tenant, product, date);
 if (!workspace) {
-    const sells = (await openWorkspace(source, tenant, undefined))?.offered.map((p) => p.id);
+    const sells = (await openWorkspace(source, tenant, undefined, date))?.offered.map((p) => p.id);
     fail(
         sells
             ? `Tenant "${tenant}" does not sell "${product}" today. It sells: ${sells.join(', ')}`

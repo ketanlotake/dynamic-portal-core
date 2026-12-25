@@ -1,9 +1,7 @@
 'use client';
 import { createContext, useContext } from 'react';
 import { useWatch, type Control, type UseFormGetValues, type UseFormSetValue } from 'react-hook-form';
-import type { Option, ResolvedScreen, TreeNode } from '@portal/engine';
-
-export type Values = Record<string, unknown>;
+import type { Option, ResolvedScreen, TreeNode, Values } from '@portal/engine';
 
 /** Options of a lookup field, and the lookup parameters (`key`) they were loaded for. */
 export type LoadedOptions = { key: string; options: Option[] };
@@ -16,7 +14,9 @@ type ScreenContextValue = {
     control: Control<Values>;
     setValue: UseFormSetValue<Values>;
     getValues: UseFormGetValues<Values>;
-    /** Context ($tenant, $product…) + saved data. */
+    /** $tenant, $product, $today…: decided by the server. */
+    context: Values;
+    /** Context + saved data. */
     fixed: Values;
     /** Lookup options that came with the page, by component id. */
     options: Readonly<Record<string, LoadedOptions>>;

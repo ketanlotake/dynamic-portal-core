@@ -1,6 +1,7 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import { backend, type Instance } from './backend.ts';
+import type { ResolvedScreen } from '@portal/engine';
+import { backend, type Instance, type Work } from './backend.ts';
 
 /**
  * The work in progress of this browser, one per tenant and product. Its data is in the backend; the
@@ -16,8 +17,30 @@ export async function currentInstance(tenant: string, product: string): Promise<
 }
 
 /** Finished work is only for screens that need it; any other screen starts new work. */
-export const instanceFor = (screen: { needsInstance: boolean }, instance: Instance | undefined) =>
+export const instanceFor = (screen: ResolvedScreen, instance: Instance | undefined) =>
     instance?.finalScreen && !screen.needsInstance ? undefined : instance;
+
+/**
+ * Where the user belongs instead when the work may not show this screen; undefined = it may.
+ * Finished work shows only its final screen. A screen that needs data opens only once an action has
+ * led to it, so its earlier screens were checked. `null` = there is no work: the product's home.
+ */
+export function redirectFor(
+    screen: ResolvedScreen,
+    instance: Instance | undefined,
+): string | null | undefined {
+    if (!instance) return screen.needsInstance ? null : undefined;
+    if (instance.finalScreen) return instance.finalScreen === screen.id ? undefined : instance.finalScreen;
+    const reached = instance.screen === screen.id || instance.history.includes(screen.id);
+    return screen.needsInstance && !reached ? instance.screen : undefined;
+}
+
+/** Screens that led to `screen`. After going back to one without the Back button, those after it are dropped. */
+export function pathTo(screen: string, work: Work | undefined): string[] {
+    const history = work?.history ?? [];
+    const at = work?.screen === screen ? -1 : history.lastIndexOf(screen);
+    return at < 0 ? [...history] : history.slice(0, at);
+}
 
 export async function setCurrentInstance(tenant: string, product: string, id: string) {
     (await cookies()).set(nameOf(tenant, product), id, { httpOnly: true, sameSite: 'lax', path: '/' });
