@@ -53,10 +53,11 @@ export function removeNode(tree: Tree, id: string) {
     for (const node of inside) tree.nodes.delete(node.id);
 }
 
+/** Changes properties of a component; `null` removes one. Its id and place stay (see PatchSchema). */
 export function patchNode(tree: Tree, id: string, props: Values) {
-    const node = nodeOf(tree, id);
-    if ('children' in props) throw new Error(`"${id}": change children with add / remove`);
-    tree.nodes.set(id, { ...node, ...props, id });
+    const node: TreeNode = { ...nodeOf(tree, id), ...props };
+    for (const [key, value] of Object.entries(props)) if (value === null) delete node[key];
+    tree.nodes.set(id, node);
 }
 
 /** Components in screen order, parents before their children. */

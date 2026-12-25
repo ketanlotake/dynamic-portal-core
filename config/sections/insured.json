@@ -64,13 +64,6 @@
       "required": true,
       "keepLabel": true,
       "width": "half",
-      "on": {
-        "change": [
-          {
-            "clear": ["premium"]
-          }
-        ]
-      },
       "options": [
         {
           "value": "F",

@@ -1,7 +1,7 @@
 import { catalogue, isComponentType, type InputType } from './catalogue.ts';
 import { evaluate, isDate, isFilled, toNumber, type Input } from './rules.ts';
 import type { ComponentProps, Option, Screen } from './schema/screen.ts';
-import type { Tree, TreeNode } from './tree.ts';
+import { walk, type Tree, type TreeNode } from './tree.ts';
 
 /** Returns the error message, or undefined when the value is fine. */
 type Check = (value: unknown, c: ComponentProps) => string | undefined;
@@ -48,12 +48,21 @@ export function visibleInputs(tree: Tree, input: Input, ids = tree.rootIds): Tre
     });
 }
 
+/** Inputs that an effect may fill even while they are disabled: `set` targets and the `fills` of a `call`. */
+export const filledByEffects = (tree: Tree): ReadonlySet<string> =>
+    new Set(
+        walk(tree).flatMap((c) =>
+            (c.on?.change ?? []).flatMap((e) => ('set' in e ? [e.set] : 'call' in e ? (e.fills ?? []) : [])),
+        ),
+    );
+
 type ValidationResult = { fields: Record<string, string>; form: string[] };
 
 /**
  * Field checks (required, type, field validations) and screen validations for one action.
  * Runs the same in the browser (instant feedback) and on the server (the real gate). `options` are the
  * choices of lookup fields by id; the server passes them, so a value that is not a choice is refused.
+ * A disabled field is skipped; when an effect may fill it, only its type and limits are checked.
  */
 export function validateScreen(
     screen: Tree & Pick<Screen, 'validations'>,
@@ -64,17 +73,19 @@ export function validateScreen(
 ): ValidationResult {
     const input = { ...values, ...context };
     const fields: Record<string, string> = {};
+    const filled = filledByEffects(screen);
     for (const field of visibleInputs(screen, input)) {
-        if (evaluate(field.disabled, input)) continue;
+        const disabled = evaluate(field.disabled, input);
+        if (disabled && !filled.has(field.id)) continue;
         const value = values[field.id];
         const empty = isToggle(field) ? value !== true : !isFilled(value);
         if (empty) {
-            if (evaluate(field.required, input)) fields[field.id] = 'Required';
+            if (!disabled && evaluate(field.required, input)) fields[field.id] = 'Required';
             continue;
         }
         const message =
             fieldTypes[field.type as InputType](value, { options: options[field.id], ...field }) ??
-            field.validations?.find((v) => !evaluate(v.rule, input))?.message;
+            (disabled ? undefined : field.validations?.find((v) => !evaluate(v.rule, input))?.message);
         if (message) fields[field.id] = message;
     }
     const form: string[] = [];

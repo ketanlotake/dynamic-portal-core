@@ -1,7 +1,7 @@
 import type { InputType } from './catalogue.ts';
 import { compute } from './expressions.ts';
-import { isInput, isToggle, visibleInputs } from './fields.ts';
-import { evaluate, fieldsRead, toNumber, type Input, type Values } from './rules.ts';
+import { filledByEffects, isInput, isToggle, visibleInputs } from './fields.ts';
+import { evaluate, fieldsRead, isFilled, toNumber, type Input, type Values } from './rules.ts';
 import type { Option } from './schema/screen.ts';
 import { walk, type Tree, type TreeNode } from './tree.ts';
 
@@ -10,6 +10,7 @@ import { walk, type Tree, type TreeNode } from './tree.ts';
  *
  *   context   $tenant, $product, $today…   the server; nothing can replace it
  *   data      what users entered           the inputs of the screen being sent
+ *             (a disabled one keeps its start value, a hidden one counts as empty: see `settle`)
  *   computed  inputs with `value`          always calculated, never taken from the browser
  *   results   what operations returned     the backend; dropped when a field that clears them changes
  */
@@ -46,57 +47,156 @@ export function startValues(tree: Tree, saved: Input, context: Input): Values {
     const out = { ...saved };
     for (const c of inputsInOrder(tree)) {
         if (c.value === undefined && out[c.id] !== undefined) continue;
-        const start = c.value ?? c.default;
-        out[c.id] =
-            start !== undefined
-                ? (compute(start, { ...out, ...context }) ?? null)
-                : isToggle(c)
-                  ? false
-                  : null;
+        const input = { ...out, ...context };
+        if (c.value !== undefined) out[c.id] = compute(c.value, input) ?? null;
+        else if (c.default !== undefined) out[c.id] = toType(c.type as InputType, compute(c.default, input));
+        else out[c.id] = isToggle(c) ? false : null;
     }
     return out;
 }
 
-/** A sent value as its input type stores it; null when it cannot be one (never happens from our screens). */
-function clean(type: InputType, value: unknown): unknown {
-    if (type === 'checkbox' || type === 'switch') return typeof value === 'boolean' ? value : null;
+/** Whether a value sent by the browser or returned by the backend has its input's real type. Empty always has. */
+export function isOfType(type: InputType, value: unknown): boolean {
+    if (value === null || value === undefined) return true;
+    if (type === 'checkbox' || type === 'switch') return typeof value === 'boolean';
+    if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
+    return typeof value === 'string';
+}
+
+/** The result of a `default` or `set` expression as its input type stores it; null when it cannot be one. */
+export function toType(type: InputType, value: unknown): unknown {
     if (type === 'number') return Number.isNaN(toNumber(value)) ? null : toNumber(value);
-    return typeof value === 'string' ? value : null;
+    const text = type !== 'checkbox' && type !== 'switch';
+    if (text && (typeof value === 'number' || typeof value === 'boolean')) return String(value);
+    return isOfType(type, value) ? (value ?? null) : null;
+}
+
+type Settled = {
+    values: Values;
+    /** Hidden inputs (and their kept labels). */
+    hidden: ReadonlySet<string>;
+    /** Disabled inputs that keep their start value. */
+    locked: ReadonlySet<string>;
+};
+
+/**
+ * What the values of a screen really are, by the state of each input. Browser and server use it, so
+ * what is shown, validated, calculated and saved always agree:
+ *
+ *   hidden     counts as empty
+ *   disabled   keeps its start value (saved, else default), unless an effect fills it
+ *   computed   calculated from the values left
+ *
+ * Hiding one input can show or hide another, so it repeats until nothing changes (rules that
+ * contradict themselves stop after one round per input).
+ */
+export function settle(tree: Tree, values: Input, start: Input, context: Input): Settled {
+    const inputs = walk(tree).filter(isInput);
+    const editable = inputs.filter((c) => c.value === undefined);
+    const filled = filledByEffects(tree);
+    const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) =>
+        a.size === b.size && [...a].every((x) => b.has(x));
+    let hidden: ReadonlySet<string> = new Set();
+    let locked: ReadonlySet<string> = new Set();
+    for (let round = 0; ; round++) {
+        const left = { ...values };
+        for (const { id } of editable)
+            if (hidden.has(id)) left[id] = null;
+            else if (locked.has(id)) left[id] = start[id] ?? null;
+        const out = withComputed(tree, left, context);
+        const input = { ...out, ...context };
+        const shown = new Set(visibleInputs(tree, input).map((c) => c.id));
+        const nowHidden = new Set(
+            inputs
+                .filter((c) => !shown.has(c.id))
+                .flatMap((c) => (c.keepLabel ? [c.id, `${c.id}Label`] : [c.id])),
+        );
+        const nowLocked = new Set(
+            editable
+                .filter((c) => shown.has(c.id) && !filled.has(c.id) && evaluate(c.disabled, input))
+                .map((c) => c.id),
+        );
+        if ((same(hidden, nowHidden) && same(locked, nowLocked)) || round > inputs.length)
+            return { values: out, hidden, locked };
+        hidden = nowHidden;
+        locked = nowLocked;
+    }
 }
 
 /**
  * The server's view of a sent screen: only its own editable inputs are taken from the browser, on top
  * of the saved values. A changed field drops the saved results its `clear` effects name, so a result
- * never stays next to inputs it was not calculated from.
+ * never stays next to inputs it was not calculated from. `wrongType`: inputs whose sent value is not of
+ * their type (never happens from our screens).
  */
 export function acceptValues(
     tree: Tree,
     sent: Input,
     saved: Saved,
     context: Input,
-): { values: Values; results: Values } {
+): { values: Values; results: Values; wrongType: string[] } {
     const start = startValues(tree, { ...saved.data, ...saved.results }, context);
-    const inputs = walk(tree).filter((c) => isInput(c) && c.value === undefined);
-    const entered: Values = {};
-    for (const c of inputs)
-        if (Object.hasOwn(sent, c.id)) entered[c.id] = clean(c.type as InputType, sent[c.id]);
+    const inputs = walk(tree).filter((c) => isInput(c) && c.value === undefined && Object.hasOwn(sent, c.id));
+    const wrongType = inputs.filter((c) => !isOfType(c.type as InputType, sent[c.id])).map((c) => c.id);
+    const entered: Values = Object.fromEntries(
+        inputs.filter((c) => !wrongType.includes(c.id)).map((c) => [c.id, sent[c.id] ?? null]),
+    );
 
-    const input = { ...withComputed(tree, { ...start, ...entered }, context), ...context };
+    const input = { ...settle(tree, { ...start, ...entered }, start, context).values, ...context };
     const results = { ...saved.results };
-    // A hidden field keeps its value in the browser only, so it is not a change.
+    // A hidden field counts as empty but was not changed by the user.
     for (const c of visibleInputs(tree, input)) {
         if (c.value !== undefined || input[c.id] === start[c.id]) continue;
         for (const effect of c.on?.change ?? [])
             if ('clear' in effect && evaluate(effect.when, input, true))
                 for (const id of effect.clear) delete results[id];
     }
-    const values = startValues(tree, { ...saved.data, ...results, ...entered }, context);
-    return { values, results };
+    const kept = startValues(tree, { ...saved.data, ...results, ...entered }, context);
+    return { values: settle(tree, kept, start, context).values, results, wrongType };
+}
+
+/**
+ * Splits what an operation returned: values of this screen's inputs, and everything else. A computed
+ * input is always calculated, so a returned value for it is left out. Fails on a value of the wrong type.
+ */
+export function splitReturned(tree: Tree, returned: Input): { inputs: Values; others: Values } {
+    const inputs: Values = {};
+    const others: Values = {};
+    for (const [id, value] of Object.entries(returned)) {
+        const node = tree.nodes.get(id);
+        if (!node || !isInput(node)) others[id] = value;
+        else if (!isOfType(node.type as InputType, value))
+            throw new TypeError(`"${id}" is not a value for a ${node.type}: ${JSON.stringify(value)}`);
+        else if (node.value === undefined) inputs[id] = value ?? null;
+    }
+    return { inputs, others };
+}
+
+/**
+ * Chosen values that are not one of their options, as `{ id: null }`. For actions that do not validate
+ * (e.g. Back), so they never save such a value. Options that could not be loaded: only the saved value stays.
+ */
+export function unknownChoices(
+    tree: Tree,
+    values: Input,
+    before: Input,
+    context: Input,
+    options: Readonly<Record<string, Option[]>>,
+): Values {
+    const unknown = visibleInputs(tree, { ...values, ...context }).filter((c) => {
+        if (c.type !== 'select' && c.type !== 'radio') return false;
+        const value = values[c.id];
+        if (c.value !== undefined || !isFilled(value)) return false;
+        const known = c.options ?? options[c.id];
+        return known ? !known.some((o) => o.value === value) : value !== before[c.id];
+    });
+    return Object.fromEntries(unknown.map((c) => [c.id, null]));
 }
 
 /**
  * Data to save after a screen was sent: its visible inputs and, for `keepLabel`, the label of the
  * chosen option, looked up here and never taken from the browser. Hidden inputs are removed.
+ * `values` are settled (see `settle`).
  */
 export function dataToSave(
     tree: Tree,
@@ -107,16 +207,10 @@ export function dataToSave(
 ): Values {
     const data: Values = { ...before };
     const shown = new Set(visibleInputs(tree, { ...values, ...context }).map((c) => c.id));
-    const inputs = walk(tree).filter(isInput);
-    // Without the hidden values, fields that depended on them are hidden too.
-    const left: Values = { ...values, ...context };
-    for (const c of inputs) if (!shown.has(c.id)) delete left[c.id];
-    const stillShown = new Set(visibleInputs(tree, left).map((c) => c.id));
-
-    for (const c of inputs) {
+    for (const c of walk(tree).filter(isInput)) {
         const value = values[c.id];
         const label = `${c.id}Label`;
-        if (!shown.has(c.id) || !stillShown.has(c.id)) {
+        if (!shown.has(c.id)) {
             delete data[c.id];
             if (c.keepLabel) delete data[label];
             continue;

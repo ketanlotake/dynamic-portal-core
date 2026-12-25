@@ -24,22 +24,28 @@ import {
     fieldsRead,
     isInput,
     isValid,
+    settle,
     startValues,
+    toType,
     validateScreen,
     walk,
-    withComputed,
     type Action,
     type ActionAnswer,
     type ActionRequest,
     type CallAnswer,
     type CallRequest,
+    type Effect,
     type Failure,
+    type InputType,
     type ResolvedScreen,
     type TreeNode,
     type Values,
 } from '@portal/engine';
 import { ScreenContext, useValues, type LoadedOptions } from './context.tsx';
-import { Computed, Nodes } from './Node.tsx';
+import { patience } from './inputs.tsx';
+import { Nodes, Settle } from './Node.tsx';
+
+type CallEffect = Extract<Effect, { call: string }>;
 
 type Props = {
     screen: ResolvedScreen;
@@ -61,101 +67,225 @@ type Props = {
 const messages = ({ error, form = [] }: Failure, fallback: string) =>
     form.length ? form : [error ?? fallback];
 
+/** The browser's Back and Forward show a remembered page, which may be older than the last save. */
+let restored = false;
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => (restored = true));
+
 /**
  * Draws any screen from its resolved definition and runs its behaviour: rules, computed values,
  * change effects, lookups, validation and actions. It knows no tenant, product or screen.
  *
  * Typing never re-draws the whole form: each component subscribes only to the fields it reads
  * (Node.tsx), and this component watches nothing.
+ *
+ * One thing at a time: an action waits for running `call` effects, and the form is locked from then
+ * until the answer (or the next screen) is shown.
  */
 export function ScreenRenderer({ screen, api, base, context, saved, savedAt, options = {} }: Props) {
     const router = useRouter();
     const inputs = useMemo(() => walk(screen).filter(isInput), [screen]);
-    const computed = useMemo(() => inputs.filter((c) => c.value !== undefined), [inputs]);
+    const ruled = useMemo(() => walk(screen).filter((c) => isInput(c) || c.visible !== undefined), [screen]);
     const fixed = { ...context, ...saved };
-    const { control, getValues, setValue, setError, clearErrors, reset } = useForm<Values>({
-        defaultValues: startValues(screen, saved, context),
+    const start = useMemo(() => startValues(screen, saved, context), [screen, saved, context]);
+    const { control, getValues, getFieldState, setValue, setError, clearErrors, reset } = useForm<Values>({
+        defaultValues: start,
     });
+    const [hidden, setHidden] = useState(() => settle(screen, start, start, context).hidden);
     const [running, setRunning] = useState<string>();
-    const [refreshing, startRefresh] = useTransition();
+    const [moving, startMove] = useTransition();
+    const [calling, setCalling] = useState<string[]>([]);
     const [banner, setBanner] = useState<string[]>([]);
     const [confirming, setConfirming] = useState<Action>();
-    const busy = !!running || refreshing;
+    const busy = !!running || moving;
 
-    // The menu's "new" entry can leave the saved work while this screen stays open: start empty.
-    const lastSavedAt = useRef(savedAt);
+    /** Counts changes, to know which of two is newer. */
+    const count = useRef(0);
+    /** When each field last changed. */
+    const changedAt = useRef(new Map<string, number>());
+    /** Running `call` effects by component; `done` is false when one failed. */
+    const calls = useRef(new Map<string, { controller: AbortController; done: Promise<boolean> }>());
+    /** False once the user left, or clicked a link to leave: later answers are ignored. */
+    const open = useRef(true);
+    const focusOn = useRef<string>(undefined);
+
+    const stopCalls = () => {
+        for (const { controller } of calls.current.values()) controller.abort();
+        calls.current.clear();
+    };
+
     useEffect(() => {
-        if (lastSavedAt.current && !savedAt) reset(startValues(screen, {}, context));
-        lastSavedAt.current = savedAt;
+        open.current = true;
+        if (restored) startMove(() => router.refresh());
+        restored = false;
+        const running = calls.current;
+        const leaving = (e: MouseEvent) => {
+            const link = e.target instanceof Element && e.target.closest('a[href]');
+            if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey) open.current = false;
+        };
+        document.addEventListener('click', leaving);
+        return () => {
+            document.removeEventListener('click', leaving);
+            open.current = false;
+            for (const { controller } of running.values()) controller.abort();
+        };
+    }, [router]);
+
+    // The server saved, or the menu's "new" entry left the saved work: show what the server has now.
+    const shownAt = useRef(savedAt);
+    useEffect(() => {
+        if (shownAt.current === savedAt) return;
+        shownAt.current = savedAt;
+        stopCalls();
+        reset(start);
     });
 
-    /** The form's values now, computed fields included. */
-    const current = () => withComputed(screen, getValues(), context);
+    // Once the form is unlocked, because a locked form cannot take the focus.
+    useEffect(() => {
+        if (busy || !focusOn.current) return;
+        document
+            .getElementById(`c-${focusOn.current}`)
+            ?.querySelector<HTMLElement>('input, [role="combobox"]')
+            ?.focus();
+        focusOn.current = undefined;
+    });
+
+    /** The screen's values now: hidden ones empty, computed fields included. */
+    const current = () => settle(screen, getValues(), start, context).values;
     /** What the server accepts: the values of this screen's inputs. */
     const inputsOnly = (values: Values) => Object.fromEntries(inputs.map(({ id }) => [id, values[id]]));
 
     async function post<T>(
         path: string,
         body: object,
+        signal?: AbortSignal,
     ): Promise<{ ok: true; body: T } | { ok: false; status: number; body: Failure }> {
         const response = await fetch(`${api}/${path}`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(body),
+            signal,
         });
         const answer = await response.json().catch(() => undefined);
         if (response.ok && answer) return { ok: true, body: answer };
         return { ok: false, status: response.status, body: answer ?? { error: 'Unexpected response' } };
     }
 
-    const setValues = (values: Values) => {
-        for (const [id, value] of Object.entries(values)) setValue(id, value);
-    };
+    /** A message goes when its field, or a field its check reads, changes. */
+    function clearMessages(id: string) {
+        const reading = inputs.filter((c) =>
+            fieldsRead(
+                c.required,
+                c.disabled,
+                c.validations?.map((v) => v.rule),
+            ).includes(id),
+        );
+        const crossField = screen.validations.filter((v) => fieldsRead(v.rule).includes(id));
+        const shown = [id, ...reading.map((c) => c.id), ...crossField.flatMap((v) => v.field ?? [])];
+        // Clearing re-draws every field, so only when there is something to clear.
+        const wrong = shown.filter((name) => getFieldState(name).error);
+        if (wrong.length) clearErrors(wrong);
+    }
+
+    function fill(id: string, value: unknown, at = ++count.current) {
+        const node = screen.nodes.get(id);
+        if (node?.value !== undefined || (getValues(id) ?? null) === (value ?? null)) return;
+        changedAt.current.set(id, at);
+        setValue(id, value ?? null);
+        clearMessages(id);
+        for (const effect of node?.on?.change ?? [])
+            if ('clear' in effect && evaluate(effect.when, { ...current(), ...context }, true))
+                for (const result of effect.clear) if (!screen.nodes.has(result)) setValue(result, null);
+    }
+
+    /** Runs a `call` effect. Its answer never replaces a value that changed after it was asked for. */
+    async function call(node: TreeNode, effect: CallEffect, at: number, controller: AbortController) {
+        const timer = setTimeout(() => controller.abort(), patience);
+        setCalling((ids) => [...ids, node.id]);
+        try {
+            const request: CallRequest = {
+                screen: screen.id,
+                component: node.id,
+                operation: effect.call,
+                data: inputsOnly(current()),
+            };
+            const answer = await post<CallAnswer>('call', request, controller.signal);
+            if (!isLatest(node, controller)) return true;
+            if (!answer.ok) {
+                setError(node.id, { message: messages(answer.body, 'Could not load data').join(' ') });
+                return false;
+            }
+            const { locked } = settle(screen, getValues(), start, context);
+            for (const [id, value] of Object.entries(answer.body.values))
+                if (!locked.has(id) && (changedAt.current.get(id) ?? 0) <= at) fill(id, value, at);
+            return true;
+        } catch {
+            if (!isLatest(node, controller)) return true;
+            setError(node.id, { message: 'Could not load data, please try again' });
+            return false;
+        } finally {
+            clearTimeout(timer);
+            setCalling((ids) => ids.toSpliced(ids.indexOf(node.id), 1));
+        }
+    }
+    const isLatest = (node: TreeNode, controller: AbortController) =>
+        open.current && calls.current.get(node.id)?.controller === controller;
 
     /** Runs a component's change effects in order: set, clear, call (backend). */
-    async function changed(node: TreeNode) {
+    async function runEffects(node: TreeNode, at: number, controller: AbortController) {
+        let ok = true;
         for (const effect of node.on?.change ?? []) {
-            const values = current();
-            const input = { ...values, ...context };
+            const input = { ...current(), ...context };
             if (!evaluate(effect.when, input, true)) continue;
-            if ('set' in effect) setValue(effect.set, compute(effect.to, input));
-            else if ('clear' in effect) for (const id of effect.clear) setValue(id, null);
+            if ('set' in effect) {
+                const target = screen.nodes.get(effect.set);
+                fill(effect.set, toType(target?.type as InputType, compute(effect.to, input)), at);
+            } else if ('clear' in effect) for (const id of effect.clear) fill(id, null, at);
             else {
-                const request: CallRequest = {
-                    screen: screen.id,
-                    component: node.id,
-                    operation: effect.call,
-                    data: inputsOnly(values),
-                };
-                try {
-                    const answer = await post<CallAnswer>('call', request);
-                    if (answer.ok) setValues(answer.body.values);
-                    else setBanner(messages(answer.body, 'Could not load data'));
-                } catch {
-                    setBanner(['Network error, please try again']);
-                }
+                ok = (await call(node, effect, at, controller)) && ok;
+                if (!isLatest(node, controller)) return true;
             }
         }
+        return ok;
+    }
+
+    /** After a user changed a component: its effects start again, whatever they were doing. */
+    function changed(node: TreeNode) {
+        const at = ++count.current;
+        changedAt.current.set(node.id, at);
+        clearMessages(node.id);
+        calls.current.get(node.id)?.controller.abort();
+        calls.current.delete(node.id);
+        const controller = new AbortController();
+        if (!node.on?.change?.some((e) => 'call' in e)) return void runEffects(node, at, controller);
+        const entry = { controller, done: Promise.resolve(true) };
+        calls.current.set(node.id, entry);
+        entry.done = runEffects(node, at, controller).finally(() => {
+            if (calls.current.get(node.id) === entry) calls.current.delete(node.id);
+        });
     }
 
     function showErrors(fields: Record<string, string>, form: string[]) {
-        setBanner(form);
+        setBanner([...form]);
         const entries = Object.entries(fields);
         for (const [id, message] of entries) setError(id, { message });
-        const first = entries[0]?.[0];
-        if (first)
-            document
-                .getElementById(`c-${first}`)
-                ?.querySelector<HTMLElement>('input, [role="combobox"]')
-                ?.focus();
-        else if (form.length) window.scrollTo({ top: 0, behavior: 'smooth' });
+        focusOn.current = entries[0]?.[0];
+        if (!entries.length && form.length) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     /** Validates first, then asks for confirmation (if configured), then runs. */
     async function run(action: Action, confirmed = false) {
+        open.current = true;
         setConfirming(undefined);
         clearErrors();
         setBanner([]);
+        if (action.kind === 'submit' && calls.current.size) {
+            setRunning(action.id);
+            const done = await Promise.all([...calls.current.values()].map((c) => c.done));
+            setRunning(undefined);
+            if (!open.current) return;
+            // The message is at the field whose effect failed.
+            if (done.includes(false)) return;
+        }
         const values = current();
         if (action.kind === 'submit' && action.validate) {
             const result = validateScreen(screen, values, context, action.id);
@@ -163,6 +293,7 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
         }
         if (action.confirm && !confirmed) return setConfirming(action);
         if (action.kind === 'reset') {
+            stopCalls();
             // Also clears saved values that are not inputs, such as a calculated result.
             const cleared = Object.fromEntries(Object.keys(saved).map((id) => [id, null]));
             return reset({ ...cleared, ...startValues(screen, {}, context) });
@@ -176,16 +307,20 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
                 data: inputsOnly(values),
             };
             const answer = await post<ActionAnswer>('action', request);
+            // The user left while it ran: stay where they are.
+            if (!open.current) return;
             if (!answer.ok && answer.status === 422)
                 return showErrors(answer.body.fields ?? {}, answer.body.form ?? []);
             if (!answer.ok) return setBanner(messages(answer.body, 'Something went wrong'));
             const { body } = answer;
-            if (body.next && body.next !== screen.id) return router.push(`${base}/${body.next}`);
-            // Same screen: show the new values and keep everything else as it is.
-            setValues(body.values);
-            startRefresh(() => router.refresh());
+            // Locked until the next screen is there.
+            if (body.next && body.next !== screen.id)
+                return startMove(() => router.push(`${base}/${body.next}`));
+            // Same screen: show the new values now, then everything as the server saved it.
+            for (const [id, value] of Object.entries(body.values)) setValue(id, value);
+            startMove(() => router.refresh());
         } catch {
-            setBanner(['Network error, please try again']);
+            if (open.current) setBanner(['Network error, please try again']);
         } finally {
             setRunning(undefined);
         }
@@ -198,7 +333,23 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
 
     return (
         <ScreenContext.Provider
-            value={{ api, screen, control, setValue, getValues, context, fixed, options, changed }}
+            value={{
+                api,
+                screen,
+                control,
+                setValue,
+                getValues,
+                start,
+                hidden,
+                setHidden,
+                calling,
+                context,
+                fixed,
+                options,
+                changed,
+                fill,
+                clearMessages,
+            }}
         >
             <Stack
                 spacing={3}
@@ -231,8 +382,9 @@ export function ScreenRenderer({ screen, api, base, context, saved, savedAt, opt
                         ))}
                     </Alert>
                 )}
-                {computed.length > 0 && <Computed nodes={computed} />}
+                {ruled.length > 0 && <Settle nodes={ruled} />}
                 <Box
+                    inert={busy}
                     sx={{
                         display: 'grid',
                         gap: 2,

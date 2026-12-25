@@ -1,9 +1,10 @@
 'use client';
 import { memo, useEffect, useMemo } from 'react';
-import { useFormState } from 'react-hook-form';
+import { useFormState, useWatch } from 'react-hook-form';
 import { Alert, Grid } from '@mui/material';
-import { evaluate, fieldsRead, isComponentType, isInput, withComputed, type TreeNode } from '@portal/engine';
+import { evaluate, fieldsRead, isComponentType, isInput, settle, type TreeNode } from '@portal/engine';
 import { useScreen, useValues } from './context.tsx';
+import { str } from './inputs.tsx';
 import { gridSize, registry } from './registry.tsx';
 
 /** Draws the components with these ids, in order; each one draws its own children the same way. */
@@ -21,7 +22,7 @@ function readsOf(node: TreeNode): string[] {
 
 /** One component. Typing re-draws it only when a field it reads or its own error changes. */
 const Node = memo(function Node({ node }: { node: TreeNode }) {
-    const { control } = useScreen();
+    const { control, calling } = useScreen();
     const reads = useMemo(() => readsOf(node), [node]);
     const values = useValues(reads);
     const { errors } = useFormState({ control, name: node.id });
@@ -36,6 +37,7 @@ const Node = memo(function Node({ node }: { node: TreeNode }) {
                     disabled: evaluate(node.disabled, values),
                     readOnly: node.value !== undefined,
                     error: errors[node.id] && String(errors[node.id]?.message ?? 'Invalid'),
+                    help: calling.includes(node.id) ? 'Loading…' : str(node.help),
                     children: <Nodes ids={node.childIds} />,
                 })
             ) : (
@@ -45,15 +47,27 @@ const Node = memo(function Node({ node }: { node: TreeNode }) {
     );
 });
 
-/** Keeps the computed (`value`) fields equal to their expressions. Draws nothing. */
-export function Computed({ nodes }: { nodes: readonly TreeNode[] }) {
-    const { screen, context, setValue, getValues } = useScreen();
-    // Re-draws, and so runs the effect, when a field an expression reads changes.
-    useValues(useMemo(() => fieldsRead(nodes.map((c) => c.value)), [nodes]));
+/** Keeps hidden, disabled and computed inputs as `settle` says they are. Draws nothing. */
+export function Settle({ nodes }: { nodes: readonly TreeNode[] }) {
+    const { screen, control, context, start, hidden, setHidden, setValue, getValues, clearMessages } =
+        useScreen();
+    // Re-draws, and so runs the effect, when a field one of these rules or expressions reads changes.
+    useWatch({ control, name: useMemo(() => settleReads(nodes), [nodes]) });
     useEffect(() => {
         const now = getValues();
-        const next = withComputed(screen, now, context);
-        for (const { id } of nodes) if (next[id] !== (now[id] ?? null)) setValue(id, next[id]);
+        const next = settle(screen, now, start, context);
+        for (const { id, value } of nodes) {
+            if (value === undefined && !next.locked.has(id)) continue;
+            if (next.values[id] === (now[id] ?? null)) continue;
+            setValue(id, next.values[id]);
+            clearMessages(id);
+        }
+        if (String([...next.hidden]) !== String([...hidden])) setHidden(next.hidden);
     });
     return null;
 }
+
+const settleReads = (nodes: readonly TreeNode[]) => [
+    '$none',
+    ...fieldsRead(nodes.map((c) => [c.visible, c.disabled, c.value])),
+];

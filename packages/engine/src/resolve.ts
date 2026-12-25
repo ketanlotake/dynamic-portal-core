@@ -87,14 +87,15 @@ export async function resolveScreen(
     // A screen opens only at its own level: tenant screens without a product, product screens with one.
     if (!file || (file.level === 'tenant') !== !scope.product) return undefined;
     const applied = overrideScopes(scope).filter((s) => existing.includes(s));
-    const [overrides, sections, flow] = await Promise.all([
+    const [overrides, flow] = await Promise.all([
         Promise.all(applied.map((s) => source.override(screenId, s))),
-        readSections(source, file.components),
         file.flow ? source.flow(file.flow) : undefined,
     ]);
     if (file.flow && !flow) throw new Error(`${screenId}: flow "${file.flow}" not found (config/flows/)`);
     const current = flow ? flow.steps.findIndex((s) => s.screens.includes(screenId)) + 1 : 0;
     const { components, ...rest } = file;
+    const added = overrides.flatMap((o) => o?.add?.map((a) => a.component) ?? []);
+    const sections = await readSections(source, [...components, ...added]);
     let screen: ResolvedScreen = {
         ...rest,
         ...buildTree(expandSections(components, sections)),
@@ -102,7 +103,7 @@ export async function resolveScreen(
     };
     overrides.forEach((override, i) => {
         try {
-            if (override) screen = applyOverride(screen, override);
+            if (override) screen = applyOverride(screen, override, sections);
         } catch (error) {
             throw new Error(`${screenId}/overrides/${applied[i]}.json: ${(error as Error).message}`);
         }

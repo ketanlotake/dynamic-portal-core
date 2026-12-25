@@ -8,13 +8,21 @@ import {
     FormHelperText,
     FormLabel,
     InputAdornment,
+    Link,
     MenuItem,
     Radio,
     RadioGroup,
     Switch,
     TextField,
 } from '@mui/material';
-import { lookupParams, type LookupAnswer, type Option, type TreeNode, type Values } from '@portal/engine';
+import {
+    isFilled,
+    lookupParams,
+    type LookupAnswer,
+    type Option,
+    type TreeNode,
+    type Values,
+} from '@portal/engine';
 import { useScreen } from './context.tsx';
 
 /** What every renderer receives. Rules are already evaluated by Node.tsx. */
@@ -27,6 +35,8 @@ export type RenderProps = {
     /** Computed (`value`) fields are read-only. */
     readOnly: boolean;
     error?: string;
+    /** Hint under the field; "Loading…" while its `call` effect runs. */
+    help?: string;
     children: ReactNode;
 };
 
@@ -43,27 +53,61 @@ function useField(node: TreeNode) {
     return { field, change };
 }
 
-/** Fixed `options`, or the options of a backend lookup, loaded again when its parameters change. */
-function useOptions(node: TreeNode, values: Values): { options: Option[]; loading: boolean } {
-    const { api, screen, options } = useScreen();
+type Choices = { options: Option[]; loading: boolean; help?: ReactNode };
+
+/** How long the browser waits for options or a `call` effect. */
+export const patience = 15_000;
+
+/**
+ * Choices of a select or radio: fixed `options`, or those of a backend lookup, loaded again when its
+ * parameters change. A value that is no longer a choice is removed; choices that cannot be loaded
+ * show a message and "Try again".
+ */
+function useChoices({ node, values, readOnly, help }: RenderProps, value: unknown): Choices {
+    const { api, screen, options, fill } = useScreen();
     const params = lookupParams(node, values);
     const key = JSON.stringify(params);
-    const [loaded, setLoaded] = useState(options[node.id]);
+    const [loaded, setLoaded] = useState<{ key: string; options?: Option[] } | undefined>(options[node.id]);
     const loading = !!node.optionsFrom && loaded?.key !== key;
     useEffect(() => {
         if (!loading) return;
+        let current = true;
         const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), patience);
         const query = new URLSearchParams({ screen: screen.id, component: node.id, ...params });
+        const finish = (answer?: LookupAnswer) => {
+            clearTimeout(timer);
+            if (current) setLoaded({ key, options: answer?.options });
+        };
         fetch(`${api}/lookup?${query}`, { signal: controller.signal })
-            .then((r) => (r.ok ? r.json() : { options: [] }))
-            .then((body: LookupAnswer) => setLoaded({ key, options: body.options }))
-            .catch(() => undefined);
-        return () => controller.abort();
+            .then((r) => (r.ok ? r.json() : undefined))
+            .then(finish, () => finish());
+        return () => {
+            current = false;
+            clearTimeout(timer);
+            controller.abort();
+        };
         // `params` is new on every draw; `key` is its value.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [api, screen.id, node.id, key, loading]);
-    if (!node.optionsFrom) return { options: node.options ?? [], loading };
-    return { options: loading ? [] : (loaded?.options ?? []), loading };
+
+    const known = node.optionsFrom ? (loading ? undefined : loaded?.options) : (node.options ?? []);
+    const gone = !!known && !readOnly && isFilled(value) && !known.some((o) => o.value === value);
+    useEffect(() => {
+        if (gone) fill(node.id, null);
+    });
+    useKeptLabel(node, known ?? [], values);
+
+    const failed = !loading && !known;
+    const retry = (
+        <>
+            The choices could not be loaded.{' '}
+            <Link component="button" type="button" variant="caption" onClick={() => setLoaded(undefined)}>
+                Try again
+            </Link>
+        </>
+    );
+    return { options: known ?? [], loading, help: loading ? 'Loading…' : failed ? retry : help };
 }
 
 /** For `keepLabel`: keeps "<id>Label" in step with the value, also for defaults and saved values. */
@@ -79,7 +123,7 @@ function useKeptLabel(node: TreeNode, options: Option[], values: Values) {
 
 const inputTypes: Record<string, string> = { email: 'email', number: 'number', date: 'date' };
 
-export function InputField({ node, required, disabled, readOnly, error }: RenderProps) {
+export function InputField({ node, required, disabled, readOnly, error, help }: RenderProps) {
     const { field, change } = useField(node);
     const isNumber = node.type === 'number';
     return (
@@ -97,7 +141,7 @@ export function InputField({ node, required, disabled, readOnly, error }: Render
             required={required}
             disabled={disabled}
             error={!!error}
-            helperText={error ?? str(node.help)}
+            helperText={error ?? help}
             fullWidth
             slotProps={{
                 inputLabel: node.type === 'date' || readOnly ? { shrink: true } : undefined,
@@ -115,10 +159,10 @@ export function InputField({ node, required, disabled, readOnly, error }: Render
     );
 }
 
-export function SelectField({ node, values, required, disabled, readOnly, error }: RenderProps) {
+export function SelectField(props: RenderProps) {
+    const { node, required, disabled, readOnly, error } = props;
     const { field, change } = useField(node);
-    const { options, loading } = useOptions(node, values);
-    useKeptLabel(node, options, values);
+    const { options, loading, help } = useChoices(props, field.value);
     return (
         <TextField
             {...field}
@@ -129,7 +173,7 @@ export function SelectField({ node, values, required, disabled, readOnly, error 
             required={required}
             disabled={disabled || loading}
             error={!!error}
-            helperText={error ?? (loading ? 'Loading…' : str(node.help))}
+            helperText={error ?? help}
             fullWidth
             slotProps={{
                 input: { readOnly },
@@ -146,12 +190,12 @@ export function SelectField({ node, values, required, disabled, readOnly, error 
     );
 }
 
-export function RadioField({ node, values, required, disabled, error }: RenderProps) {
+export function RadioField(props: RenderProps) {
+    const { node, required, disabled, readOnly, error } = props;
     const { field, change } = useField(node);
-    const { options } = useOptions(node, values);
-    useKeptLabel(node, options, values);
+    const { options, help } = useChoices(props, field.value);
     return (
-        <FormControl error={!!error} required={required} disabled={disabled}>
+        <FormControl error={!!error} required={required} disabled={disabled || readOnly}>
             <FormLabel>{node.label}</FormLabel>
             <RadioGroup
                 row
@@ -163,18 +207,18 @@ export function RadioField({ node, values, required, disabled, error }: RenderPr
                     <FormControlLabel key={o.value} value={o.value} control={<Radio />} label={o.label} />
                 ))}
             </RadioGroup>
-            <FormHelperText>{error ?? str(node.help)}</FormHelperText>
+            <FormHelperText>{error ?? help}</FormHelperText>
         </FormControl>
     );
 }
 
 /** Checkbox or switch. */
-export function ToggleField({ node, required, disabled, error }: RenderProps) {
+export function ToggleField({ node, required, disabled, readOnly, error, help }: RenderProps) {
     const { field, change } = useField(node);
     const Toggle = node.type === 'switch' ? Switch : Checkbox;
-    const hint = error ?? str(node.help);
+    const hint = error ?? help;
     return (
-        <FormControl error={!!error} required={required} disabled={disabled}>
+        <FormControl error={!!error} required={required} disabled={disabled || readOnly}>
             <FormControlLabel
                 label={node.label}
                 control={

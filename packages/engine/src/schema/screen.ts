@@ -7,8 +7,13 @@ import { ExprSchema, Id, RuleSchema, type Expr, type Rule } from './rules.ts';
 const EffectSchema = z.union([
     z.object({ set: z.string(), to: ExprSchema, when: RuleSchema.optional() }).strict(),
     z.object({ clear: z.array(z.string()), when: RuleSchema.optional() }).strict(),
-    /** Runs a backend operation; returned values fill inputs of this screen (other values are not saved). */
-    z.object({ call: z.string(), when: RuleSchema.optional() }).strict(),
+    /**
+     * Runs a backend operation; returned values fill inputs of this screen (other values are not saved).
+     * `fills` names the disabled inputs it may fill too.
+     */
+    z
+        .object({ call: z.string(), fills: z.array(z.string()).optional(), when: RuleSchema.optional() })
+        .strict(),
 ]);
 export type Effect = z.infer<typeof EffectSchema>;
 
@@ -64,6 +69,20 @@ export type ComponentProps = {
 };
 export type Component = ComponentProps & { children?: Component[] };
 
+/** Properties whose value has the same shape in every component type. */
+const componentFields = {
+    label: z.string(),
+    visible: RuleSchema,
+    required: RuleSchema,
+    disabled: RuleSchema,
+    default: ExprSchema,
+    value: ExprSchema,
+    on: EventsSchema,
+    validations: z.array(ValidationSchema),
+    options: z.array(OptionSchema),
+    optionsFrom: OptionsFromSchema,
+};
+
 export const ComponentSchema: z.ZodType<Component> = z
     .lazy(() =>
         z
@@ -77,16 +96,7 @@ export const ComponentSchema: z.ZodType<Component> = z
                 type: z.string().min(1).optional(),
                 /** A shared section from config/sections/<use>.json; other keys here replace its own. */
                 use: z.string().optional(),
-                label: z.string().optional(),
-                visible: RuleSchema.optional(),
-                required: RuleSchema.optional(),
-                disabled: RuleSchema.optional(),
-                default: ExprSchema.optional(),
-                value: ExprSchema.optional(),
-                on: EventsSchema.optional(),
-                validations: z.array(ValidationSchema).optional(),
-                options: z.array(OptionSchema).optional(),
-                optionsFrom: OptionsFromSchema.optional(),
+                ...z.object(componentFields).partial().shape,
                 children: z.array(ComponentSchema).optional(),
             })
             .catchall(z.unknown())
@@ -94,6 +104,27 @@ export const ComponentSchema: z.ZodType<Component> = z
             .refine((c) => !!c.id || !!c.use, 'a component needs an "id"'),
     )
     .meta({ id: 'Component' }) as z.ZodType<Component>;
+
+/** Where a component is in the screen and which one it is; a patch cannot change these. */
+const fixedKeys = ['id', 'use', 'children', 'parentId', 'childIds'];
+
+/** New property values of one component. `null` removes the property. */
+const PatchSchema = z
+    .object({
+        type: z.string().min(1),
+        ...Object.fromEntries(Object.entries(componentFields).map(([k, field]) => [k, field.nullable()])),
+    })
+    .partial()
+    .catchall(z.unknown())
+    .superRefine((patch, context) => {
+        for (const key of fixedKeys)
+            if (key in patch)
+                context.addIssue({
+                    code: 'custom',
+                    path: [key],
+                    message: `a patch cannot change "${key}"; use add / remove`,
+                });
+    });
 
 // ---------------------------------------------------------------------------------------- actions
 
@@ -205,8 +236,8 @@ export const OverrideSchema = z
         description: z.string(),
         title: z.string(),
         available: RuleSchema,
-        /** Changes properties of components by id. */
-        patch: z.record(z.string(), z.record(z.string(), z.unknown())),
+        /** Changes properties of components by id; `null` removes a property. */
+        patch: z.record(z.string(), PatchSchema),
         /** Adds components inside `into` (or at the root), after `after` (or at the end). */
         add: z.array(
             z
