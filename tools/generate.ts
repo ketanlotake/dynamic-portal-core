@@ -16,6 +16,7 @@ import {
     TenantSchema,
     FlowSchema,
     catalogue,
+    componentId,
     commonProps,
     inputProps,
     patchProps,
@@ -56,8 +57,13 @@ function componentSchema(): Json {
                 properties: {
                     ...Object.fromEntries(props.map(([k, p]) => [k, propJson(p)])),
                     ...(spec.children ? { children } : {}),
+                    id: { ...propJson(commonProps.id), pattern: componentId.source },
                     type: { const: type },
                 },
+                // Exactly one of the two, as check:config says.
+                ...('optionsFrom' in spec.props
+                    ? { oneOf: ['options', 'optionsFrom'].map((key) => ({ required: [key] })) }
+                    : {}),
                 required: props.filter(([, p]) => p.required).map(([k]) => k),
                 additionalProperties: false,
             };
@@ -66,7 +72,12 @@ function componentSchema(): Json {
 }
 
 /** `{ "use": "<id>" }`: a shared section from config/sections/; other keys replace its own. */
-const useSection: Json = { type: 'object', required: ['use'], not: { required: ['type'] } };
+const useSection: Json = {
+    type: 'object',
+    properties: { use: { type: 'string' } },
+    required: ['use'],
+    not: { required: ['type'] },
+};
 
 /** zod → JSON Schema, then swaps the generic Component definition for the catalogue one. */
 function toJson(schema: z.ZodType): Json {

@@ -1,32 +1,13 @@
-# Who reviews what. Replace the owner with the real team handle as teams are created
-# (e.g. @org/platform-team). Later lines win.
+# Who reviews what. Later lines win. Two teams:
+#   Platform team   the framework: engine, rendering, portal, tools, backend core, CI, docs
+#   Developers      the screens built with it: configuration and the backend logic of screens
+# Replace @ketanlotake with each team's GitHub names, or its team handle once the repository
+# belongs to an organization.
 
-*                                   @ketanlotake
+# Platform team: everything not listed below.
+*                                                               @ketanlotake
 
-# Platform team: the engine and rendering. Changes here affect every screen and tenant.
-/packages/                          @ketanlotake
-/apps/web/                          @ketanlotake
-/tools/                             @ketanlotake
-/eslint.config.mjs                  @ketanlotake
-/.github/                           @ketanlotake
-
-# Feature teams: one line per screen folder (screen + all its overrides).
-/config/screens/home/                       @ketanlotake
-/config/screens/illustration-*/             @ketanlotake
-
-# Shared by many screens: one change here can affect all of them.
-/config/sections/                   @ketanlotake
-/config/flows/                      @ketanlotake
-
-# Tenant onboarding team: tenants and their branding.
-/config/tenants/                    @ketanlotake
-
-# Sales: which tenant sells which product, names and sale dates.
-/config/offerings/                  @ketanlotake
-
-# Product owners: products and the menu.
-/config/products/                   @ketanlotake
-/config/menu.json                   @ketanlotake
-
-# Backend team.
-/backend/                           @ketanlotake
+# Developers
+/config/                                                        @ketanlotake
+/backend/src/main/java/com/portal/backend/illustration/         @ketanlotake
+/backend/src/main/java/com/portal/backend/lookup/SampleLookups.java  @ketanlotake

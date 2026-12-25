@@ -2,16 +2,12 @@
 
 ## Teams and ownership
 
-| Area                               | Owner (see `.github/CODEOWNERS`) | Typical change               |
-| ---------------------------------- | -------------------------------- | ---------------------------- |
-| `config/screens/<screen>/`         | feature team of that screen      | components, rules, overrides |
-| `config/sections/`, `flows/`       | platform team                    | parts shared by many screens |
-| `config/tenants/`                  | tenant onboarding                | new tenant, branding         |
-| `config/products/`, `menu.json`    | product owners                   | products, menu               |
-| `packages/`, `apps/web/`, `tools/` | platform team                    | new capability for everyone  |
-| `backend/`                         | backend team                     | operations, lookups, storage |
+| Team          | Owns (see `.github/CODEOWNERS`)                                     | Typical change                               |
+| ------------- | ------------------------------------------------------------------- | -------------------------------------------- |
+| Platform team | the framework: `packages/`, `apps/web/`, `tools/`, backend core, CI | new capability for everyone                  |
+| Developers    | `config/` and the backend operations and lookups of screens         | screens, rules, overrides, tenants, products |
 
-A screen folder holds the screen and all its overrides, so a feature team rarely conflicts with another.
+A screen folder holds the screen and all its overrides, so developers rarely conflict with each other.
 
 ## Workflow
 
@@ -27,6 +23,6 @@ A screen folder holds the screen and all its overrides, so a feature team rarely
 
 - No tenant or product names in code (enforced).
 - No screen order in code: use `next` rules.
-- Layers are enforced by ESLint; do not disable the rule, ask the platform team.
+- Layers are enforced by ESLint, also for relative imports; import another package by its name. Do not disable the rule, ask the platform team.
 - Generated files (`schema/`, `docs/catalogue.md`) change only through `pnpm generate` (CI checks).
 - Paths in tools use `path.join`; commit with LF line endings (`.gitattributes`).

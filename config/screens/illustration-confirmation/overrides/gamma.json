@@ -1,0 +1,15 @@
+{
+  "description": "Gamma does not ask for gender.",
+  "patch": {
+    "insuredItems": {
+      "items": [
+        { "field": "firstName", "label": "First name" },
+        { "field": "lastName", "label": "Last name" },
+        { "field": "birthDate", "label": "Date of birth" },
+        { "field": "age", "label": "Age" },
+        { "field": "occupationLabel", "label": "Occupation" },
+        { "field": "smoker", "label": "Smoker" }
+      ]
+    }
+  }
+}

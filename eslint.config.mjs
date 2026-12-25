@@ -1,10 +1,26 @@
 // Lint rules double as architecture rules: each package may only import what its layer allows.
+import { builtinModules } from 'node:module';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
 
 const ui = ['react', 'react-dom', 'next', 'next/*', '@mui/*', '@emotion/*', 'react-hook-form'];
 const restrict = (patterns, message) => ({
-    'no-restricted-imports': ['error', { patterns: patterns.map((group) => ({ group: [group], message })) }],
+    'no-restricted-imports': [
+        'error',
+        {
+            // Without "node:" a Node API would pass the layers' own rules.
+            paths: builtinModules
+                .filter((name) => !name.startsWith('node:'))
+                .map((name) => ({ name, message: `Write "node:${name}".` })),
+            patterns: [
+                ...patterns.map((group) => ({ group: [group], message })),
+                {
+                    regex: '^\\.\\./(.*/)?(src|tools|apps|packages)/',
+                    message: 'Import another package by its name (@portal/…).',
+                },
+            ],
+        },
+    ],
 });
 
 export default tseslint.config(
@@ -40,5 +56,22 @@ export default tseslint.config(
             'ui runs in the browser: no Node APIs or config reading.',
         ),
     },
-    { files: ['tools/**'], rules: { 'no-console': 'off' } },
+    { files: ['apps/web/**'], rules: restrict([], '') },
+    {
+        files: ['tools/**'],
+        rules: {
+            'no-console': 'off',
+            ...restrict([...ui, '@portal/ui'], 'tools read config, they draw nothing.'),
+        },
+    },
+    {
+        files: ['packages/**', 'apps/web/**'],
+        ignores: ['packages/ui/src/request.ts', 'apps/web/src/server/backend.ts'],
+        rules: {
+            'no-restricted-globals': [
+                'error',
+                { name: 'fetch', message: 'Use request.ts (browser) or backend.ts (server).' },
+            ],
+        },
+    },
 );

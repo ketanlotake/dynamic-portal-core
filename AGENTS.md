@@ -81,8 +81,9 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - Values from the browser are only accepted through `acceptValues` (`engine/src/values.ts`).
 - A field that affects an operation's result must `clear` that result in `on.change`; other fields must not.
 - What hidden, disabled and computed inputs mean is decided only by `settle` (`engine/src/values.ts`).
-- Operation and lookup names, and the fields rules, texts and `clear` name, must exist: an input on some screen or a name in
-  `backend/` (`check:config` fails). So add the backend bean and its screen in the same pull request.
+- Operation and lookup names must exist in `backend/`, and the fields that rules, texts and `clear` name must be an input
+  of a screen the same tenant and product have, or a result named in `backend/` (`check:config` fails). So add the backend
+  bean and its screen in the same pull request, and after a `remove` also patch what names the field, on every screen.
 - Unknown ids and properties in overrides fail on purpose; never silence them.
 - A rule on a field needs a test: `{ "var": "x", "eq": true }`, not `{ "var": "x" }`.
 - Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.
