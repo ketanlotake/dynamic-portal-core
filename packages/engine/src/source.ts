@@ -20,7 +20,9 @@ export interface ConfigSource {
     screenIds(): Promise<string[]>;
     /** Shared section config/sections/<id>.json, used by screens with `{ "use": id }`. */
     section(id: string): Promise<Component | undefined>;
+    sections(): Promise<Component[]>;
     flow(id: string): Promise<Flow | undefined>;
+    flows(): Promise<Flow[]>;
     screen(id: string): Promise<Screen | undefined>;
     /** Scopes that have an override for this screen (e.g. ['product', 'tenant', 'tenant.product']). */
     overrideScopes(screenId: string): Promise<string[]>;

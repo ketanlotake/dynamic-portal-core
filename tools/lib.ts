@@ -2,10 +2,28 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fileConfigSource } from '@portal/config-fs';
+import type { ConfigSource } from '@portal/engine';
 
 export const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const configRoot = path.join(repo, 'config');
 export const source = fileConfigSource(configRoot);
+
+/**
+ * The same source, but each read is done once and its answer used again. Only for a command that reads
+ * everything and then ends (check:config); the portal itself reads fresh on every request (ADR 0002).
+ */
+export function readOnce(from: ConfigSource): ConfigSource {
+    const answers = new Map<string, unknown>();
+    const once = ([name, read]: [string, (...ids: string[]) => unknown]) => [
+        name,
+        (...ids: string[]) => {
+            const key = [name, ...ids].join(' ');
+            if (!answers.has(key)) answers.set(key, read(...ids));
+            return answers.get(key);
+        },
+    ];
+    return Object.fromEntries(Object.entries(from).map(once)) as ConfigSource;
+}
 
 /** `--name value` style options plus positional arguments. */
 export function args(): { positional: string[]; options: Record<string, string> } {

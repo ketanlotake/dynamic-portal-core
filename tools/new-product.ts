@@ -13,6 +13,7 @@ const [id, name] = positional;
 if (!id || !name || !isId(id)) fail('Usage: pnpm new:product <id> "<Name>" [--home screen]');
 const file = path.join(configRoot, 'products', `${id}.json`);
 if (existsSync(file)) fail(`Product "${id}" already exists`);
+if ((await source.tenants()).some((t) => t.id === id)) fail(`"${id}" is already a tenant`);
 const home = options.home ?? 'home';
 if (!(await source.screenIds()).includes(home)) fail(`Home screen "${home}" not found`);
 await writeFile(file, JSON.stringify({ id, name, description: 'TODO', home }, null, 2) + '\n');

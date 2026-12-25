@@ -39,7 +39,13 @@ export function fileConfigSource(root: string): ConfigSource {
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
             throw error;
         }
-        const parsed = schema.safeParse(JSON.parse(text));
+        let json: unknown;
+        try {
+            json = JSON.parse(text);
+        } catch (error) {
+            throw new Error(`${path.relative(root, file)}: ${(error as Error).message}`);
+        }
+        const parsed = schema.safeParse(json);
         if (!parsed.success)
             throw new Error(`${path.relative(root, file)}: ${z.prettifyError(parsed.error)}`);
         return parsed.data;
@@ -102,7 +108,9 @@ export function fileConfigSource(root: string): ConfigSource {
                 .sort();
         },
         section: (id) => readOne('sections', id, ComponentSchema, 'id'),
+        sections: () => readAll('sections', ComponentSchema, 'id'),
         flow: (id) => readOne('flows', id, FlowSchema, 'id'),
+        flows: () => readAll('flows', FlowSchema, 'id'),
         async screen(id) {
             if (!safe(id)) return undefined;
             const screen = await readJson(path.join(root, 'screens', id, 'screen.json'), ScreenSchema);
