@@ -1,4 +1,4 @@
-import { evaluate, read, toNumber, type Input } from './rules.ts';
+import { evaluate, isDate, read, toNumber, type Input } from './rules.ts';
 import type { Expr } from './schema/rules.ts';
 import type { ComponentProps } from './schema/screen.ts';
 
@@ -9,13 +9,18 @@ const arithmetic = {
     div: (a: number, b: number) => a / b,
 };
 
-/** Whole years between a date (YYYY-MM-DD) and `today`. */
-export function ageFrom(value: unknown, today = new Date()): number | null {
-    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-    const [y, m, d] = value.split('-').map(Number) as [number, number, number];
-    let age = today.getFullYear() - y;
-    if (today.getMonth() + 1 < m || (today.getMonth() + 1 === m && today.getDate() < d)) age--;
+/** Whole years between two dates (YYYY-MM-DD); null when either is not a date. */
+function ageFrom(value: unknown, today: unknown): number | null {
+    if (!isDate(value) || !isDate(today)) return null;
+    const hadBirthday = today.slice(5) >= value.slice(5);
+    const age = Number(today.slice(0, 4)) - Number(value.slice(0, 4)) - (hadBirthday ? 0 : 1);
     return age >= 0 ? age : null;
+}
+
+/** Rounds halves away from zero, like the backend's HALF_UP, also for decimals such as 1.005. */
+function round(v: number, digits: number): number {
+    const f = 10 ** digits;
+    return (Math.sign(v) * Math.round(Math.abs(v) * f * (1 + Number.EPSILON))) / f + 0;
 }
 
 /**
@@ -26,12 +31,11 @@ export function compute(expr: Expr | undefined, input: Input): unknown {
     if (expr === undefined || expr === null || typeof expr !== 'object') return expr;
     if ('var' in expr) return read(input, expr.var);
     if ('concat' in expr) return expr.concat.map((e) => compute(e, input) ?? '').join('');
-    if ('ageFrom' in expr) return ageFrom(compute(expr.ageFrom, input));
+    if ('ageFrom' in expr) return ageFrom(compute(expr.ageFrom, input), input.$today);
     if ('if' in expr) return compute(evaluate(expr.if[0], input) ? expr.if[1] : expr.if[2], input);
     if ('round' in expr) {
         const v = toNumber(compute(expr.round[0], input));
-        const f = 10 ** expr.round[1];
-        return Number.isNaN(v) ? null : Math.round(v * f) / f;
+        return Number.isNaN(v) ? null : round(v, expr.round[1]);
     }
     const [op, parts] = Object.entries(expr)[0] as [keyof typeof arithmetic, Expr[]];
     const values = parts.map((e) => toNumber(compute(e, input)));

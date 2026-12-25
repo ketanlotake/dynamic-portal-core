@@ -3,14 +3,17 @@ package com.portal.backend.illustration;
 import com.portal.backend.common.ApiException;
 import com.portal.backend.operation.Operation;
 import com.portal.backend.operation.OperationRequest;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,9 +21,12 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 class IllustrationOperations {
     private final Map<String, ProductPricing> pricing;
+    /** Business dates: the same zone as the portal, whatever the server's own. */
+    private final Clock clock;
     private final AtomicLong sequence = new AtomicLong(1000);
 
-    IllustrationOperations(List<ProductPricing> pricing) {
+    IllustrationOperations(List<ProductPricing> pricing, @Value("${portal.time-zone}") String timeZone) {
+        this.clock = Clock.system(ZoneId.of(timeZone));
         this.pricing = pricing.stream().collect(Collectors.toUnmodifiableMap(ProductPricing::product, Function.identity()));
     }
 
@@ -38,7 +44,7 @@ class IllustrationOperations {
                     r.tenant().toUpperCase(), r.product().toUpperCase(), sequence.incrementAndGet());
             return Map.of(
                     "illustrationNumber", number,
-                    "validUntil", LocalDate.now().plusDays(30).toString(),
+                    "validUntil", LocalDate.now(clock).plusDays(30).toString(),
                     "premium", premium(r));
         };
     }
@@ -64,9 +70,9 @@ class IllustrationOperations {
         return product.monthlyPremium(r, age);
     }
 
-    private static int age(String birthDate) {
+    private int age(String birthDate) {
         try {
-            return Period.between(LocalDate.parse(birthDate), LocalDate.now()).getYears();
+            return Period.between(LocalDate.parse(birthDate), LocalDate.now(clock)).getYears();
         } catch (DateTimeParseException | NullPointerException e) {
             throw ApiException.badRequest("Date of birth is required");
         }

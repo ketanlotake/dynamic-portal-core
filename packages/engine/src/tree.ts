@@ -1,3 +1,4 @@
+import type { Values } from './rules.ts';
 import type { Component, ComponentProps, Screen } from './schema/screen.ts';
 
 /**
@@ -52,7 +53,7 @@ export function removeNode(tree: Tree, id: string) {
     for (const node of inside) tree.nodes.delete(node.id);
 }
 
-export function patchNode(tree: Tree, id: string, props: Record<string, unknown>) {
+export function patchNode(tree: Tree, id: string, props: Values) {
     const node = nodeOf(tree, id);
     if ('children' in props) throw new Error(`"${id}": change children with add / remove`);
     tree.nodes.set(id, { ...node, ...props, id });

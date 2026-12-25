@@ -6,16 +6,17 @@ Spring Boot 3.5, Java 21. In-memory storage; for demonstration, not production d
 mvn spring-boot:run            # http://localhost:8080   (or: pnpm backend from the repo root)
 ```
 
-Environment: `BACKEND_API_KEY` (default `local-dev-key`, must match the portal), `PORT` (8080).
+Environment: `BACKEND_API_KEY` (default `local-dev-key`, must match the portal), `PORT` (8080),
+`PORTAL_TIME_ZONE` (business dates, default `Asia/Tokyo`, must match the portal).
 
-| Endpoint                         | Body / params                                      | Returns                                                      |
-| -------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
-| `POST /api/v1/instances`         | `{ tenant, product, data, history, finalScreen? }` | instance                                                     |
-| `GET /api/v1/instances/{id}`     |                                                    | instance                                                     |
-| `PUT /api/v1/instances/{id}`     | `{ data, history, version, finalScreen? }`         | instance (409 if `version` is stale or the work is finished) |
-| `POST /api/v1/operations/{name}` | `{ tenant, product, data }`                        | `{ values }`                                                 |
-| `GET /api/v1/lookups/{name}`     | `tenant`, `product`, declared params               | `{ options: [{ value, label }] }`                            |
-| `GET /actuator/health`           |                                                    | status                                                       |
+| Endpoint                         | Body / params                                                       | Returns                                                      |
+| -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `POST /api/v1/instances`         | `{ tenant, product, data, results, screen, history, finalScreen? }` | instance                                                     |
+| `GET /api/v1/instances/{id}`     |                                                                     | instance                                                     |
+| `PUT /api/v1/instances/{id}`     | `{ data, results, screen, history, version, finalScreen? }`         | instance (409 if `version` is stale or the work is finished) |
+| `POST /api/v1/operations/{name}` | `{ tenant, product, data }`                                         | `{ values }`                                                 |
+| `GET /api/v1/lookups/{name}`     | `tenant`, `product`, declared params                                | `{ options: [{ value, label }] }`                            |
+| `GET /actuator/health`           |                                                                     | status                                                       |
 
 All `/api/**` calls need `X-Api-Key`. Errors are `application/problem+json`.
 

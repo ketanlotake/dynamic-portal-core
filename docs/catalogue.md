@@ -20,7 +20,7 @@ Every component in a screen or override uses one of these types. `pnpm check:con
 | Property | Type | Required | Meaning |
 | --- | --- | --- | --- |
 | `required` | `rule` |  | Must be filled when the rule is true. `true` = always. |
-| `disabled` | `rule` |  | Read-only and skipped by validation when the rule is true. |
+| `disabled` | `rule` |  | Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`. |
 | `help` | `string` |  | Hint under the field. |
 | `placeholder` | `string` |  | Placeholder text. |
 | `default` | `expression` |  | Starting value when the instance has none. |

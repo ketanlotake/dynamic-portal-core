@@ -9,5 +9,7 @@ export * from './tree.ts';
 export * from './override.ts';
 export * from './catalogue.ts';
 export * from './fields.ts';
+export * from './values.ts';
+export * from './contracts.ts';
 export * from './source.ts';
 export * from './resolve.ts';

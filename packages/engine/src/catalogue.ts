@@ -37,7 +37,11 @@ export const commonProps = {
 /** Extra properties every input accepts. */
 export const inputProps = {
     required: { type: 'rule', description: 'Must be filled when the rule is true. `true` = always.' },
-    disabled: { type: 'rule', description: 'Read-only and skipped by validation when the rule is true.' },
+    disabled: {
+        type: 'rule',
+        description:
+            'Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.',
+    },
     help: { type: 'string', description: 'Hint under the field.' },
     placeholder: { type: 'string', description: 'Placeholder text.' },
     default: { type: 'expression', description: 'Starting value when the instance has none.' },

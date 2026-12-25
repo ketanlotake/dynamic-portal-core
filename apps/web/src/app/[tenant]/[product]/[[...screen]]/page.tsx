@@ -1,8 +1,8 @@
 import { notFound, redirect } from 'next/navigation';
-import { contextOf, menuFor } from '@portal/engine';
+import { contextOf, menuFor, startValues } from '@portal/engine';
 import { ScreenRenderer, Shell } from '@portal/ui';
 import { config, openScreen, portalName } from '@/server/access.ts';
-import { currentInstance, instanceFor, leaveCurrentInstance } from '@/server/current.ts';
+import { currentInstance, instanceFor, leaveCurrentInstance, redirectFor } from '@/server/current.ts';
 import { pageOptions } from '@/server/options.ts';
 
 type Props = {
@@ -25,12 +25,13 @@ export default async function ScreenPage({ params }: Props) {
     if (!opened) notFound();
     const { workspace, screen } = opened;
     const instance = instanceFor(screen, current);
-    if (screen.needsInstance && !instance) redirect(`/${tenant}/${product}`);
-    if (instance?.finalScreen && instance.finalScreen !== screen.id)
-        redirect(`/${tenant}/${product}/${instance.finalScreen}`);
+    const elsewhere = redirectFor(screen, instance);
+    if (elsewhere !== undefined) redirect(`/${tenant}/${product}${elsewhere ? `/${elsewhere}` : ''}`);
 
     const context = contextOf(workspace.scope);
-    const options = await pageOptions(screen, { ...context, ...instance?.data }, { tenant, product });
+    const saved = { ...instance?.data, ...instance?.results };
+    const values = startValues(screen, saved, context);
+    const options = await pageOptions(screen, { ...values, ...context }, { tenant, product });
 
     /** A menu entry with `fresh`: leave the work in progress, then open the screen. */
     async function openFresh(screenId: string) {
@@ -57,7 +58,7 @@ export default async function ScreenPage({ params }: Props) {
                 base={`/${tenant}/${product}`}
                 context={context}
                 options={options}
-                saved={instance?.data ?? {}}
+                saved={saved}
                 savedAt={instance?.updatedAt}
             />
         </Shell>

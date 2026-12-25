@@ -14,25 +14,26 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 
 ## Vocabulary
 
-| Term        | Meaning                                                                                      | Where                                        |
-| ----------- | -------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| tenant      | company using the portal; `parent` = sub-tenant inheriting brand and home                    | `config/tenants/**/<id>.json`                |
-| offering    | products a tenant sells: order, local name, `from`/`until`; sub-tenants inherit the parent's | `config/offerings/<tenant>.json`             |
-| product     | what is sold (life, health); has a home screen                                               | `config/products/<id>.json`                  |
-| screen      | components + actions + validations; `code` (e.g. A102) is the business screen number         | `config/screens/<id>/screen.json`            |
-| level       | `product` (default, /<tenant>/<product>/<screen>) or `tenant` (/<tenant>, before a product)  | screen `level`                               |
-| tenant home | tenant-level screen at /<tenant> (A100 product selection); inherited by sub-tenants          | tenant `home`                                |
-| section     | shared section used by many screens with `{ "use": "<id>" }`; keys next to `use` win         | `config/sections/<id>.json`                  |
-| flow        | progress bar steps (labels → screens); a screen sets `flow`; does NOT decide next screen     | `config/flows/<id>.json`                     |
-| override    | change for one scope; file name = scope                                                      | `config/screens/<id>/overrides/<scope>.json` |
-| scope order | common → product → tenant → tenant.product → sub-tenant → sub-tenant.product                 | later wins                                   |
-| rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product`       | everywhere                                   |
-| expression  | computed value: `var add sub mul div round concat ageFrom if`                                | `default`, `value`, `set.to`, lookup params  |
-| effect      | on change: `set`, `clear`, `call` (backend operation)                                        | component `on.change`                        |
-| action      | button: `kind` submit/reset, `validate`, `confirm`, `operation`, `next`, `fresh`, `final`    | screen `actions`                             |
-| operation   | named backend logic (Spring bean)                                                            | `backend/.../Operation` beans                |
-| lookup      | named backend option list (Spring bean)                                                      | `backend/.../Lookup` beans                   |
-| instance    | data of one piece of work in progress (backend)                                              | `/api/v1/instances`                          |
+| Term        | Meaning                                                                                         | Where                                         |
+| ----------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| tenant      | company using the portal; `parent` = sub-tenant inheriting brand and home                       | `config/tenants/**/<id>.json`                 |
+| offering    | products a tenant sells: order, local name, `from`/`until`; sub-tenants inherit the parent's    | `config/offerings/<tenant>.json`              |
+| product     | what is sold (life, health); has a home screen                                                  | `config/products/<id>.json`                   |
+| screen      | components + actions + validations; `code` (e.g. A102) is the business screen number            | `config/screens/<id>/screen.json`             |
+| level       | `product` (default, /<tenant>/<product>/<screen>) or `tenant` (/<tenant>, before a product)     | screen `level`                                |
+| tenant home | tenant-level screen at /<tenant> (A100 product selection); inherited by sub-tenants             | tenant `home`                                 |
+| section     | shared section used by many screens with `{ "use": "<id>" }`; keys next to `use` win            | `config/sections/<id>.json`                   |
+| flow        | progress bar steps (labels → screens); a screen sets `flow`; does NOT decide next screen        | `config/flows/<id>.json`                      |
+| override    | change for one scope; file name = scope                                                         | `config/screens/<id>/overrides/<scope>.json`  |
+| scope order | common → product → tenant → tenant.product → sub-tenant → sub-tenant.product                    | later wins                                    |
+| rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product $today`   | everywhere                                    |
+| expression  | computed value: `var add sub mul div round concat ageFrom if`                                   | `default`, `value`, `set.to`, lookup params   |
+| effect      | on change: `set`, `clear`, `call` (backend operation)                                           | component `on.change`                         |
+| action      | button: `kind` submit/reset, `validate`, `confirm`, `operation`, `next`, `fresh`, `final`       | screen `actions`                              |
+| operation   | named backend logic (Spring bean)                                                               | `backend/.../Operation` beans                 |
+| lookup      | named backend option list (Spring bean)                                                         | `backend/.../Lookup` beans                    |
+| results     | what an action's operation returned; kept apart from entered data, never taken from the browser | `docs/architecture.md` (Who owns which value) |
+| instance    | data of one piece of work in progress (backend)                                                 | `/api/v1/instances`                           |
 
 No fixed steps exist. Screen order = actions' `next` rules. `@back` = previous screen.
 
@@ -69,6 +70,8 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - No tenant or product names in code (`check:config` fails).
 - Layers: engine imports only zod; ui never imports Node or config-fs (ESLint fails).
 - No caching of config or resolved screens (owner's decision, ADR 0002).
+- Values from the browser are only accepted through `acceptValues` (`engine/src/values.ts`).
+- A field that affects an operation's result must `clear` that result in `on.change`.
 - Unknown ids in overrides fail on purpose; never silence them.
 - Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.
 - Paths via `path.join`, LF endings; the team develops on Windows too.

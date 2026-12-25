@@ -1,14 +1,17 @@
 import type { Rule } from './schema/rules.ts';
 
-/** Values rules and expressions read: form data plus context ($tenant, $tenants, $product). */
-export type Input = Readonly<Record<string, unknown>>;
+/** Field id → value. The fields come from config, so their types are only known at run time. */
+export type Values = Record<string, unknown>;
+
+/** Values rules and expressions read: form data plus context ($tenant, $tenants, $product, $today). */
+export type Input = Readonly<Values>;
 
 /** Reads `a.b.c` so nested values can be tested too. */
 export function read(input: Input, path: string): unknown {
     let value: unknown = input;
     for (const part of path.split('.')) {
         if (value === null || typeof value !== 'object') return undefined;
-        value = (value as Record<string, unknown>)[part];
+        value = (value as Values)[part];
     }
     return value;
 }
@@ -21,8 +24,18 @@ export function isFilled(value: unknown): boolean {
     return true;
 }
 
-/** A number, or NaN when empty or not numeric. */
-export const toNumber = (v: unknown) => (v === '' || v == null ? NaN : Number(v));
+/** A number, or NaN when empty or not a plain decimal number (the backend reads numbers the same way). */
+export function toNumber(v: unknown): number {
+    if (typeof v === 'string' && /^\s*[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?\s*$/i.test(v)) return Number(v);
+    return typeof v === 'number' && Number.isFinite(v) ? v : NaN;
+}
+
+/** A real calendar date written YYYY-MM-DD (2026-02-30 is not one). */
+export function isDate(v: unknown): v is string {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    const date = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(v);
+}
 
 /** Pure and synchronous; identical in browser, server and tools. `fallback` is used when no rule is set. */
 export function evaluate(rule: Rule | undefined, input: Input, fallback = false): boolean {
@@ -60,7 +73,7 @@ export function fieldsRead(...items: unknown[]): string[] {
             for (const m of item.matchAll(/\{\{\s*([\w$.-]+)\s*\}\}/g)) found.add(m[1]!);
         } else if (Array.isArray(item)) item.forEach(visit);
         else if (item && typeof item === 'object') {
-            const o = item as Record<string, unknown>;
+            const o = item as Values;
             if (typeof o.var === 'string') found.add(o.var);
             if (typeof o.field === 'string') found.add(o.field);
             Object.values(o).forEach(visit);

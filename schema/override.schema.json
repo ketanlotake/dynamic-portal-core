@@ -765,7 +765,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -852,7 +852,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -939,7 +939,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1014,7 +1014,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1105,7 +1105,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1180,7 +1180,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1283,7 +1283,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1386,7 +1386,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {
@@ -1461,7 +1461,7 @@
               "$ref": "#/$defs/Rule"
             },
             "disabled": {
-              "description": "Read-only and skipped by validation when the rule is true.",
+              "description": "Read-only and skipped by validation when the rule is true. For a value users must not change, use `value`.",
               "$ref": "#/$defs/Rule"
             },
             "help": {

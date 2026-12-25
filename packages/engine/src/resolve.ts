@@ -1,5 +1,5 @@
 import { applyOverride, expandSections, sectionsUsed } from './override.ts';
-import { evaluate } from './rules.ts';
+import { evaluate, type Input } from './rules.ts';
 import type { Action, Component } from './schema/screen.ts';
 import type { Brand, MenuEntry, Offering, Product, Tenant } from './schema/tenant.ts';
 import {
@@ -8,7 +8,6 @@ import {
     offered,
     offeringFor,
     overrideScopes,
-    today,
     type OfferedProduct,
     type Scope,
 } from './scope.ts';
@@ -30,12 +29,13 @@ export type Workspace = Readonly<{
  * (tenant, product?) → workspace, or undefined when either is unknown or the tenant does not
  * sell the product today. Without a product it is a tenant-level workspace (before a product is
  * chosen). The only place tenant/product access is decided. Reads only this tenant's chain, its
- * offering files and the products it sells, each once.
+ * offering files and the products it sells, each once. `today` (YYYY-MM-DD) is the business date.
  */
 export async function openWorkspace(
     source: ConfigSource,
     tenantId: string,
     productId: string | undefined,
+    today: string,
 ): Promise<Workspace | undefined> {
     const chain = await readChain(source, tenantId);
     if (chain.length === 0) return undefined;
@@ -46,12 +46,12 @@ export async function openWorkspace(
     const products = (await Promise.all(ids.map((id) => source.product(id)))).filter(
         (p): p is Product => !!p,
     );
-    const selling = offered(chain, offerings, products, today());
+    const selling = offered(chain, offerings, products, today);
     const product = productId === undefined ? undefined : selling.find((p) => p.id === productId);
     if (productId !== undefined && !product) return undefined;
     const { brand, home } = inherit(chain);
     return {
-        scope: { tenant: tenantId, product: product?.id, tenants: chain.map((t) => t.id) },
+        scope: { tenant: tenantId, product: product?.id, tenants: chain.map((t) => t.id), today },
         brand: { name: tenantId, ...brand },
         product,
         offered: selling,
@@ -138,6 +138,6 @@ export function menuFor(entries: readonly MenuEntry[], scope: Scope): MenuItem[]
 }
 
 /** First `next` entry whose `when` matches; undefined = stay on the screen. */
-export function decideNext(action: Action, input: Readonly<Record<string, unknown>>): string | undefined {
+export function decideNext(action: Action, input: Input): string | undefined {
     return action.next.find((n) => evaluate(n.when, input, true))?.to;
 }

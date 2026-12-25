@@ -1,31 +1,46 @@
 import 'server-only';
-import type { Option } from '@portal/engine';
+import { z } from 'zod';
+import type { Values as Data } from '@portal/engine';
 
 /**
  * Typed client for the Spring Boot backend (backend/). The browser never calls the backend:
- * every call goes through this file, with the service key and a correlation id.
+ * every call goes through this file, with the service key and a correlation id, and every answer is
+ * checked against its schema.
  */
 const baseUrl = process.env.BACKEND_URL ?? 'http://localhost:8080';
 const apiKey = process.env.BACKEND_API_KEY ?? 'local-dev-key';
 
-/** What a save changes. */
-export type Work = {
-    data: Record<string, unknown>;
-    /** Screens visited, oldest first (for @back). */
-    history: string[];
-    /** Set when the work is finished: the data is locked and shown on this screen only. */
-    finalScreen?: string | null;
-};
+const Values = z.record(z.string(), z.unknown());
 
-export type Instance = {
-    id: string;
-    tenant: string;
-    product: string;
-} & Work & {
-        /** Optimistic lock: a save with an old version is rejected (409). */
-        version: number;
-        updatedAt: string;
-    };
+/** What a save changes. */
+const WorkSchema = z.object({
+    /** What users entered. */
+    data: Values,
+    /** What operations returned; the browser never decides these. */
+    results: Values,
+    /** Screen the work has reached; the next screen after an action. */
+    screen: z.string(),
+    /** Screens that led to it, oldest first (for @back). */
+    history: z.array(z.string()),
+    /** Set when the work is finished: the data is locked and shown on this screen only. */
+    finalScreen: z.string().nullish(),
+});
+export type Work = z.infer<typeof WorkSchema>;
+
+const InstanceSchema = WorkSchema.extend({
+    id: z.string(),
+    tenant: z.string(),
+    product: z.string(),
+    /** Optimistic lock: a save with an old version is rejected (409). */
+    version: z.number(),
+    updatedAt: z.string(),
+});
+export type Instance = z.infer<typeof InstanceSchema>;
+
+const OperationAnswer = z.object({ values: Values });
+const LookupAnswerSchema = z.object({
+    options: z.array(z.object({ value: z.string(), label: z.string() })),
+});
 
 export class BackendError extends Error {
     constructor(
@@ -36,7 +51,7 @@ export class BackendError extends Error {
     }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function call<T>(answer: z.ZodType<T>, method: string, path: string, body?: unknown): Promise<T> {
     let response: Response;
     try {
         response = await fetch(`${baseUrl}/api/v1${path}`, {
@@ -59,27 +74,30 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
             problem.detail ?? problem.title ?? `Backend error ${response.status}`,
         );
     }
-    return (await response.json()) as T;
+    const checked = answer.safeParse(await response.json().catch(() => undefined));
+    if (checked.success) return checked.data;
+    console.error(`Unexpected backend answer to ${method} ${path}`, checked.error.issues);
+    throw new BackendError(502, 'Unexpected answer from the backend');
 }
 
 const q = encodeURIComponent;
 
 export const backend = {
     createInstance: (tenant: string, product: string, work: Work) =>
-        call<Instance>('POST', '/instances', { tenant, product, ...work }),
+        call(InstanceSchema, 'POST', '/instances', { tenant, product, ...work }),
     async getInstance(id: string): Promise<Instance | undefined> {
         try {
-            return await call<Instance>('GET', `/instances/${q(id)}`);
+            return await call(InstanceSchema, 'GET', `/instances/${q(id)}`);
         } catch (error) {
             if (error instanceof BackendError && error.status === 404) return undefined;
             throw error;
         }
     },
     saveInstance: ({ id, version }: Instance, work: Work) =>
-        call<Instance>('PUT', `/instances/${q(id)}`, { ...work, version }),
-    /** Runs a named operation (e.g. illustration.calculate); returns values to merge into the data. */
-    operation: (name: string, body: { tenant: string; product: string; data: Record<string, unknown> }) =>
-        call<{ values: Record<string, unknown> }>('POST', `/operations/${q(name)}`, body),
+        call(InstanceSchema, 'PUT', `/instances/${q(id)}`, { ...work, version }),
+    /** Runs a named operation (e.g. illustration.calculate); returns its results. */
+    operation: (name: string, body: { tenant: string; product: string; data: Data }) =>
+        call(OperationAnswer, 'POST', `/operations/${q(name)}`, body),
     lookup: (name: string, params: Record<string, string>) =>
-        call<{ options: Option[] }>('GET', `/lookups/${q(name)}?${new URLSearchParams(params)}`),
+        call(LookupAnswerSchema, 'GET', `/lookups/${q(name)}?${new URLSearchParams(params)}`),
 };

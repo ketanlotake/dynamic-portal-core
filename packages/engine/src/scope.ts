@@ -1,10 +1,17 @@
+import type { Values } from './rules.ts';
 import type { Brand, Offering, Product, Tenant } from './schema/tenant.ts';
 
 /**
  * Where the user is. `tenants` is the root-first chain, e.g. ['parent', 'parent-01'].
  * `product` is undefined on tenant-level screens (before a product is chosen).
  */
-export type Scope = Readonly<{ tenant: string; product?: string; tenants: readonly string[] }>;
+export type Scope = Readonly<{
+    tenant: string;
+    product?: string;
+    tenants: readonly string[];
+    /** The business date of this request (see `today`). */
+    today: string;
+}>;
 
 /** Brand and home inherited down the chain; each level overrides only what it sets. */
 export function inherit(chain: readonly Tenant[]): { brand: Brand; home?: string } {
@@ -56,9 +63,13 @@ export function offered(
     });
 }
 
-/** Today as YYYY-MM-DD in the server's time zone. */
-export const today = (now = new Date()) =>
-    `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+/**
+ * The business date as YYYY-MM-DD: the same on every machine, whatever its own time zone. The server
+ * decides it (PORTAL_TIME_ZONE, also used by the backend); the browser receives it as `$today`.
+ */
+export const today = (timeZone = 'Asia/Tokyo', now = new Date()) =>
+    // Swedish dates are written YYYY-MM-DD.
+    new Intl.DateTimeFormat('sv-SE', { timeZone }).format(now);
 
 /**
  * Override files that apply, weakest first (the screen file itself is "common"):
@@ -72,6 +83,11 @@ export function overrideScopes(scope: Scope): string[] {
 }
 
 /** Context values rules and expressions can read next to form data. */
-export function contextOf(scope: Scope): Record<string, unknown> {
-    return { $tenant: scope.tenant, $tenants: scope.tenants, $product: scope.product };
+export function contextOf(scope: Scope): Values {
+    return {
+        $tenant: scope.tenant,
+        $tenants: scope.tenants,
+        $product: scope.product,
+        $today: scope.today,
+    };
 }
