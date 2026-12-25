@@ -19,16 +19,19 @@
             "type": "string"
           },
           "name": {
+            "description": "The tenant's own name for the product; default = the product's.",
             "type": "string"
           },
           "description": {
             "type": "string"
           },
           "from": {
+            "description": "First day it is sold.",
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           },
           "until": {
+            "description": "Last day it is sold.",
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
@@ -37,7 +40,8 @@
           "product"
         ],
         "additionalProperties": false
-      }
+      },
+      "description": "In display order (product selection shows them in this order)."
     }
   },
   "required": [

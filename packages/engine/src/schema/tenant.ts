@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Id, RuleSchema } from './rules.ts';
 
-const Colour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const Colour = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'a colour is #rrggbb');
 
 const BrandSchema = z
     .object({
@@ -26,11 +26,18 @@ export type Brand = z.infer<typeof BrandSchema>;
 export const TenantSchema = z
     .object({
         id: Id,
-        parent: z.string().optional(),
+        parent: z
+            .string()
+            .optional()
+            .describe('Makes it a sub-tenant that inherits brand, home, offering and overrides.'),
         description: z.string().optional(),
         brand: BrandSchema.default({}),
-        /** Tenant-level screen opened at /<tenant>. Omitted on a sub-tenant = same as its parent. */
-        home: z.string().optional(),
+        home: z
+            .string()
+            .optional()
+            .describe(
+                'Tenant-level screen opened at /<tenant>. Omitted on a sub-tenant = same as its parent.',
+            ),
     })
     .strict();
 export type Tenant = z.infer<typeof TenantSchema>;
@@ -45,22 +52,23 @@ export const OfferingSchema = z
     .object({
         tenant: Id,
         description: z.string().optional(),
-        /** In display order (A100 shows them in this order). */
         products: z
             .array(
                 z
                     .object({
                         product: z.string(),
-                        /** Tenant's own name / description for the product; default = the product's. */
-                        name: z.string().optional(),
+                        name: z
+                            .string()
+                            .optional()
+                            .describe("The tenant's own name for the product; default = the product's."),
                         description: z.string().optional(),
-                        /** Sold from / until this date (inclusive). Outside it the product is not offered. */
-                        from: IsoDate.optional(),
-                        until: IsoDate.optional(),
+                        from: IsoDate.optional().describe('First day it is sold.'),
+                        until: IsoDate.optional().describe('Last day it is sold.'),
                     })
                     .strict(),
             )
-            .min(1),
+            .min(1)
+            .describe('In display order (product selection shows them in this order).'),
     })
     .strict();
 export type Offering = z.infer<typeof OfferingSchema>;
@@ -70,8 +78,7 @@ export const ProductSchema = z
         id: Id,
         name: z.string(),
         description: z.string().optional(),
-        /** Screen opened when the product is chosen. */
-        home: z.string(),
+        home: z.string().describe('Screen opened when the product is chosen.'),
     })
     .strict();
 export type Product = z.infer<typeof ProductSchema>;
@@ -85,13 +92,14 @@ const MenuEntrySchema = z
     .object({
         screen: z.string(),
         label: z.string(),
-        order: z.number().default(100),
-        /** Start new work instead of continuing the one in progress (like an action's `fresh`). */
-        fresh: z.boolean().default(false),
-        when: RuleSchema.default(true),
+        order: z.number().default(100).describe('Lowest first. Default 100.'),
+        fresh: z
+            .boolean()
+            .default(false)
+            .describe("Start new work instead of continuing the one in progress (like an action's `fresh`)."),
+        when: RuleSchema.default(true).describe('Shown only when true; can read $tenant $tenants $product.'),
     })
     .strict()
     .meta({ id: 'MenuEntry' });
 export type MenuEntry = z.infer<typeof MenuEntrySchema>;
 export const MenuFileSchema = z.array(MenuEntrySchema);
-

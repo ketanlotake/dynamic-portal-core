@@ -1,7 +1,7 @@
 import type { Dirent } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
     ComponentSchema,
     FlowSchema,
@@ -13,6 +13,34 @@ import {
     TenantSchema,
     type ConfigSource,
 } from '@portal/engine';
+
+/**
+ * One mistake in a file, naming the component or action it is in instead of its position:
+ * `component "firstName", "width" is "hlf": Invalid option: expected one of …`.
+ */
+function describeIssue(issue: z.core.$ZodIssue, json: unknown): string {
+    let value = json;
+    let owner = '';
+    let property = '';
+    let list = '';
+    for (const key of issue.path) {
+        value = (value as Record<PropertyKey, unknown> | undefined)?.[key];
+        const { id, use } = (value ?? {}) as { id?: unknown; use?: unknown };
+        const name = list === 'patch' || (list === 'actions' && typeof key === 'string') ? key : (id ?? use);
+        if (typeof name === 'string' && typeof value === 'object') {
+            owner = `${list === 'actions' ? 'action' : 'component'} "${name}"`;
+            property = '';
+        } else property += typeof key === 'number' ? `[${key}]` : `${property && '.'}${String(key)}`;
+        if (typeof key === 'string') list = key;
+    }
+    const text =
+        issue.code === 'unrecognized_keys' && issue.message.startsWith('Unrecognized')
+            ? `unknown property "${issue.keys.join('", "')}"`
+            : issue.message;
+    const shown = value === undefined || issue.code === 'unrecognized_keys' ? '' : JSON.stringify(value);
+    const at = [owner, property && `"${property}"${shown && ` is ${shown.slice(0, 80)}`}`];
+    return [at.filter(Boolean).join(', '), text].filter(Boolean).join(': ');
+}
 
 /**
  * ConfigSource over a config folder, used by the portal server and the tools. Reads fresh on every
@@ -32,6 +60,9 @@ import {
 const safe = (name: string) => /^[a-z0-9][a-z0-9.-]*$/.test(name);
 
 export function fileConfigSource(root: string): ConfigSource {
+    /** A file as errors name it: from the config folder, with `/` on every system. */
+    const nameOf = (file: string) => path.relative(root, file).replaceAll('\\', '/');
+
     async function readJson<T>(file: string, schema: z.ZodType<T>): Promise<T | undefined> {
         let text: string;
         try {
@@ -44,11 +75,13 @@ export function fileConfigSource(root: string): ConfigSource {
         try {
             json = JSON.parse(text);
         } catch (error) {
-            throw new Error(`${path.relative(root, file)}: ${(error as Error).message}`);
+            throw new Error(`${nameOf(file)}: ${(error as Error).message}`);
         }
         const parsed = schema.safeParse(json);
         if (!parsed.success)
-            throw new Error(`${path.relative(root, file)}: ${z.prettifyError(parsed.error)}`);
+            throw new Error(
+                `${nameOf(file)}: ${parsed.error.issues.map((i) => describeIssue(i, json)).join('\n')}`,
+            );
         return parsed.data;
     }
 
@@ -74,7 +107,7 @@ export function fileConfigSource(root: string): ConfigSource {
     async function readNamed<T>(file: string, schema: z.ZodType<T>, key: keyof T): Promise<T | undefined> {
         const item = await readJson(file, schema);
         if (item && item[key] !== path.basename(file, '.json'))
-            throw new Error(`${path.relative(root, file)}: ${String(key)} must equal the file name`);
+            throw new Error(`${nameOf(file)}: ${String(key)} must equal the file name`);
         return item;
     }
 
@@ -85,7 +118,10 @@ export function fileConfigSource(root: string): ConfigSource {
     /** Every file of a folder, sorted by `key`. */
     async function readAll<T>(dir: string, schema: z.ZodType<T>, key: keyof T): Promise<T[]> {
         const files = await jsonFiles(path.join(root, dir));
-        const items: (T | undefined)[] = await Promise.all(files.map((f) => readNamed(f, schema, key)));
+        const read = await Promise.allSettled(files.map((f) => readNamed(f, schema, key)));
+        const errors = read.flatMap((r) => (r.status === 'rejected' ? [r.reason as Error] : []));
+        if (errors.length) throw new AggregateError(errors, errors.map((e) => e.message).join('\n'));
+        const items: (T | undefined)[] = read.map((r) => (r.status === 'fulfilled' ? r.value : undefined));
         return items
             .filter((x): x is T => x !== undefined)
             .sort((a, b) => String(a[key]).localeCompare(String(b[key])));

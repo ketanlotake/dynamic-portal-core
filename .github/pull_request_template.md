@@ -15,7 +15,7 @@
 
 ## Checklist
 
-- [ ] `pnpm check` passes (config, lint, types)
+- [ ] `pnpm check` passes (config, format, lint, types)
 - [ ] Backend changed → `mvn -f backend/pom.xml verify` passes
 - [ ] No tenant or product names in code (check:config enforces this)
 - [ ] Engine / UI change → docs updated (`pnpm generate` if the catalogue or schema changed)

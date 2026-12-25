@@ -18,6 +18,7 @@ import {
     catalogue,
     commonProps,
     inputProps,
+    patchProps,
     propSchema,
     propsOf,
     type ComponentSpec,
@@ -74,8 +75,12 @@ function toJson(schema: z.ZodType): Json {
     };
     if (json.$defs?.Component) {
         json.$defs.Component = componentSchema();
-        (json.$defs.Component.oneOf as Json[]).unshift(useSection);
+        (json.$defs.Component.oneOf as Json[]).push(useSection);
     }
+    const patch = (json.properties as Record<string, Json> | undefined)?.patch?.additionalProperties as
+        { properties: Record<string, Json> } | undefined;
+    for (const [key, [spec]] of patch ? patchProps : [])
+        patch!.properties[key] = { description: spec!.description, ...patch!.properties[key] };
     return json;
 }
 

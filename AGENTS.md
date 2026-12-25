@@ -10,7 +10,9 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 2. `docs/catalogue.md` — every component type and property you may use (generated, authoritative).
 3. `config/` — `menu.json`, `products/`, `tenants/`, `offerings/`, `screens/<id>/screen.json` and `overrides/`.
 4. `pnpm explain <tenant> <product>` — screens, overrides applied and where each action goes.
-   Add a screen id to see its final resolved JSON.
+   Add a screen id for its components and the file each comes from, and a component id for every
+   property and why it is visible, required or disabled (`--data field=value,…` enters values; `--json`
+   prints the final screen).
 
 ## Vocabulary
 
@@ -26,6 +28,7 @@ This portal is **configuration first**. Behaviour lives in JSON under `config/`;
 | flow        | progress bar steps (labels → screens); a screen sets `flow`; does NOT decide next screen        | `config/flows/<id>.json`                      |
 | override    | change for one scope; file name = scope                                                         | `config/screens/<id>/overrides/<scope>.json`  |
 | scope order | common → product → tenant → tenant.product → sub-tenant → sub-tenant.product                    | later wins                                    |
+| merging     | per property the later file wins; a patched list is replaced whole; `validations` are added     | `config/README.md`                            |
 | rule        | `{ "var": "x", "gte": 1 }`, `all` / `any` / `not`; context `$tenant $tenants $product $today`   | everywhere                                    |
 | expression  | computed value: `var add sub mul div round concat ageFrom if`                                   | `default`, `value`, `set.to`, lookup params   |
 | effect      | on change: `set`, `clear`, `call` (backend operation; `sends` = only these inputs)              | component `on.change`                         |
@@ -50,6 +53,8 @@ No fixed steps exist. Screen order = actions' `next` rules. `@back` = previous s
 | which products a tenant sells   | `config/offerings/<tenant>.json` (own file for a sub-tenant)                            |
 | the menu                        | `config/menu.json` (`when` rule; `fresh` starts new work)                               |
 | a new tenant / product / screen | `pnpm new:tenant`, `pnpm new:product`, `pnpm new:screen` (`--from <screen>` copies one) |
+
+Which file sets something now: `pnpm explain <tenant> <product> <screen> <component>`.
 
 Prefer: edit an override → add an override → add a screen → code (only if config can't express it).
 
@@ -76,15 +81,17 @@ Prefer: edit an override → add an override → add a screen → code (only if 
 - Values from the browser are only accepted through `acceptValues` (`engine/src/values.ts`).
 - A field that affects an operation's result must `clear` that result in `on.change`; other fields must not.
 - What hidden, disabled and computed inputs mean is decided only by `settle` (`engine/src/values.ts`).
-- Operation and lookup names, and the fields rules and texts read, must exist: an input on some screen or a name in
+- Operation and lookup names, and the fields rules, texts and `clear` name, must exist: an input on some screen or a name in
   `backend/` (`check:config` fails). So add the backend bean and its screen in the same pull request.
-- Unknown ids in overrides fail on purpose; never silence them.
+- Unknown ids and properties in overrides fail on purpose; never silence them.
+- A rule on a field needs a test: `{ "var": "x", "eq": true }`, not `{ "var": "x" }`.
 - Generated files (`schema/`, `docs/catalogue.md`) are only changed by `pnpm generate`.
 - Paths via `path.join`, LF endings; the team develops on Windows too.
 - No tests are added at this stage (owner's decision).
 
 ## Before you finish
 
-1. `pnpm check` (config + lint + types). Backend: `mvn -f backend/pom.xml verify`.
-2. `pnpm explain <tenant> <product> <screen>` for each affected scope; compare with the request.
+1. `pnpm check` (config + format + lint + types); `pnpm format` fixes the format. Catalogue or schema
+   changed: `pnpm generate`. Backend: `mvn -f backend/pom.xml verify`.
+2. `pnpm explain <tenant> <product> <screen>` (the files are in the output) for each affected scope; compare with the request.
 3. Summarise: files changed, scopes affected, anything unclear.
