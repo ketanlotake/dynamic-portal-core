@@ -10,7 +10,7 @@
     "dev": "pnpm --filter @portal/web dev",
     "build": "pnpm check && pnpm --filter @portal/web build",
     "start": "pnpm --filter @portal/web start",
-    "check": "pnpm check:config && pnpm lint && pnpm typecheck",
+    "check": "pnpm check:config && pnpm format:check && pnpm lint && pnpm typecheck",
     "check:config": "node --experimental-strip-types tools/check-config.ts",
     "lint": "eslint .",
     "typecheck": "tsc -p packages/engine && tsc -p packages/config-fs && tsc -p packages/ui && tsc -p apps/web && tsc -p tools",

@@ -95,15 +95,24 @@ export async function resolveScreen(
     const { components, ...rest } = file;
     const added = overrides.flatMap((o) => o?.add?.map((a) => a.component) ?? []);
     const sections = await readSections(source, [...components, ...added]);
-    let screen: ResolvedScreen = { ...rest, ...buildTree(expandSections(components, sections)) };
+    let screen = inFile(`screens/${screenId}/screen.json`, (): ResolvedScreen => {
+        return { ...rest, ...buildTree(expandSections(components, sections)) };
+    });
     overrides.forEach((override, i) => {
-        try {
-            if (override) screen = applyOverride(screen, override, sections);
-        } catch (error) {
-            throw new Error(`${screenId}/overrides/${applied[i]}.json: ${(error as Error).message}`);
-        }
+        if (!override) return;
+        const file = `screens/${screenId}/overrides/${applied[i]}.json`;
+        screen = inFile(file, () => applyOverride(screen, override, sections));
     });
     return evaluate(screen.available, contextOf(scope), true) ? { screen, applied } : undefined;
+}
+
+/** Names the config file in the error when `run` fails, as the errors of a file that cannot be read do. */
+function inFile<T>(file: string, run: () => T): T {
+    try {
+        return run();
+    } catch (error) {
+        throw new Error(`${file}: ${(error as Error).message}`);
+    }
 }
 
 /** The progress bar of a screen, from its `flow`. Only pages show it, so only they read the flow. */

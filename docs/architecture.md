@@ -106,6 +106,8 @@ Browser and server use the same functions for this (`engine/values.ts`).
 - **Menu** (`config/menu.json`): entries `{screen, label, order, fresh, when}`; `fresh` starts new work; `when` can read
   the context. `check:config` fails when an entry shows where its screen does not open.
 - **Component**: `type` from the catalogue (`docs/catalogue.md`), plus rules, expressions, effects.
+- **Which file decides**: `pnpm explain … <screen> [component]` follows the same steps as `resolveScreen` and
+  names the file of every part (`tools/trace.ts`); `check:config` uses it to name the file of a mistake.
 - **Rule** (one format everywhere): `{ "var": "age", "gte": 18, "lte": 75 }`, `all` / `any` / `not`.
   `var` reads data or context: `$tenant`, `$tenants`, `$product`, `$today`.
 - **Expression**: `{ "ageFrom": { "var": "birthDate" } }`, `add`, `sub`, `mul`, `div`, `round`, `concat`, `if`.
@@ -114,8 +116,8 @@ Browser and server use the same functions for this (`engine/values.ts`).
   Overrides apply after, so a tenant override still reaches components inside a shared section.
 - **Flow** (`config/flows/<id>.json`): step labels and the screens of each step. A screen with
   `"flow": "<id>"` gets the progress bar. It only labels progress; actions' `next` still decide the next screen.
-- **Override**: `patch` (id → properties, checked like the screen file; `null` removes a property),
-  `add` (`into`, `after`; may `use` shared sections), `remove`, `actions`, `validations`.
+- **Override**: `patch` (id → properties, checked like the screen file; a list is replaced as a whole; `null` removes a property),
+  `add` (`into`, `after`; may `use` shared sections), `remove`, `actions`, `validations` (added to the screen's).
   Unknown ids fail the check, so a renamed component never silently breaks a tenant.
 
 ## Look and feel

@@ -18,6 +18,7 @@ import {
     catalogue,
     commonProps,
     inputProps,
+    patchProps,
     propSchema,
     propsOf,
     type ComponentSpec,
@@ -37,17 +38,18 @@ function propJson(prop: PropSpec): Json {
     return { description: prop.description, ...(properties!.prop as Json) };
 }
 
+const children: Json = {
+    description: 'Nested components.',
+    type: 'array',
+    items: { $ref: '#/$defs/Component' },
+};
+
 /** One strict JSON Schema branch per component type, so editors suggest only valid properties. */
 function componentSchema(): Json {
     return {
         description: 'A component. `type` picks one of the catalogue entries (docs/catalogue.md).',
         oneOf: Object.entries(catalogue).map(([type, spec]: [string, ComponentSpec]) => {
             const props = Object.entries(propsOf(type as ComponentType));
-            const children: Json = {
-                description: 'Nested components.',
-                type: 'array',
-                items: { $ref: '#/$defs/Component' },
-            };
             return {
                 title: type,
                 description: spec.description,
@@ -64,8 +66,28 @@ function componentSchema(): Json {
     };
 }
 
+/** What any type may have. The type of a patched component or shared section is in another file. */
+const anyProps = Object.fromEntries(
+    [...patchProps].map(([key, specs]) => [
+        key,
+        specs.length > 1 ? { anyOf: specs.map(propJson) } : propJson(specs[0]!),
+    ]),
+);
+
 /** `{ "use": "<id>" }`: a shared section from config/sections/; other keys replace its own. */
-const useSection: Json = { type: 'object', required: ['use'], not: { required: ['type'] } };
+const useSection: Json = {
+    title: 'use',
+    description: 'A shared section from config/sections/. Properties next to `use` replace its own.',
+    type: 'object',
+    properties: {
+        use: { description: 'File name in config/sections/, without .json.', type: 'string' },
+        id: { description: "Omitted = the shared section's id.", type: 'string' },
+        ...anyProps,
+        children,
+    },
+    required: ['use'],
+    additionalProperties: false,
+};
 
 /** zod → JSON Schema, then swaps the generic Component definition for the catalogue one. */
 function toJson(schema: z.ZodType): Json {
@@ -74,8 +96,12 @@ function toJson(schema: z.ZodType): Json {
     };
     if (json.$defs?.Component) {
         json.$defs.Component = componentSchema();
-        (json.$defs.Component.oneOf as Json[]).unshift(useSection);
+        (json.$defs.Component.oneOf as Json[]).push(useSection);
     }
+    const patch = (json.properties as Record<string, Json> | undefined)?.patch?.additionalProperties as
+        { properties: Record<string, Json> } | undefined;
+    for (const [key, { description }] of Object.entries(patch ? anyProps : {}))
+        if (description) patch!.properties[key] = { description, ...patch!.properties[key] };
     return json;
 }
 

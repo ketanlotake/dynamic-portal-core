@@ -21,12 +21,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Config, lint, types
+      - name: Config, format, lint, types
         run: pnpm check
       - name: Generated files are up to date
         run: pnpm generate && git diff --exit-code -- schema docs/catalogue.md
-      - name: Format
-        run: pnpm format:check
       - name: Build
         run: pnpm --filter @portal/web build
 

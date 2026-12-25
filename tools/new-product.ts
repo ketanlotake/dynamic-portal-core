@@ -3,20 +3,23 @@
  * Creates config/products/<id>.json. Then add it to config/offerings/<tenant>.json of the
  * tenants that sell it and put product-specific screen parts in config/screens/<screen>/overrides/<id>.json.
  */
-import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { args, configRoot, fail, isId, source } from './lib.ts';
+import { ProductSchema } from '@portal/engine';
+import { args, fail, isId, screensAt, source, writeConfig } from './lib.ts';
 
-const { positional, options } = args();
+const usage = 'Usage: pnpm new:product <id> "<Name>" [--home screen]';
+const { positional, options } = args(usage, { options: ['home'] });
 const [id, name] = positional;
-if (!id || !name || !isId(id)) fail('Usage: pnpm new:product <id> "<Name>" [--home screen]');
-const file = path.join(configRoot, 'products', `${id}.json`);
-if (existsSync(file)) fail(`Product "${id}" already exists`);
+if (!id || !name || !isId(id)) fail(usage);
+if ((await source.products()).some((p) => p.id === id)) fail(`Product "${id}" already exists`);
 if ((await source.tenants()).some((t) => t.id === id)) fail(`"${id}" is already a tenant`);
 const home = options.home ?? 'home';
-if (!(await source.screenIds()).includes(home)) fail(`Home screen "${home}" not found`);
-await writeFile(file, JSON.stringify({ id, name, description: 'TODO', home }, null, 2) + '\n');
+if (!(await screensAt('product')).includes(home)) fail(`Home "${home}" is not a product-level screen`);
+const created = await writeConfig(['products', `${id}.json`], ProductSchema, {
+    id,
+    name,
+    description: 'TODO',
+    home,
+});
 console.log(
-    `Created config/products/${id}.json. Add "${id}" to config/offerings/<tenant>.json of each tenant that sells it, then run pnpm check:config.`,
+    `Created ${created}. Add "${id}" to config/offerings/<tenant>.json of each tenant that sells it, then run pnpm check:config.`,
 );

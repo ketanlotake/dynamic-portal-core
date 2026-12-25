@@ -1,12 +1,12 @@
 /**
  * pnpm check:config — the definition of "valid". Reads every config file, resolves every screen for
  * every tenant × product and checks references, also of files no screen uses yet. Also enforces
- * governance rules on code. Each file is read once per run.
+ * governance rules on code. Each file is read once per run. A mistake is reported once, with its file,
+ * component and property, and the screens and scopes that show it.
  * Runs in CI on every pull request.
  */
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { z } from 'zod';
 import {
     buildTree,
     catalogue,
@@ -30,37 +30,72 @@ import {
     type ComponentSpec,
     type InputType,
     type ResolvedScreen,
+    type Scope,
     type Screen,
     type Tenant,
     type TreeNode,
 } from '@portal/engine';
 import { readOnce, repo, source as files } from './lib.ts';
+import { traceScreen, winner, type Trace } from './trace.ts';
 
 const source = readOnce(files);
 
-const problems: string[] = [];
-const add = (p: string) => problems.push(p);
+/** One screen as one tenant and product get it. */
+type View = { screen: string; scope: Scope; name: string; applied: readonly string[] };
+/** Part of a screen a mistake is in. `names` = the component it names, which an override may have removed. */
+type Place = {
+    component?: string;
+    action?: string;
+    check?: { index: number; message: string };
+    property?: string;
+    names?: string;
+};
+
+/** Mistake (`<file>: <text>`) → screen → scopes that show it. */
+const problems = new Map<string, Map<string, Set<string>>>();
+function add(problem: string, view?: Pick<View, 'screen' | 'name'>) {
+    const screens = problems.get(problem) ?? new Map<string, Set<string>>();
+    problems.set(problem, screens);
+    if (view) screens.set(view.screen, (screens.get(view.screen) ?? new Set()).add(view.name));
+}
+
+/** Mistakes in resolved screens. Their files are looked up at the end, so a check without mistakes stays fast. */
+const inViews: { view: View; place: Place; text: string }[] = [];
+
+const messages = (error: unknown) =>
+    (error instanceof AggregateError ? error.errors : [error]).flatMap((e) => {
+        const message = (e as Error).message;
+        const file = /^\S+\.json(?=: )/.exec(message)?.[0];
+        // One file can have several mistakes, one on each line.
+        return file
+            ? message
+                  .slice(file.length + 2)
+                  .split('\n')
+                  .map((line) => `config/${file}: ${line}`)
+            : [message];
+    });
 
 const duplicates = (list: string[]) => list.filter((x, i) => list.indexOf(x) !== i);
 
-async function safely<T>(what: string, run: () => Promise<T>): Promise<T | undefined> {
+/** Reports the error of `run`, which names its file, and goes on. */
+async function safely<T>(run: () => Promise<T>): Promise<T | undefined> {
     try {
         return await run();
     } catch (error) {
-        add(`${what}: ${(error as Error).message}`);
+        for (const message of messages(error)) add(message);
         return undefined;
     }
 }
 
 const [tenants = [], products = [], offerings = [], menu = [], screenIds = [], sections = [], flows = []] =
     await Promise.all([
-        safely('tenants', () => source.tenants()),
-        safely('products', () => source.products()),
-        safely('offerings', () => source.offerings()),
-        safely('menu.json', () => source.menu()),
-        safely('screens', () => source.screenIds()),
-        safely('sections', () => source.sections()),
-        safely('flows', () => source.flows()),
+        safely(() => source.tenants()),
+        safely(() => source.products()),
+        safely(() => source.offerings()),
+        safely(() => source.menu()),
+        safely(() => source.screenIds()),
+        safely(() => source.sections()),
+        safely(() => source.flows()),
     ]);
 
 const tenantIds = new Set(tenants.map((t) => t.id));
@@ -72,31 +107,53 @@ const scopes = new Set([
 ]);
 /** Screen files before any override. */
 const baseScreens = new Map<string, Screen>();
+/** Screen → names of its override files. */
+const overrideNames = new Map<string, string[]>();
 for (const id of screenIds)
-    await safely(`screens/${id}/screen.json`, async () => {
+    await safely(async () => {
         const screen = await source.screen(id);
-        if (!screen) throw new Error('not found; add it or delete the folder');
+        if (!screen) throw new Error(`screens/${id}/screen.json: not found; add it or delete the folder`);
         baseScreens.set(id, screen);
+        overrideNames.set(id, await source.overrideScopes(id));
     });
+for (const [id, names] of overrideNames)
+    for (const name of names) await safely(() => source.override(id, name));
+
+// One broken file would make every screen, tenant or product that uses it look wrong too.
+if (problems.size)
+    failWith('These files cannot be read as configuration. The other checks run once they can.');
+
+const screenFile = (id: string) => `config/screens/${id}/screen.json`;
+const overrideFile = (id: string, name: string) => `config/screens/${id}/overrides/${name}.json`;
+/** Sub-tenants are in their main tenant's folder, and a main tenant may be there too. */
+const tenantFiles = new Map(
+    (await readdir(path.join(repo, 'config', 'tenants'), { recursive: true })).map((file) => [
+        path.basename(file, '.json'),
+        `config/tenants/${file.replaceAll('\\', '/')}`,
+    ]),
+);
+const fileOf = (tenant: Tenant) => tenantFiles.get(tenant.id)!;
 
 /** Every id is unique, and a main tenant sells something. */
 function checkTenantsAndProducts() {
-    if (tenantIds.size !== tenants.length) add('tenants: duplicate id');
-    if (productIds.size !== products.length) add('products: duplicate id');
+    if (tenantIds.size !== tenants.length) add('config/tenants/: duplicate id');
+    if (productIds.size !== products.length) add('config/products/: duplicate id');
     for (const t of tenants) {
         // Both would use the same override file name, so one would silently get the other's changes.
-        if (productIds.has(t.id)) add(`tenants/${t.id}: a tenant and a product cannot have the same id`);
-        if (t.parent && !tenantIds.has(t.parent)) add(`tenants/${t.id}: parent "${t.parent}" not found`);
+        if (productIds.has(t.id)) add(`${fileOf(t)}: a tenant and a product cannot have the same id`);
+        if (t.parent && !tenantIds.has(t.parent))
+            add(`${fileOf(t)}: "parent" is "${t.parent}", which does not exist`);
         if (!t.parent && !offerings.some((o) => o.tenant === t.id))
-            add(`tenants/${t.id}: a main tenant needs config/offerings/${t.id}.json`);
+            add(`${fileOf(t)}: a main tenant needs config/offerings/${t.id}.json`);
     }
-    for (const e of menu) if (!screenIds.includes(e.screen)) add(`menu.json: unknown screen "${e.screen}"`);
+    for (const e of menu)
+        if (!screenIds.includes(e.screen)) add(`config/menu.json: unknown screen "${e.screen}"`);
 }
 
 /** Offerings name products that exist, once, and sale dates in order. */
 function checkOfferings() {
     for (const o of offerings) {
-        const where = `offerings/${o.tenant}`;
+        const where = `config/offerings/${o.tenant}.json`;
         if (!tenantIds.has(o.tenant)) add(`${where}: tenant "${o.tenant}" not found`);
         const listed = o.products.map((p) => p.product);
         for (const p of o.products) {
@@ -111,12 +168,16 @@ function checkOfferings() {
 async function checkSectionsAndFlows() {
     const sectionsById = new Map(sections.map((s) => [s.id, s]));
     for (const { id } of sections)
-        await safely(`sections/${id}.json`, async () =>
-            buildTree(expandSections([{ use: id } as Component], sectionsById)),
-        );
+        await safely(async () => {
+            try {
+                buildTree(expandSections([{ use: id } as Component], sectionsById));
+            } catch (error) {
+                throw new Error(`sections/${id}.json: ${(error as Error).message}`);
+            }
+        });
     for (const f of flows)
         for (const id of f.steps.flatMap((s) => s.screens))
-            if (!screenIds.includes(id)) add(`flows/${f.id}.json: unknown screen "${id}"`);
+            if (!screenIds.includes(id)) add(`config/flows/${f.id}.json: unknown screen "${id}"`);
 }
 
 /** Codes, flows, home screens and tenant-level screens, from the files before any override. */
@@ -125,41 +186,38 @@ async function checkScreenFiles() {
         const screen = baseScreens.get(id);
         if (!screen) continue;
         for (const dup of duplicates(screen.actions.map((a) => a.id)))
-            add(`screens/${id}: duplicate action id "${dup}"`);
+            add(`${screenFile(id)}: duplicate action id "${dup}"`);
         if (screen.flow && !(await source.flow(screen.flow))?.steps.some((s) => s.screens.includes(id)))
-            add(`screens/${id}: add "${id}" to a step of config/flows/${screen.flow}.json`);
+            add(`${screenFile(id)}: add "${id}" to a step of config/flows/${screen.flow}.json`);
     }
     const codes = [...baseScreens.values()].flatMap((s) => (s.code ? [s.code] : []));
-    for (const dup of duplicates(codes)) add(`screens: duplicate code "${dup}"`);
+    for (const dup of duplicates(codes)) add(`config/screens/: duplicate code "${dup}"`);
     for (const p of products) {
         const home = baseScreens.get(p.home);
-        if (!home) add(`products/${p.id}: home screen "${p.home}" not found`);
+        if (!home) add(`config/products/${p.id}.json: home screen "${p.home}" not found`);
         else if (home.level !== 'product')
-            add(`products/${p.id}: home "${p.home}" must be a product-level screen`);
+            add(`config/products/${p.id}.json: home "${p.home}" must be a product-level screen`);
     }
     for (const t of tenants) {
         if (!t.home) continue;
         const home = baseScreens.get(t.home);
-        if (!home) add(`tenants/${t.id}: home screen "${t.home}" not found`);
-        else if (home.level !== 'tenant')
-            add(`tenants/${t.id}: home "${t.home}" must be a tenant-level screen`);
+        if (!home) add(`${fileOf(t)}: home screen "${t.home}" not found`);
+        else if (home.level !== 'tenant') add(`${fileOf(t)}: home "${t.home}" must be a tenant-level screen`);
     }
     for (const [id, s] of baseScreens) {
         if (s.level !== 'tenant') continue;
         // Tenant-level screens run before a product exists: navigation only, no saved work.
-        if (s.needsInstance) add(`screens/${id}: a tenant-level screen cannot need an instance`);
+        if (s.needsInstance) add(`${screenFile(id)}: a tenant-level screen cannot need an instance`);
         if (s.actions.some((a) => a.kind === 'submit'))
-            add(`screens/${id}: a tenant-level screen cannot have submit actions yet`);
+            add(`${screenFile(id)}: a tenant-level screen cannot have submit actions yet`);
     }
 }
 
-async function checkOverrideNames() {
+function checkOverrideNames() {
     for (const id of screenIds)
-        for (const scope of (await safely(id, () => source.overrideScopes(id))) ?? [])
+        for (const scope of overrideNames.get(id) ?? [])
             if (!scopes.has(scope))
-                add(
-                    `screens/${id}/overrides/${scope}.json: "${scope}" is not a product, tenant or tenant.product`,
-                );
+                add(`${overrideFile(id, scope)}: "${scope}" is not a product, tenant or tenant.product`);
 }
 
 // ---------------------------------------------------------------- names used by screens and the menu
@@ -187,8 +245,8 @@ const lookups = beans('Lookup');
 
 /** Fields that hold a value somewhere: inputs of any screen, and values named in the backend (results). */
 const fields = new Set([...java.matchAll(/"([A-Za-z][\w-]*)"/g)].map((m) => m[1]!));
-/** Field a rule, expression or text reads → the first place that does. Checked once all fields are known. */
-const reads = new Map<string, string>();
+/** Field a rule, expression, text or `clear` names → where. Checked once all fields are known. */
+const named = new Map<string, { view: View; place: Place; verb: string }[]>();
 
 const contextIds: Record<string, ReadonlySet<string> | undefined> = {
     $tenant: tenantIds,
@@ -198,184 +256,219 @@ const contextIds: Record<string, ReadonlySet<string> | undefined> = {
 const contextNames = [...Object.keys(contextIds), '$today', '$products'];
 
 /** Every `{ "var": "$…" }` must name a context value and compare it with ids that exist. */
-function checkContext(item: unknown, where: string) {
+function checkContext(item: unknown, report: (text: string) => void) {
     if (!item || typeof item !== 'object') return;
     const { var: name, eq, ne, has, in: list } = item as Record<string, unknown>;
     if (typeof name === 'string' && name.startsWith('$')) {
-        if (!contextNames.includes(name)) add(`${where}: unknown context value "${name}"`);
+        if (!contextNames.includes(name)) report(`unknown context value "${name}"`);
         const ids = contextIds[name];
         for (const id of [eq, ne, has, ...(Array.isArray(list) ? list : [])])
             if (ids && typeof id === 'string' && !ids.has(id))
-                add(`${where}: a rule compares ${name} with unknown id "${id}"`);
+                report(`a rule compares ${name} with unknown id "${id}"`);
     }
-    for (const inner of Object.values(item)) checkContext(inner, where);
+    for (const inner of Object.values(item)) checkContext(inner, report);
 }
 
-/** Notes the fields a screen has and reads, and checks its context rules. */
-function checkNames(screen: ResolvedScreen, where: string) {
-    const components = walk(screen);
-    const parts = [components, screen.actions, screen.validations];
-    checkContext(parts, where);
-    for (const id of fieldsRead(parts)) if (!reads.has(id)) reads.set(id, where);
-    for (const c of components) {
+/** Notes the fields a screen has and names, and checks its context rules. */
+function checkNames(screen: ResolvedScreen, view: View) {
+    const note = (id: string, verb: string, place: Place) =>
+        named.set(id, [...(named.get(id) ?? []), { view, place, verb }]);
+    const visit = (value: unknown, place: Place) => {
+        checkContext(value, (text) => inViews.push({ view, place, text }));
+        for (const id of fieldsRead(value)) note(id, 'reads', place);
+    };
+    for (const c of walk(screen)) {
+        for (const [property, value] of Object.entries(c)) visit(value, { component: c.id, property });
+        for (const effect of c.on?.change ?? [])
+            for (const id of 'clear' in effect ? effect.clear : [])
+                note(id, 'clears', { component: c.id, property: 'on' });
         if (isInput(c)) fields.add(c.id);
         if (c.keepLabel) fields.add(`${c.id}Label`);
     }
+    for (const a of screen.actions)
+        for (const [property, value] of Object.entries(a)) visit(value, { action: a.id, property });
+    screen.validations.forEach((v, index) => visit(v, { check: { index, message: v.message } }));
 }
 
 async function checkContextRules() {
-    checkContext(menu, 'menu.json');
+    checkContext(menu, (text) => add(`config/menu.json: ${text}`));
     // From the files: a mistake here can hide the screen, and then no view would show it.
     for (const [id, s] of baseScreens) {
-        checkContext(s.available, `screens/${id}`);
-        for (const name of (await safely(id, () => source.overrideScopes(id))) ?? []) {
-            const override = await source.override(id, name).catch(() => undefined); // reported with its views
-            checkContext(override?.available, `screens/${id}/overrides/${name}.json`);
-        }
+        checkContext(s.available, (text) => add(`${screenFile(id)}: "available": ${text}`));
+        for (const name of overrideNames.get(id) ?? [])
+            checkContext((await source.override(id, name))?.available, (text) =>
+                add(`${overrideFile(id, name)}: "available": ${text}`),
+            );
     }
 }
 
-/** Problems with one component against the catalogue (unknown type, unknown, missing or wrong properties, children). */
-function checkComponent({ parentId: _, childIds, ...node }: TreeNode): string[] {
-    const { id, type } = node;
-    if (!isComponentType(type)) return [`unknown component type "${type}" (see docs/catalogue.md)`];
+/** Reports one component against the catalogue: unknown type, unknown, missing or wrong properties, children. */
+function checkComponent(
+    { parentId: _, childIds, ...node }: TreeNode,
+    report: (property: string | undefined, text: string) => void,
+) {
+    const { type } = node;
+    if (!isComponentType(type)) return report('type', `unknown type "${type}" (see docs/catalogue.md)`);
     const spec: ComponentSpec = catalogue[type];
     const props = propsOf(type);
-    const found: string[] = [];
-    if (childIds.length && !spec.children) found.push(`"${id}": ${type} cannot have children`);
-    for (const key of Object.keys(node))
-        if (!(key in props)) found.push(`"${id}": unknown property "${key}" for ${type}`);
+    if (childIds.length && !spec.children) report(undefined, `${type} cannot have children`);
+    for (const key of Object.keys(node)) if (!(key in props)) report(key, `unknown property for ${type}`);
     // The type's own properties. Those that many types share were checked when the file was read (ComponentSchema).
     for (const [key, prop] of Object.entries(spec.props)) {
         const value = node[key];
         if (value === undefined) {
-            if (prop.required) found.push(`"${id}": ${type} needs "${key}"`);
+            if (prop.required) report(key, `is required for ${type}`);
             continue;
         }
         const wrong = propSchema(prop).safeParse(value).error;
-        if (wrong) found.push(`"${id}": "${key}" is ${JSON.stringify(value)}: ${z.prettifyError(wrong)}`);
+        if (wrong)
+            report(key, `is ${JSON.stringify(value)}: ${wrong.issues.map((i) => i.message).join('; ')}`);
     }
     if ('optionsFrom' in props && !node.options === !node.optionsFrom)
-        found.push(`"${id}": ${type} needs exactly one of "options" or "optionsFrom"`);
-    return found;
+        report('options', `${type} needs exactly one of "options" or "optionsFrom"`);
 }
 
-function checkScreen(screen: ResolvedScreen, where: string) {
-    const known = screen.nodes;
+function checkScreen(screen: ResolvedScreen, view: View) {
+    const report = (place: Place, text: string) => inViews.push({ view, place, text });
+    const isInputId = (id: string) => isInput(screen.nodes.get(id) ?? { id, type: '' });
     try {
         inputsInOrder(screen);
     } catch (error) {
-        add(`${where}: ${(error as Error).message}`);
+        report({}, (error as Error).message);
     }
     for (const c of walk(screen)) {
+        const at = (property: string | undefined, text: string, names?: string) =>
+            report({ component: c.id, property, names }, text);
         if (c.optionsFrom && !lookups.has(c.optionsFrom.lookup))
-            add(
-                `${where}: "${c.id}" uses unknown lookup "${c.optionsFrom.lookup}" (no such @Bean in backend/)`,
-            );
-        for (const p of checkComponent(c)) add(`${where}: ${p}`);
+            at('optionsFrom', `unknown lookup "${c.optionsFrom.lookup}" (no such @Bean in backend/)`);
+        checkComponent(c, at);
         const literal = c.default !== null && typeof c.default !== 'object' ? c.default : undefined;
         if (isInput(c) && literal !== undefined && toType(c.type as InputType, literal) !== literal)
-            add(`${where}: "${c.id}" default ${JSON.stringify(literal)} is not a value for a ${c.type}`);
-        if (c.area !== undefined && c.parentId)
-            add(`${where}: "${c.id}" area only works on top-level sections`);
+            at('default', `${JSON.stringify(literal)} is not a value for a ${c.type}`);
+        if (c.area !== undefined && c.parentId) at('area', 'only works on top-level sections');
         // The server finds a call by its operation, so one operation has one "sends" per component.
         const sends = new Map<string, string>();
         for (const e of c.on?.change ?? []) {
             if ('set' in e) {
-                const target = known.get(e.set);
-                if (!target || !isInput(target)) add(`${where}: "${c.id}" sets unknown input "${e.set}"`);
-                else if (target.value !== undefined) add(`${where}: "${c.id}" sets computed "${e.set}"`);
+                if (!isInputId(e.set)) at('on', `sets unknown input "${e.set}"`, e.set);
+                else if (screen.nodes.get(e.set)?.value !== undefined) at('on', `sets computed "${e.set}"`);
             }
-            for (const id of 'call' in e ? (e.fills ?? []) : []) {
-                const filled = known.get(id);
-                if (!filled || !isInput(filled)) add(`${where}: "${c.id}" fills unknown input "${id}"`);
-            }
-            if ('call' in e) {
-                if (!operations.has(e.call))
-                    add(
-                        `${where}: "${c.id}" calls unknown operation "${e.call}" (no such @Bean in backend/)`,
-                    );
-                const own = String(e.sends);
-                if ((sends.get(e.call) ?? own) !== own)
-                    add(`${where}: "${c.id}" calls "${e.call}" with different "sends"`);
-                sends.set(e.call, own);
-            }
-            for (const id of 'call' in e ? (e.sends ?? []) : []) {
-                const sent = known.get(id);
-                if (!sent || !isInput(sent)) add(`${where}: "${c.id}" sends unknown input "${id}"`);
-            }
-            // `clear` may also name data set by the backend (e.g. a calculated result), so it is not checked.
+            if (!('call' in e)) continue;
+            for (const id of e.fills ?? []) if (!isInputId(id)) at('on', `fills unknown input "${id}"`, id);
+            if (!operations.has(e.call))
+                at('on', `calls unknown operation "${e.call}" (no such @Bean in backend/)`);
+            const own = String(e.sends);
+            if ((sends.get(e.call) ?? own) !== own) at('on', `calls "${e.call}" with different "sends"`);
+            sends.set(e.call, own);
+            for (const id of e.sends ?? []) if (!isInputId(id)) at('on', `sends unknown input "${id}"`, id);
         }
     }
     const actionIds = screen.actions.map((a) => a.id);
-    for (const { id, operation } of screen.actions)
+    for (const { id: action, operation, next } of screen.actions) {
         if (operation && !operations.has(operation))
-            add(`${where}: action "${id}" runs unknown operation "${operation}" (no such @Bean in backend/)`);
-    for (const a of screen.actions)
-        for (const { to } of a.next)
+            report(
+                { action, property: 'operation' },
+                `unknown operation "${operation}" (no such @Bean in backend/)`,
+            );
+        for (const { to } of next)
             if (to !== '@back' && !screenIds.includes(to))
-                add(`${where}: action "${a.id}" goes to unknown screen "${to}"`);
-    for (const v of screen.validations) {
-        if (v.field && !known.has(v.field)) add(`${where}: validation on unknown field "${v.field}"`);
-        for (const a of v.actions ?? [])
-            if (!actionIds.includes(a)) add(`${where}: validation names unknown action "${a}"`);
+                report({ action, property: 'next' }, `goes to unknown screen "${to}"`);
     }
+    screen.validations.forEach((v, index) => {
+        const check = { index, message: v.message };
+        if (v.field && !screen.nodes.has(v.field))
+            report({ check, names: v.field }, `is on unknown field "${v.field}"`);
+        for (const a of v.actions ?? [])
+            if (!actionIds.includes(a)) report({ check }, `names unknown action "${a}"`);
+    });
 }
 
 let views = 0;
-/** Screen + overrides whose names were checked; the same files hold the same names for every tenant. */
-const named = new Set<string>();
+/** Views built from the same screen and override files. */
+const alike = new Map<string, View[]>();
+const filesOf = ({ screen, applied }: View) => [screen, ...applied].join(' ');
 const chains = new Map<string, Tenant[]>();
 /** Overrides that apply in some view, as `<screen>/<scope>`. */
 const used = new Set<string>();
 
+/** Resolves and checks one screen for one scope. `broken` = it has a mistake that stops it from resolving. */
+async function checkView(id: string, scope: Scope, name: string) {
+    let resolved;
+    try {
+        resolved = await resolveScreen(source, scope, id);
+    } catch (error) {
+        for (const message of messages(error)) add(message, { screen: id, name });
+        return { broken: true };
+    }
+    if (!resolved) return { broken: false };
+    const { screen, applied } = resolved;
+    const view: View = { screen: id, scope, name, applied };
+    checkScreen(screen, view);
+    const same = alike.get(filesOf(view));
+    // The same files name the same fields for every tenant.
+    if (!same) checkNames(screen, view);
+    if (same) same.push(view);
+    else alike.set(filesOf(view), [view]);
+    return { broken: false, screen, view };
+}
+
 /** Every screen as every tenant gets it, for every product it sells, and where actions and menu lead. */
 async function checkViews() {
     for (const tenant of tenants) {
-        const chain = await safely(`tenants/${tenant.id}`, () => readChain(source, tenant.id));
-        if (!(await safely(`tenants/${tenant.id}`, () => source.tenant(tenant.id))))
-            add(`tenants/${tenant.id}: put the file in config/tenants/ or in its main tenant's folder there`);
-        if (!chain?.length) continue;
+        let chain: Tenant[];
+        try {
+            chain = await readChain(source, tenant.id);
+        } catch (error) {
+            add(`${fileOf(tenant)}: ${(error as Error).message}`);
+            continue;
+        }
+        if (!(await source.tenant(tenant.id)))
+            add(`${fileOf(tenant)}: put the file in config/tenants/ or in its main tenant's folder there`);
+        if (!chain.length) continue;
         chains.set(tenant.id, chain);
-        if (!inherit(chain).home)
-            add(`tenants/${tenant.id}: no home screen (set "home" on it or its parent)`);
+        if (!inherit(chain).home) add(`${fileOf(tenant)}: no home screen (set "home" on it or its parent)`);
         // Every listed product, whatever its sale dates, so a product that starts selling later is checked too.
         for (const product of [undefined, ...offered(chain, offerings, products).map((p) => p.id)]) {
             // Built here rather than by openWorkspace, which hides products outside their sale dates.
             const scope = { tenant: tenant.id, product, tenants: chain.map((t) => t.id), today: today() };
-            const opened = new Map<string, ResolvedScreen>();
+            const name = `${tenant.id}/${product ?? '-'}`;
+            const opened = new Map<string, { screen: ResolvedScreen; view: View }>();
+            /** Their own mistake is reported; that they do not open is only a result of it. */
+            const broken = new Set<string>();
             for (const id of screenIds) {
-                const resolved = await safely(`${id} (${tenant.id}/${product})`, () =>
-                    resolveScreen(source, scope, id),
-                );
+                const result = await checkView(id, scope, name);
+                if (result.broken) broken.add(id);
                 if ((baseScreens.get(id)?.level === 'tenant') === !product)
                     for (const s of overrideScopes(scope)) used.add(`${id}/${s}`);
-                if (!resolved) continue;
-                opened.set(id, resolved.screen);
+                if (!result.screen) continue;
+                opened.set(id, result);
                 views++;
-                const where = `${id} (${tenant.id}/${product ?? '-'})`;
-                checkScreen(resolved.screen, where);
-                const key = [id, ...resolved.applied].join(' ');
-                if (!named.has(key)) checkNames(resolved.screen, where);
-                named.add(key);
-                if (product && walk(resolved.screen).some((c) => c.type === 'product-list'))
-                    add(`${id}: product-list is only for tenant-level screens`);
+                const list = product && walk(result.screen).find((c) => c.type === 'product-list');
+                if (list)
+                    inViews.push({
+                        view: result.view,
+                        place: { component: list.id, property: 'type' },
+                        text: 'product-list is only for tenant-level screens',
+                    });
             }
+            const opens = (id: string) => opened.has(id) || broken.has(id) || !screenIds.includes(id);
             // Opening the next screen would answer 404.
-            for (const [id, screen] of opened)
-                for (const a of screen.actions)
-                    for (const { to } of a.next)
-                        if (screenIds.includes(to) && !opened.has(to))
-                            add(
-                                `${id} (${tenant.id}/${product ?? '-'}): action "${a.id}" goes to "${to}", which does not open there; override the action`,
-                            );
+            for (const { screen, view } of opened.values())
+                for (const { id: action, next } of screen.actions)
+                    for (const { to } of next)
+                        if (!opens(to))
+                            inViews.push({
+                                view,
+                                place: { action, property: 'next' },
+                                text: `goes to "${to}", which does not open there; override the action`,
+                            });
             // The menu is built without reading screens, so prove every shown entry opens here.
-            if (product)
-                for (const item of menuFor(menu, scope))
-                    if (!opened.has(item.id))
-                        add(
-                            `menu.json: "${item.label}" is shown for ${tenant.id}/${product} but screen "${item.id}" does not open there; narrow its "when"`,
-                        );
+            for (const item of product ? menuFor(menu, scope) : [])
+                if (!opens(item.id))
+                    add(
+                        `config/menu.json: "${item.label}" is shown where screen "${item.id}" does not open; narrow its "when"`,
+                        { screen: item.id, name },
+                    );
         }
     }
 }
@@ -383,31 +476,32 @@ async function checkViews() {
 /** Overrides for a product the tenant does not sell (yet): checked as if it did. */
 async function checkUnusedOverrides() {
     for (const [id, base] of baseScreens)
-        for (const name of (await safely(id, () => source.overrideScopes(id))) ?? []) {
+        for (const name of overrideNames.get(id) ?? []) {
             if (used.has(`${id}/${name}`) || !scopes.has(name)) continue;
             if (base.level === 'tenant') {
                 add(
-                    `screens/${id}/overrides/${name}.json: never used, a tenant-level screen opens before a product is chosen`,
+                    `${overrideFile(id, name)}: never used, a tenant-level screen opens before a product is chosen`,
                 );
                 continue;
             }
             const [tenant, product] = productIds.has(name) ? ['', name] : name.split('.');
             const chain = chains.get(tenant!) ?? [];
             const scope = { tenant: tenant!, product, tenants: chain.map((t) => t.id), today: today() };
-            const where = `${id} (${name}, not sold)`;
-            const resolved = await safely(where, () => resolveScreen(source, scope, id));
-            if (!resolved) continue;
-            checkScreen(resolved.screen, where);
-            checkNames(resolved.screen, where);
+            await checkView(id, scope, `${name} (not sold)`);
         }
 }
 
-function checkFieldsRead() {
-    // A screen that failed above has not shown its fields.
-    if (problems.length) return;
-    for (const [id, where] of reads)
+function checkFieldsNamed() {
+    // A screen that failed above has not shown its fields, and a component of an unknown type is no input.
+    if (problems.size || inViews.some(({ place }) => place.property === 'type')) return;
+    for (const [id, places] of named)
         if (!fields.has(id.split('.')[0]!))
-            add(`${where}: reads "${id}", which is no input on any screen and no value named in backend/`);
+            for (const { view, place, verb } of places)
+                inViews.push({
+                    view,
+                    place,
+                    text: `${verb} "${id}", which is no input on any screen and no value named in backend/`,
+                });
 }
 
 /** Business names belong in config/, never in code: a tenant or product id in source is a bug. */
@@ -421,22 +515,68 @@ async function checkCode() {
                     add(`${file}: mentions "${name}"; tenant and product names belong in config/`);
 }
 
+// ------------------------------------------------------------------------------------------------ report
+
+/** Adds the mistakes found in resolved screens, each with the file it is in. */
+async function addProblemsInViews() {
+    const traces = new Map<string, Trace>();
+    for (const { view, place, text } of inViews) {
+        const files = filesOf(view);
+        const trace = traces.get(files) ?? (await traceScreen(source, view.scope, view.screen));
+        traces.set(files, trace);
+        const { component, action, check, property, names } = place;
+        const origins = trace.components.get(component!) ?? trace.actions.get(action!);
+        const file =
+            (property && winner(origins, property)) ??
+            winner(origins, component ? 'type' : 'label') ??
+            trace.validations[check?.index ?? -1] ??
+            screenFile(view.screen);
+        const where = [
+            component && `component "${component}"`,
+            action && `action "${action}"`,
+            check && `check "${check.message}"`,
+            property && `"${property}"`,
+        ];
+        const removedBy = names && trace.removed.get(names);
+        const at = where.filter(Boolean).join(', ');
+        const problem = at + (at && !text.startsWith('is ') ? ': ' : ' ') + text;
+        for (const { screen, name } of alike.get(files) ?? [view])
+            add(`${file}: ${problem}${removedBy ? ` (removed by ${removedBy})` : ''}`, { screen, name });
+    }
+}
+
+/** Prints every mistake under its file, with the screens and scopes that show it, and ends. */
+function failWith(note?: string): never {
+    const byFile = new Map<string, string[]>();
+    for (const [problem, screens] of problems) {
+        const [, file = 'config/', text = problem] = /^(\S+): (.*)$/s.exec(problem) ?? [];
+        const seen = [...screens].map(([screen, names]) => {
+            const list = [...names];
+            const more = list.length > 4 ? ` and ${list.length - 4} more` : '';
+            return `\n      in screen ${screen}: ${list.slice(0, 4).join(', ')}${more}`;
+        });
+        if (seen.length > 4) seen.splice(4, Infinity, `\n      and in ${seen.length - 4} more screens`);
+        byFile.set(file, [...(byFile.get(file) ?? []), `   ${text}${seen.join('')}`]);
+    }
+    console.error(`check:config found ${problems.size} problem(s):\n`);
+    for (const [file, texts] of byFile) console.error(`${file}\n${texts.join('\n')}\n`);
+    if (note) console.error(note);
+    process.exit(1);
+}
+
 checkTenantsAndProducts();
 checkOfferings();
 await checkSectionsAndFlows();
 await checkScreenFiles();
-await checkOverrideNames();
+checkOverrideNames();
 await checkContextRules();
 await checkViews();
 await checkUnusedOverrides();
-checkFieldsRead();
+checkFieldsNamed();
+await addProblemsInViews();
 await checkCode();
 
-const unique = [...new Set(problems)];
-if (unique.length) {
-    console.error(`check:config found ${unique.length} problem(s):\n\n${unique.join('\n\n')}`);
-    process.exit(1);
-}
+if (problems.size) failWith();
 console.log(
     `Config OK: ${tenants.length} tenants (${tenants.filter((t) => t.parent).length} sub-tenants), ${products.length} products, ` +
         `${screenIds.length} screens, ${views} resolved views.`,

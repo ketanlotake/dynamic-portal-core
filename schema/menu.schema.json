@@ -16,14 +16,17 @@
         },
         "order": {
           "default": 100,
+          "description": "Lowest first. Default 100.",
           "type": "number"
         },
         "fresh": {
           "default": false,
+          "description": "Start new work instead of continuing the one in progress (like an action's `fresh`).",
           "type": "boolean"
         },
         "when": {
           "default": true,
+          "description": "Shown only when true; can read $tenant $tenants $product.",
           "$ref": "#/$defs/Rule"
         }
       },
@@ -144,7 +147,8 @@
           "required": [
             "var"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 2
         }
       ]
     }

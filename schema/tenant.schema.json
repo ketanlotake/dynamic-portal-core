@@ -7,6 +7,7 @@
       "pattern": "^[a-z][a-z0-9-]*$"
     },
     "parent": {
+      "description": "Makes it a sub-tenant that inherits brand, home, offering and overrides.",
       "type": "string"
     },
     "description": {
@@ -62,6 +63,7 @@
       "additionalProperties": false
     },
     "home": {
+      "description": "Tenant-level screen opened at /<tenant>. Omitted on a sub-tenant = same as its parent.",
       "type": "string"
     }
   },

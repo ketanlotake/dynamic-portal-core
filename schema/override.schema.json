@@ -3,12 +3,15 @@
   "type": "object",
   "properties": {
     "description": {
-      "type": "string"
+      "type": "string",
+      "description": "What this scope does differently and why."
     },
     "title": {
-      "type": "string"
+      "type": "string",
+      "description": "Replaces the title."
     },
     "available": {
+      "description": "Replaces whether the screen exists.",
       "$ref": "#/$defs/Rule"
     },
     "patch": {
@@ -24,12 +27,14 @@
             "minLength": 1
           },
           "label": {
+            "description": "Visible label or title.",
             "type": [
               "string",
               "null"
             ]
           },
           "visible": {
+            "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
             "anyOf": [
               {
                 "$ref": "#/$defs/Rule"
@@ -40,6 +45,7 @@
             ]
           },
           "width": {
+            "description": "Share of the row on wide screens. Phones always use the full row.",
             "anyOf": [
               {
                 "type": "string",
@@ -56,12 +62,14 @@
             ]
           },
           "description": {
+            "description": "Why it exists, for people and AI. Not shown to users.",
             "type": [
               "string",
               "null"
             ]
           },
           "required": {
+            "description": "Must be filled when the rule is true. `true` = always.",
             "anyOf": [
               {
                 "$ref": "#/$defs/Rule"
@@ -72,6 +80,7 @@
             ]
           },
           "disabled": {
+            "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
             "anyOf": [
               {
                 "$ref": "#/$defs/Rule"
@@ -82,18 +91,21 @@
             ]
           },
           "help": {
+            "description": "Hint under the field.",
             "type": [
               "string",
               "null"
             ]
           },
           "placeholder": {
+            "description": "Placeholder text.",
             "type": [
               "string",
               "null"
             ]
           },
           "default": {
+            "description": "Starting value when the instance has none.",
             "anyOf": [
               {
                 "$ref": "#/$defs/Expression"
@@ -104,6 +116,7 @@
             ]
           },
           "value": {
+            "description": "Computed value; the field becomes read-only and follows its inputs.",
             "anyOf": [
               {
                 "$ref": "#/$defs/Expression"
@@ -114,6 +127,7 @@
             ]
           },
           "on": {
+            "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
             "anyOf": [
               {
                 "$ref": "#/$defs/Events"
@@ -124,6 +138,7 @@
             ]
           },
           "validations": {
+            "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
             "anyOf": [
               {
                 "type": "array",
@@ -136,7 +151,168 @@
               }
             ]
           },
+          "icon": {
+            "description": "Icon before the title.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "mail",
+                  "shield",
+                  "check"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "collapsible": {
+            "description": "The title opens and closes the card.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "variant": {
+            "description": "highlight: tinted card for a key figure.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "plain",
+                  "highlight"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "area": {
+            "description": "Top-level only. aside: side panel on the right (below the form on phones).",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "main",
+                  "aside"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "severity": {
+            "description": "Colour. Default info.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "info",
+                  "success",
+                  "warning",
+                  "error"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "empty": {
+            "description": "Shown while a `{{field}}` in text is empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "description": "Data keys to show, in order: [{ \"field\": \"…\", \"label\": \"…\" }].",
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "field": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxLength": {
+            "description": "Maximum number of characters.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pattern": {
+            "description": "Regular expression the value must match.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patternMessage": {
+            "description": "Error shown when `pattern` does not match.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min": {
+            "description": "Smallest allowed value.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max": {
+            "description": "Largest allowed value.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "prefix": {
+            "description": "Shown before the value, e.g. a currency sign.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "suffix": {
+            "description": "Shown after the value, e.g. \"years\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "options": {
+            "description": "Fixed choices: [{ \"value\": \"…\", \"label\": \"…\" }]. Use this or optionsFrom.",
             "anyOf": [
               {
                 "type": "array",
@@ -163,6 +339,7 @@
             ]
           },
           "optionsFrom": {
+            "description": "Choices from a backend lookup: { \"lookup\": \"plans\", \"params\": { \"product\": { \"var\": \"$product\" } } }. Reloads when a parameter changes.",
             "anyOf": [
               {
                 "$ref": "#/$defs/OptionsFrom"
@@ -173,14 +350,16 @@
             ]
           },
           "keepLabel": {
+            "description": "Also save the chosen option label as \"<id>Label\", e.g. for a summary.",
             "type": [
               "boolean",
               "null"
             ]
           }
         },
-        "additionalProperties": {}
-      }
+        "additionalProperties": false
+      },
+      "description": "Changes properties of components by id. A value replaces the old one completely, lists too; null removes the property."
     },
     "add": {
       "type": "array",
@@ -188,9 +367,11 @@
         "type": "object",
         "properties": {
           "into": {
+            "description": "Id of the section or group. Omitted = top level.",
             "type": "string"
           },
           "after": {
+            "description": "Id of the component before it, in the same section. Omitted = last.",
             "type": "string"
           },
           "component": {
@@ -201,13 +382,15 @@
           "component"
         ],
         "additionalProperties": false
-      }
+      },
+      "description": "Adds components."
     },
     "remove": {
       "type": "array",
       "items": {
         "type": "string"
-      }
+      },
+      "description": "Removes components, with everything inside them, by id."
     },
     "actions": {
       "type": "object",
@@ -218,20 +401,24 @@
         "type": "object",
         "properties": {
           "label": {
-            "type": "string"
+            "type": "string",
+            "description": "Text of the button."
           },
           "kind": {
             "type": "string",
             "enum": [
               "submit",
               "reset"
-            ]
+            ],
+            "description": "submit (default): goes to the server. reset: clears the form in the browser only."
           },
           "validate": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Check fields and screen validations before running. Default false."
           },
           "operation": {
-            "type": "string"
+            "type": "string",
+            "description": "Backend operation (Spring bean name) run before saving; what it returns is saved too, e.g. illustration.calculate."
           },
           "confirm": {
             "type": "object",
@@ -247,7 +434,8 @@
               "title",
               "text"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Ask before running."
           },
           "next": {
             "type": "array",
@@ -265,13 +453,16 @@
                 "to"
               ],
               "additionalProperties": false
-            }
+            },
+            "description": "Next screen: the first entry whose `when` matches. \"@back\" = previous screen. Empty = stay."
           },
           "fresh": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Start new work on the next screen instead of continuing this one. Default false."
           },
           "final": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Finishes the work: its data is locked and only the next screen still shows it."
           },
           "variant": {
             "type": "string",
@@ -279,29 +470,36 @@
               "contained",
               "outlined",
               "text"
-            ]
+            ],
+            "description": "Look of the button. Default contained."
           },
           "visible": {
+            "description": "Shown only when the rule is true. Default: shown.",
             "$ref": "#/$defs/Rule"
           },
           "disabled": {
+            "description": "Cannot be used while the rule is true.",
             "$ref": "#/$defs/Rule"
           },
           "description": {
-            "type": "string"
+            "type": "string",
+            "description": "Why it exists, for people and AI. Not shown to users."
           },
           "remove": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "true removes the action."
           }
         },
         "additionalProperties": false
-      }
+      },
+      "description": "Changes actions by id; an unknown id with a label adds a new action; \"remove\": true removes one."
     },
     "validations": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/Validation"
-      }
+      },
+      "description": "Added to the cross-field checks the screen already has."
     }
   },
   "additionalProperties": false,
@@ -417,7 +615,8 @@
           "required": [
             "var"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "minProperties": 2
         }
       ]
     },
@@ -665,12 +864,15 @@
           "$ref": "#/$defs/Rule"
         },
         "message": {
-          "type": "string"
+          "type": "string",
+          "description": "Shown when `rule` is not true."
         },
         "field": {
+          "description": "Field that shows the message. Omitted = message at the top of the screen.",
           "type": "string"
         },
         "actions": {
+          "description": "Only checked for these actions. Omitted = every action that validates.",
           "type": "array",
           "items": {
             "type": "string"
@@ -707,17 +909,6 @@
     "Component": {
       "description": "A component. `type` picks one of the catalogue entries (docs/catalogue.md).",
       "oneOf": [
-        {
-          "type": "object",
-          "required": [
-            "use"
-          ],
-          "not": {
-            "required": [
-              "type"
-            ]
-          }
-        },
         {
           "title": "section",
           "description": "A titled card that groups components in a responsive grid.",
@@ -1958,6 +2149,225 @@
           "required": [
             "id",
             "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "use",
+          "description": "A shared section from config/sections/. Properties next to `use` replace its own.",
+          "type": "object",
+          "properties": {
+            "use": {
+              "description": "File name in config/sections/, without .json.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Omitted = the shared section's id.",
+              "type": "string"
+            },
+            "label": {
+              "description": "Visible label or title.",
+              "type": "string"
+            },
+            "visible": {
+              "description": "Shown only when the rule is true. A hidden input counts as empty. Default: shown.",
+              "$ref": "#/$defs/Rule"
+            },
+            "width": {
+              "description": "Share of the row on wide screens. Phones always use the full row.",
+              "type": "string",
+              "enum": [
+                "full",
+                "half",
+                "third",
+                "quarter"
+              ]
+            },
+            "description": {
+              "description": "Why it exists, for people and AI. Not shown to users.",
+              "type": "string"
+            },
+            "required": {
+              "description": "Must be filled when the rule is true. `true` = always.",
+              "$ref": "#/$defs/Rule"
+            },
+            "disabled": {
+              "description": "When the rule is true the field cannot be edited, is skipped by validation and keeps its saved or default value. An effect can still fill it: `set`, or a `call` that names it in `fills`.",
+              "$ref": "#/$defs/Rule"
+            },
+            "help": {
+              "description": "Hint under the field.",
+              "type": "string"
+            },
+            "placeholder": {
+              "description": "Placeholder text.",
+              "type": "string"
+            },
+            "default": {
+              "description": "Starting value when the instance has none.",
+              "$ref": "#/$defs/Expression"
+            },
+            "value": {
+              "description": "Computed value; the field becomes read-only and follows its inputs.",
+              "$ref": "#/$defs/Expression"
+            },
+            "on": {
+              "description": "Effects on events: { \"change\": [ { \"set\" | \"clear\" | \"call\" … } ] }.",
+              "$ref": "#/$defs/Events"
+            },
+            "validations": {
+              "description": "Extra checks: [{ \"rule\": …, \"message\": \"…\" }]; rule must be true.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Validation"
+              }
+            },
+            "icon": {
+              "description": "Icon before the title.",
+              "type": "string",
+              "enum": [
+                "person",
+                "mail",
+                "shield",
+                "check"
+              ]
+            },
+            "collapsible": {
+              "description": "The title opens and closes the card.",
+              "type": "boolean"
+            },
+            "variant": {
+              "description": "highlight: tinted card for a key figure.",
+              "type": "string",
+              "enum": [
+                "plain",
+                "highlight"
+              ]
+            },
+            "area": {
+              "description": "Top-level only. aside: side panel on the right (below the form on phones).",
+              "type": "string",
+              "enum": [
+                "main",
+                "aside"
+              ]
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+                  "type": "string"
+                },
+                {
+                  "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+                  "type": "string"
+                },
+                {
+                  "description": "`{{field}}` is replaced by a value: form data, saved data, or $tenant / $product.",
+                  "type": "string"
+                }
+              ]
+            },
+            "severity": {
+              "description": "Colour. Default info.",
+              "type": "string",
+              "enum": [
+                "info",
+                "success",
+                "warning",
+                "error"
+              ]
+            },
+            "empty": {
+              "description": "Shown while a `{{field}}` in text is empty.",
+              "type": "string"
+            },
+            "items": {
+              "description": "Data keys to show, in order: [{ \"field\": \"…\", \"label\": \"…\" }].",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "field",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "maxLength": {
+              "description": "Maximum number of characters.",
+              "type": "number"
+            },
+            "pattern": {
+              "description": "Regular expression the value must match.",
+              "type": "string"
+            },
+            "patternMessage": {
+              "description": "Error shown when `pattern` does not match.",
+              "type": "string"
+            },
+            "min": {
+              "description": "Smallest allowed value.",
+              "type": "number"
+            },
+            "max": {
+              "description": "Largest allowed value.",
+              "type": "number"
+            },
+            "prefix": {
+              "description": "Shown before the value, e.g. a currency sign.",
+              "type": "string"
+            },
+            "suffix": {
+              "description": "Shown after the value, e.g. \"years\".",
+              "type": "string"
+            },
+            "options": {
+              "description": "Fixed choices: [{ \"value\": \"…\", \"label\": \"…\" }]. Use this or optionsFrom.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "value": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "value",
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "optionsFrom": {
+              "description": "Choices from a backend lookup: { \"lookup\": \"plans\", \"params\": { \"product\": { \"var\": \"$product\" } } }. Reloads when a parameter changes.",
+              "$ref": "#/$defs/OptionsFrom"
+            },
+            "keepLabel": {
+              "description": "Also save the chosen option label as \"<id>Label\", e.g. for a summary.",
+              "type": "boolean"
+            },
+            "children": {
+              "description": "Nested components.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Component"
+              }
+            }
+          },
+          "required": [
+            "use"
           ],
           "additionalProperties": false
         }

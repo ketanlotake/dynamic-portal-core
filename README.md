@@ -27,21 +27,22 @@ Open http://localhost:3000. It goes straight to **A100 Select a product** of the
 `PORTAL_TENANT`); pick a product, then **New illustration**. Another tenant: open `/<tenant>`.
 There is no sign-in and there are no roles: anyone who can reach the portal can use every screen.
 
-| Command                                          | Does                                                                       |
-| ------------------------------------------------ | -------------------------------------------------------------------------- |
-| `pnpm check`                                     | config check + lint + types (CI runs this)                                 |
-| `pnpm check:config`                              | validates all config, resolves every screen for every tenant × product     |
-| `pnpm explain <tenant> <product> [screen]`       | what that tenant/product sees, without running the app                     |
-| `pnpm new:screen` / `new:tenant` / `new:product` | generators                                                                 |
-| `pnpm generate`                                  | JSON Schemas (`schema/`) and the component catalogue (`docs/catalogue.md`) |
-| `pnpm build`                                     | check + production build                                                   |
+| Command                                                | Does                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| `pnpm check`                                           | config check + format + lint + types (CI runs this)                                         |
+| `pnpm check:config`                                    | validates all config, resolves every screen for every tenant × product                      |
+| `pnpm explain <tenant> <product> [screen] [component]` | what that tenant/product sees, which file sets it and why it is shown, required or disabled |
+| `pnpm new:screen` / `new:tenant` / `new:product`       | generators                                                                                  |
+| `pnpm generate`                                        | JSON Schemas (`schema/`) and the component catalogue (`docs/catalogue.md`)                  |
+| `pnpm build`                                           | check + production build                                                                    |
 
 ## Layout
 
 ```
 config/                         business configuration (JSON) — most changes happen here
-  products/<product>.json
+  menu.json, products/<product>.json, offerings/<tenant>.json
   tenants/<tenant>.json, tenants/delta/<sub-tenant>.json
+  sections/<section>.json, flows/<flow>.json     parts and progress steps shared by screens
   screens/<screen>/screen.json
   screens/<screen>/overrides/<scope>.json      scope = product | tenant | tenant.product | sub-tenant[.product]
 packages/
